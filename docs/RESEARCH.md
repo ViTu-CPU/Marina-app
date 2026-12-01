@@ -686,6 +686,14 @@ several are images only and were read as images. No prices.
 - **Catalogue "Marinas, Pontoons and Floating Solutions" 2012** ([PDF](https://www.marinetek.hr/wp-content/uploads/2021/07/Marinas-Pontoons-and-Floating-Solutions-2012.pdf)),
   "Boat Moorings" (p. 26–27): *"Light weight mooring Booms are 4-12 m long"*; *"Longer than 12 m
   Super Yacht and Concrete Fingers are moored with end piles."* (DECISIONS D31.)
+  Re-read 2026-12-01 for finger widths (DECISIONS D70): *"Concrete Fingers are 1 m wide and have
+  several lengths"*; *"Port Louis Marina in Grenada has 3,3 m wide Premier Pontoons with service
+  channels and 9 m and 12 m long Concrete Fingers"*; *"15 m long Super Yacht Finger in New Port
+  Keilalahti, Espoo, Finland"* (no width given); *"Super Yacht and Concrete Fingers provide the
+  strongest and most convenient moorings for big yachts. Being very stable, they offer safe mooring,
+  comfortable wide access and high loading capacity."* Technical data (p. 40): Premier 2700PE total
+  width 2,7 m, structure width 2,4 m; 3300PE 3,3 / 3,0 m; Heavy Duty 2700HD 2,7 / 2,4 m; All-Concrete
+  2400AC 2,4 / 2,2 m.
 
 ### 9.13 Top Marine: stern buoys (read 2026-11-15)
 

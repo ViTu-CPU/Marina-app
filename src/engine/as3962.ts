@@ -6,6 +6,7 @@
 import type { AnchoringParams } from './anchoring';
 import { distance } from './geometry';
 import type { BoatClass, Layout, Params, Site } from './model';
+import { fingerSize } from './rows';
 import { pierShoreLink } from './site';
 
 export interface As3962Note {
@@ -93,10 +94,14 @@ export function as3962Checks(input: As3962Input): As3962Note[] {
   if (params.fingerLengthRatio < 0.8 - 1e-9) {
     notes.push({ severity: 'warning', code: 'AS_FINGER_LENGTH', clause: '3.5', message: `Finger length ${params.fingerLengthRatio.toFixed(2)} × boat length; AS 3962 asks for at least 0.8 × the longest boat unless a mooring pile stands at the end of the finger.` });
   }
-  if (params.fingerWidth < 0.6 - 1e-9) {
-    notes.push({ severity: 'warning', code: 'AS_FINGER_WIDTH', clause: '3.5', message: `Finger width ${m(params.fingerWidth)} m; AS 3962: fingers 900 mm wide, or tapered to at least 600 mm.` });
-  } else if (params.fingerWidth < 0.9 - 1e-9 && layout.fingers.some((f) => f.kind !== 'boom')) {
-    notes.push({ severity: 'info', code: 'AS_FINGER_WIDTH', clause: '3.5', message: `Finger width ${params.fingerWidth.toFixed(2)} m: AS 3962 gives 900 mm for uniform fingers (tapered ones at least 600 mm). Booms are not walkable fingers; boats at booms are boarded from the walkway.` });
+  // D70: the widths of the fingers in the layout (products differ in width); booms are not walkable.
+  const walkable = layout.fingers.filter((f) => f.kind !== 'boom').flatMap((f) => fingerSize(f, layout.piers) ?? []);
+  const narrowest = walkable.reduce((x, f) => Math.min(x, f.width), Infinity);
+  const under = (w: number) => walkable.filter((f) => f.width < w - 1e-6).length;
+  if (under(0.6) > 0) {
+    notes.push({ severity: 'warning', code: 'AS_FINGER_WIDTH', clause: '3.5', message: `${under(0.6)} fingers are narrower than 0.6 m (narrowest ${narrowest.toFixed(2)} m); AS 3962: fingers 900 mm wide, or tapered to at least 600 mm.` });
+  } else if (under(0.9) > 0) {
+    notes.push({ severity: 'info', code: 'AS_FINGER_WIDTH', clause: '3.5', message: `${under(0.9)} fingers are narrower than 0.9 m (narrowest ${narrowest.toFixed(2)} m): AS 3962 gives 900 mm for uniform fingers (tapered ones at least 600 mm). Booms are not walkable fingers; boats at booms are boarded from the walkway.` });
   }
 
   // 3.3.2 Berth width: single berth beam + 1.0 m, double berth 2 × beam + 1.0 m (boats up to 20 m).

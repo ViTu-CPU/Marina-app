@@ -37,6 +37,14 @@ export function rowFrame(pier: MainPier, side: PierSide): RowFrame {
   return { origin: add(pier.start, scale(outward, pier.width / 2)), along, outward };
 }
 
+/** D70: length (out from the pier) and width (along it) of a finger, m; null without its pier. */
+export function fingerSize(finger: Finger, piers: readonly MainPier[]): { length: number; width: number } | null {
+  const pier = piers.find((p) => p.id === finger.pierId);
+  if (!pier) return null;
+  const r = toLocalRect(finger.shape, rowFrame(pier, 'left'));
+  return { length: r.d1 - r.d0, width: r.s1 - r.s0 };
+}
+
 /** Bounding rectangle of a polygon in row-local coordinates. */
 export function toLocalRect(shape: Polygon, frame: RowFrame): LocalRect {
   const r: LocalRect = { s0: Infinity, s1: -Infinity, d0: Infinity, d1: -Infinity };

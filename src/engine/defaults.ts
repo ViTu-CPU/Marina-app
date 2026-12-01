@@ -15,19 +15,32 @@ export const DEFAULT_PARAMS: Params = {
   mainPierWidth: 2.7,
   pierSeries: 'premier2700',
   pierModuleLengths: [19.9, 16.05, 12.2],
+  // D70: width of fingers of a special length only (SPEC §4 default); standard fingers take the
+  // product width below.
   fingerWidth: 0.8,
   fingerLengthRatio: 0.8,
-  // D29, I70: Marinetek's standard models: Steel Boat Booms FN500/FN600/FN700 (5, 6, 7 m) and
-  // Steel Mooring Fingers FN6000/FN8000/FN10000/FN12000 (6, 8, 10, 12 m) (brochures, modification
-  // date 14.11.2014, marinetek.hr, read 2026-11-15).
-  fingerLengths: [5, 6, 7, 8, 10, 12],
-  // D34: Y-boom berths use Marinetek's Steel Boat Booms FN500/FN600/FN700 (5, 6, 7 m) and
-  // the decked width 0,4 m of FN600K/FN700K (brochure, marinetek.hr, read 2026-11-15).
+  // D29, I70, D70: Marinetek's standard models with their published widths (brochures, modification
+  // date 14.11.2014, marinetek.hr, read 2026-11-15): Steel Boat Boom FN500 5 m × 0,35 m, decked
+  // FN700K 7 m × 0,4 m, Steel Mooring Fingers FN6000/FN8000/FN10000/FN12000 6/8/10/12 m × 0,7 m.
+  // Longer boats get a pontoon finger of the pier series (Premier 2700: 16,05 / 19,90 × 2,7 m).
+  fingerProducts: [
+    { length: 5, width: 0.35 },
+    { length: 6, width: 0.7 },
+    { length: 7, width: 0.4 },
+    { length: 8, width: 0.7 },
+    { length: 10, width: 0.7 },
+    { length: 12, width: 0.7 },
+  ],
   // D51: 'mixed' (Y-booms for small boats, fingers for the longer ones) is offered; finger piers stay
   // the default because mixed rows were not more efficient on the demos (I98).
   berthType: 'finger',
-  boomLengths: [5, 6, 7],
-  boomWidth: 0.4,
+  // D34, D70: Marinetek's Steel Boat Booms FN500 5 m × 0,35 m and the decked FN600K/FN700K
+  // 6/7 m × 0,4 m (brochure, marinetek.hr, read 2026-11-15).
+  boomProducts: [
+    { length: 5, width: 0.35 },
+    { length: 6, width: 0.4 },
+    { length: 7, width: 0.4 },
+  ],
   // D35, I78: stern buoy at boat length + 1 × water depth (Suomen Laiturikauppa); Top Marine
   // gives 3 × depth.
   buoyDepthFactor: 1,

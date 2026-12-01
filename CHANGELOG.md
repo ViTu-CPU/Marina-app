@@ -3,6 +3,20 @@
 Notable changes to Marina Layout Planner. Decisions and assumptions behind each change are in
 [docs/DECISIONS.md](docs/DECISIONS.md); earlier changes are in the git history and in DECISIONS.
 
+## 2026-12-01 — Finger widths from the products (D70)
+
+### Changed
+- Fingers and booms are **products with a length and a width** ("Finger products: length × width").
+  A finger takes the shortest product that fits, with its width; the defaults are Marinetek's
+  standard models (0.35–0.7 m wide). Demo berths: rectangular basin 358 → 373, irregular bay 335 → 351.
+- Boats too long for every finger product get a **pontoon of the pier series** as their finger (a 20 m
+  boat: 16.05 × 2.7 m Premier 2700), priced with the pontoons.
+- The AS 3962 finger note counts the fingers of the layout narrower than 0.9 m.
+
+### Fixed
+- The browser autosave is written without indentation: large projects no longer exceed the storage
+  quota and lose their layouts on reload (I131).
+
 ## 2026-11-24 — Several shorelines (D69)
 
 ### Added

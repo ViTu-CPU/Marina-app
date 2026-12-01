@@ -1,18 +1,22 @@
 import type { BoatClass, Params } from '../model';
-import { MAX_BOAT_PIER_GAP, standardFingerLength } from './fingerPier';
+import { MAX_BOAT_PIER_GAP, standardFinger, type DividerChoice } from './fingerPier';
 import type { BayGeometry, BerthPattern, LocalRect } from './types';
 
 /**
- * Divider beside a boat in a Y-boom row (D34): a boom of the shortest standard boom length
- * at least ratio × boat length that fits the slot, else (the boat is too long for any boom)
- * a mooring finger as in a finger pier row (standard finger length, finger width).
+ * Divider beside a boat in a Y-boom row (D34, D70): the shortest boom product at least ratio ×
+ * boat length long that fits the slot, with its width; else (the boat is too long for any boom)
+ * a mooring finger as in a finger pier row (`standardFinger`).
  */
-export function yBoomDivider(boat: BoatClass, params: Params): { kind: 'boom' | 'finger'; length: number; width: number } {
+export function yBoomDivider(boat: BoatClass, params: Params): DividerChoice {
   const target = params.fingerLengthRatio * boat.length;
   const slotLength = boat.length + params.lengthClearance;
-  const boom = standardFingerLength(target, slotLength, params.boomLengths);
-  if (params.boomLengths.includes(boom)) return { kind: 'boom', length: boom, width: params.boomWidth };
-  return { kind: 'finger', length: standardFingerLength(target, slotLength, params.fingerLengths), width: params.fingerWidth };
+  let boom: { length: number; width: number } | null = null;
+  for (const p of params.boomProducts ?? []) {
+    if (p.length < target - 1e-9 || p.length > slotLength + 1e-9) continue;
+    if (!boom || p.length < boom.length - 1e-9 || (Math.abs(p.length - boom.length) <= 1e-9 && p.width < boom.width)) boom = p;
+  }
+  if (boom) return { kind: 'boom', length: boom.length, width: boom.width };
+  return standardFinger(target, slotLength, params);
 }
 
 /**
@@ -34,7 +38,7 @@ export const yBoomPattern: BerthPattern = {
     if (boats.length !== 1) throw new Error(`A Y-boom bay holds one boat, got ${boats.length}`);
     const boat = boats[0]!;
     const divider = yBoomDivider(boat, params);
-    const kind = divider.kind === 'boom' ? { kind: 'boom' as const } : {};
+    const kind = divider.kind ? { kind: divider.kind } : {};
     const gap = Math.min(MAX_BOAT_PIER_GAP, params.lengthClearance / 2);
     const slotWidth = boat.beam + params.beamClearance;
     const s0 = s + divider.width;

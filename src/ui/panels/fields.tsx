@@ -1,5 +1,7 @@
 /** Small form controls shared by the side panels. */
 import { useEffect, useId, useState, type ReactNode } from 'react';
+import type { DividerProduct } from '../../engine/model';
+import { normalizeProducts } from '../../engine/patterns/fingerPier';
 import { appStore } from '../../state/store';
 
 export function Section({ title, children, defaultOpen = true }: { title: string; children: ReactNode; defaultOpen?: boolean }) {
@@ -186,6 +188,68 @@ export function LengthListField({
           setText(e.target.value);
           const next = parseLengthList(e.target.value, allowZero);
           if (next && next.join(';') !== value.join(';')) onChange(next);
+        }}
+      />
+    </div>
+  );
+}
+
+/** D70: a product list as text, "length×width; …" (the numbers as entered, m). */
+export function formatProductList(list: readonly DividerProduct[]): string {
+  return list.map((p) => `${p.length}×${p.width}`).join('; ');
+}
+
+/**
+ * D70: parses "5×0.35; 6×0.7" (also "x", "*", decimal commas, entries on separate lines);
+ * null unless every entry has a positive length and width. Empty = no list.
+ */
+export function parseProductList(text: string): DividerProduct[] | null {
+  const entries = text
+    .split(/[;\n]+/)
+    .map((x) => x.trim())
+    .filter((x) => x !== '');
+  const list: DividerProduct[] = [];
+  for (const entry of entries) {
+    const parts = entry.split(/\s*[×xX*]\s*/);
+    if (parts.length !== 2) return null;
+    const [length, width] = parts.map((x) => Number(x!.trim().replace(',', '.')));
+    if (!Number.isFinite(length) || !Number.isFinite(width) || !(length! > 0) || !(width! > 0)) return null;
+    list.push({ length: length!, width: width! });
+  }
+  return normalizeProducts(list);
+}
+
+/** D70: a list of products (length × width) typed as text; reported only when valid. */
+export function ProductListField({ label, value, onChange, placeholder }: { label: string; value: DividerProduct[]; onChange: (value: DividerProduct[]) => void; placeholder?: string }) {
+  const id = useId();
+  const shown = formatProductList(value);
+  const [text, setText] = useState(shown);
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    if (!focused) setText(shown);
+  }, [shown, focused]);
+  const valid = parseProductList(text) !== null;
+  return (
+    <div className="space-y-0.5">
+      <label htmlFor={id} className="text-sm text-slate-700">
+        {label}
+      </label>
+      <input
+        id={id}
+        type="text"
+        aria-invalid={!valid}
+        className={`w-full rounded border px-1.5 py-0.5 text-sm tabular-nums ${valid ? 'border-slate-300' : 'border-red-500 bg-red-50'}`}
+        value={text}
+        placeholder={placeholder}
+        onFocus={() => setFocused(true)}
+        onBlur={() => {
+          setFocused(false);
+          appStore.getState().endCoalescing();
+        }}
+        onChange={(e) => {
+          setText(e.target.value);
+          const next = parseProductList(e.target.value);
+          if (next && formatProductList(next) !== shown) onChange(next);
         }}
       />
     </div>

@@ -16,8 +16,8 @@ export interface LocalRect {
   s1: number;
   d0: number;
   d1: number;
-  /** Dividers only (D34): 'boom' for a light boom; missing = finger. */
-  kind?: 'boom';
+  /** Dividers only (D34, D70): 'boom' for a light boom, 'pontoon' for a pontoon finger; missing = finger. */
+  kind?: 'boom' | 'pontoon';
 }
 
 export interface BayBerth {

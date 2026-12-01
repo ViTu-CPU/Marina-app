@@ -12,18 +12,19 @@ export type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 export type SaveOutcome = 'saved' | 'savedWithoutBackground' | 'failed';
 
 /**
- * Save the project. localStorage has a small quota and a background image can exceed it;
- * in that case the project is saved without the image so that the drawing is not lost.
+ * Save the project. localStorage has a small quota (about 5 million characters in Chromium) and a
+ * background image can exceed it; in that case the project is saved without the image so that the
+ * drawing is not lost. I131: written without indentation, so that five large alternatives fit.
  */
 export function saveProjectToStorage(project: Project, storage: StorageLike): SaveOutcome {
   try {
-    storage.setItem(STORAGE_KEY, serializeProject(project));
+    storage.setItem(STORAGE_KEY, serializeProject(project, { compact: true }));
     return 'saved';
   } catch {
     if (project.background === null) return 'failed';
   }
   try {
-    storage.setItem(STORAGE_KEY, serializeProject({ ...project, background: null }));
+    storage.setItem(STORAGE_KEY, serializeProject({ ...project, background: null }, { compact: true }));
     return 'savedWithoutBackground';
   } catch {
     return 'failed';

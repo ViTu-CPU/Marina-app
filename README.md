@@ -94,7 +94,7 @@ npx playwright install chromium
 **Inputs**
 - Boat classes: length, beam, colour, and either a target share or a target number of
   berths per class (the generator places at most that many; the shortfall is shown).
-- Dock parameters: pier and finger widths, finger length ratio, one or two boats per bay,
+- Dock parameters: pier width, finger and boom products (length × width), finger length ratio, one or two boats per bay,
   clearances, distance of the first berth from the shore, maximum pier length, pier
   direction (automatic or fixed).
 - Fairway parameters: width factor, minimum width, obstacle clearance.
@@ -199,9 +199,10 @@ rules.
 | Parameter | Default | Meaning |
 |---|---|---|
 | Main pier width | 3.0 m | |
-| Finger width | 0.8 m | |
-| Finger length ÷ boat length | 0.8 | finger length = 0.8 × length of the longer boat beside it, rounded up to a standard length |
-| Standard finger lengths | 5, 6, 7, 8, 10, 12 m | Marinetek's standard booms and mooring fingers (docs/DECISIONS.md D29, I70); empty = exact 0.8 × boat length |
+| Finger length ÷ boat length | 0.8 | finger length = 0.8 × length of the longer boat beside it, rounded up to a standard product |
+| Finger products (length × width) | 5 × 0.35, 6 × 0.7, 7 × 0.4, 8 × 0.7, 10 × 0.7, 12 × 0.7 m | Marinetek's standard booms and mooring fingers with their published widths (docs/DECISIONS.md D29, I70, D70); a finger has its product's width; boats too long for every product get a pontoon of the pier series as their finger (e.g. 20 m boat: 16.05 × 2.7 m); empty = exact 0.8 × boat length |
+| Width of special-length fingers | 0.8 m | only fingers that are not a product (SPEC §4 default) |
+| Boom products (Y-boom berths) | 5 × 0.35, 6 × 0.4, 7 × 0.4 m | Marinetek FN500, FN600K, FN700K (D34, D70) |
 | Boats per bay | 2 | two boats between a pair of fingers |
 | Beam clearance | 0.5 m | total extra width per boat; owner's choice (D39). Svenska Båtunionen's Hamnhandboken 2016 gives 0.7–0.8 m, 0.2 m less in a sheltered, cramped harbour |
 | Length clearance | 0.5 m | extra slot length |

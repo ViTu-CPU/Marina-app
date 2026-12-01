@@ -38,6 +38,9 @@ const BOM_GROUP_KEY: Record<BomGroup, StringKey> = {
   plant: 'bom.plant',
 };
 
+/** D70: products as "length × width" with the numbers as entered, m. */
+const formatProducts = (list: readonly { length: number; width: number }[]): string => list.map((x) => `${x.length} × ${x.width}`).join('; ');
+
 /** Numeric dock and fairway parameters shown under the inputs (the labels carry the unit). */
 const PARAMS: (keyof Params)[] = [
   'mainPierWidth',
@@ -142,7 +145,8 @@ export function buildReportHtml(input: ReportInput): string {
       ...PARAMS.map((k): [string, string] => [t(`param.${k}` as StringKey), String(p[k])]),
       [t('param.boatsPerBay'), String(p.boatsPerBay)],
       [t('param.orientation'), p.orientation === 'auto' ? t('param.orientationAuto') : `${p.orientation}°`],
-      [t('param.fingerLengths'), p.fingerLengths.length > 0 ? p.fingerLengths.join('; ') : '–'],
+      [t('param.fingerProducts'), p.fingerProducts.length > 0 ? formatProducts(p.fingerProducts) : '–'],
+      ...(p.berthType === 'yBoom' || p.berthType === 'mixed' ? [[t('param.boomProducts'), p.boomProducts.length > 0 ? formatProducts(p.boomProducts) : '–'] as [string, string]] : []),
     ]),
   );
   parts.push(`<p class="small">${esc(t('param.assumption'))}</p></div><div>`);
