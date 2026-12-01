@@ -18,7 +18,7 @@ mainista uuteen haaraan.
 ## Työtavat (CLAUDE.md + omat toiveeni)
 - Yksi vaihe kerrallaan; committaa ja pushaa, kun `npx tsc --noEmit`, `npx vitest run` ja
   tarvittaessa `npm run build && node e2e/smoke.cjs` menevät läpi.
-- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D71, I133, U37**).
+- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D72, I133, U37**).
 - Yksiköt: pituudet m 1 desimaalilla, pinta-alat m² ja lukumäärät kokonaislukuina. Poikkeus
   (vahvistettu, D54): aallonkorkeudet 2 desimaalilla.
 - Älä koskaan väitä teknistä tai turvallisuusvaatimustenmukaisuutta (RIL 201-3-2013, AS 3962).
@@ -105,7 +105,7 @@ Haara `claude/tender-gates-6kg09a`.
 - **Ankkurit maalla (D66):** oletus betonipaino muurin juureen (omistajan valinta).
 - **Useita rantaviivoja (D69):** jokainen piirto lisää palan; laiturit molemmilta rannoilta, kun yksi ei ulotu yli.
 
-## DBW 2005 -vertailu ja tuotteiden mukaiset sormet (2026-12-01, D70, I130–I132)
+## DBW 2005 -vertailu ja tuotteiden mukaiset sormet (2026-12-01, D70–D71, I130–I132)
 Haara `claude/gracious-wozniak-vp8fzh`.
 - **Vertailu** (RESEARCH §9.3.1): omistajan liite California DBW *Layout & Design Guidelines for Marina
   Berthing Facilities* (2005) käytiin läpi kohta kohdalta. Väyläsääntö 1,75 × pisin vene on DBW:n oma sääntö,
@@ -113,18 +113,20 @@ Haara `claude/gracious-wozniak-vp8fzh`.
 - **Sormet ja aisat tuotteina** (D70): `fingerProducts` ja `boomProducts` ovat pituus × leveys -listoja.
   Sormi saa tuotteensa leveyden. Kaikkia tuotteita pidemmälle veneelle sormena on laiturisarjan ponttoni
   (20 m vene: 16,05 × 2,7 m), joka hinnoitellaan ponttonina. Demot: suorakaide 358 → 373, lahti 335 → 351.
+- **Omistajan vastaukset** (D71): yli 12 m sormet ovat ponttoneja; aisa käy sormena vain enintään 5 m
+  veneille (tuotteen raja "5×0.35≤5"). 7 m aisa poistui oletussormista.
 - **Automaattitallennus ilman sisennystä** (I131): e2e-kohteen projekti ylitti localStoragen kiintiön.
 - **DBW-huomiot** (I132): oma neuvoa-antava lista AS 3962 -listan rinnalla ja raportissa.
-- Testit 617/618: generaattorin 2 s aikaraja (irregularBay) ylittyy tässä kontissa myös ennen muutoksia
-  (noin 2,0–2,3 s Vitestissä; selaimessa e2e:ssä 1,1–1,2 s). e2e 23 vaihetta.
+- Testit 619/619. Generaattorin 2 s aikaraja (irregularBay) ylittyy tässä kontissa välillä myös ilman
+  muutoksia (noin 2,0–2,3 s Vitestissä; selaimessa e2e:ssä 1,1–1,2 s). e2e 23 vaihetta.
 
 Avoimet kysymykset omistajalle:
 1. Mistä saadaan 30 s mitoitustuuli (speksin TODO)?
 2. Kuinka monta venepaikkaa pollaria kohti?
 3. Kumpi tikasväli: 25 m (Merenkulkulaitos 3/2007, ei varmistettu) vai 40 m?
 4. Mistä saadaan paaluankkurin hinta tai tarjous?
-5. (D70) Pitkien sormien leveys: Marinetekin betonisormet ovat 1 m leveitä (luettelo 2012), DBW antaa
-   11,0–18,3 m sormille 1,2 m. Pidetäänkö ponttonisormi (2,7 m) vai lisätäänkö betonisormi tuotelistaan?
+5. (D71) Ponttonisormi on nyt laiturisarjan levyinen (Premier 2700: 2,7 m). Jos sormiksi halutaan
+   kapeampi ponttonisarja (esim. 2,4 m), se pitää lisätä omaksi asetuksekseen.
 
 ## Jatkotoimet, ehdotettu järjestys
 1. **Yhdistä PR #2 ja kokeile oikeat haut selaimessa**: avovesimatkat (Overpass), vedenkorkeudet

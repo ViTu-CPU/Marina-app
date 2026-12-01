@@ -194,14 +194,15 @@ export function LengthListField({
   );
 }
 
-/** D70: a product list as text, "length×width; …" (the numbers as entered, m). */
+/** D70, D71: a product list as text, "length×width; …", "≤boat" for a boat limit (the numbers as entered, m). */
 export function formatProductList(list: readonly DividerProduct[]): string {
-  return list.map((p) => `${p.length}×${p.width}`).join('; ');
+  return list.map((p) => `${p.length}×${p.width}${p.maxBoat === undefined ? '' : `≤${p.maxBoat}`}`).join('; ');
 }
 
 /**
- * D70: parses "5×0.35; 6×0.7" (also "x", "*", decimal commas, entries on separate lines);
- * null unless every entry has a positive length and width. Empty = no list.
+ * D70, D71: parses "5×0.35≤5; 6×0.7" (also "x", "*", "<=", decimal commas, entries on separate
+ * lines); "≤5" limits the product to boats up to 5 m. Null unless every number is positive.
+ * Empty = no list.
  */
 export function parseProductList(text: string): DividerProduct[] | null {
   const entries = text
@@ -209,12 +210,17 @@ export function parseProductList(text: string): DividerProduct[] | null {
     .map((x) => x.trim())
     .filter((x) => x !== '');
   const list: DividerProduct[] = [];
+  const value = (x: string) => Number(x.trim().replace(',', '.'));
   for (const entry of entries) {
-    const parts = entry.split(/\s*[×xX*]\s*/);
+    const [size, limit, extra] = entry.split(/\s*(?:≤|<=)\s*/);
+    if (extra !== undefined || size === undefined) return null;
+    const parts = size.split(/\s*[×xX*]\s*/);
     if (parts.length !== 2) return null;
-    const [length, width] = parts.map((x) => Number(x!.trim().replace(',', '.')));
-    if (!Number.isFinite(length) || !Number.isFinite(width) || !(length! > 0) || !(width! > 0)) return null;
-    list.push({ length: length!, width: width! });
+    const [length, width] = parts.map(value);
+    const maxBoat = limit === undefined ? undefined : value(limit);
+    if (!(length! > 0) || !(width! > 0) || !Number.isFinite(length) || !Number.isFinite(width)) return null;
+    if (maxBoat !== undefined && !(maxBoat > 0 && Number.isFinite(maxBoat))) return null;
+    list.push({ length: length!, width: width!, ...(maxBoat === undefined ? {} : { maxBoat }) });
   }
   return normalizeProducts(list);
 }

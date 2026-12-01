@@ -191,7 +191,7 @@ export const fi: Partial<Record<StringKey, string>> = {
   'param.fairwayFactor': 'Väylän leveys ÷ veneen pituus',
   'param.fingerProducts': 'Sormituotteet: pituus × leveys (m)',
   'param.fingerProductsEmpty': 'tyhjä = tarkat pituudet',
-  'param.fingerProductsHint': 'Sormeksi valitaan lyhin sopiva tuote leveyksineen. Kaikkia tuotteita pidemmille veneille sormena on laiturisarjan ponttoni.',
+  'param.fingerProductsHint': 'Sormeksi valitaan lyhin sopiva tuote leveyksineen; "≤5" tuotteen perässä rajaa sen enintään 5 m veneille. Kaikkia tuotteita pidemmille veneille sormena on laiturisarjan ponttoni.',
   'site.gangways': 'Kulkusillat kohdissa (m ensimmäisestä pisteestä)',
   'legend.title': 'Selite',
   'legend.water': 'Vesialue',

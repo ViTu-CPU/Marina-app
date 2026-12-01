@@ -22,11 +22,11 @@ export function standardFingerLength(target: number, maxLength: number, lengths:
 export function normalizeProducts(list: readonly DividerProduct[]): DividerProduct[] {
   const seen = new Set<string>();
   const out: DividerProduct[] = [];
-  for (const p of [...list].sort((a, b) => a.length - b.length || a.width - b.width)) {
-    const key = `${p.length}|${p.width}`;
+  for (const p of [...list].sort((a, b) => a.length - b.length || a.width - b.width || (a.maxBoat ?? Infinity) - (b.maxBoat ?? Infinity))) {
+    const key = `${p.length}|${p.width}|${p.maxBoat ?? ''}`;
     if (!seen.has(key)) {
       seen.add(key);
-      out.push({ length: p.length, width: p.width });
+      out.push({ length: p.length, width: p.width, ...(p.maxBoat === undefined ? {} : { maxBoat: p.maxBoat }) });
     }
   }
   return out;
@@ -40,7 +40,8 @@ export interface DividerChoice {
 }
 
 /**
- * The finger for a wanted length `target` and the longest that fits, `maxLength` (D29, D70):
+ * The finger for a wanted length `target` and the longest that fits, `maxLength` (D29, D70), next
+ * to boats of at most `boatLength` (D71: a product with `maxBoat` serves only boats up to it):
  * - the shortest of `params.fingerProducts` that is at least `target` and at most `maxLength`
  *   long (ties: the narrower), with that product's width;
  * - a boat too long for every product gets a pontoon of the pier series as its finger: the
@@ -48,11 +49,12 @@ export interface DividerChoice {
  * - otherwise (no product fits the slot, or an empty list) a finger of a special length,
  *   `target` long and `fingerWidth` wide.
  */
-export function standardFinger(target: number, maxLength: number, params: Pick<Params, 'fingerProducts' | 'fingerWidth' | 'pierModuleLengths' | 'mainPierWidth'>): DividerChoice {
+export function standardFinger(target: number, maxLength: number, params: Pick<Params, 'fingerProducts' | 'fingerWidth' | 'pierModuleLengths' | 'mainPierWidth'>, boatLength: number): DividerChoice {
   const products = params.fingerProducts ?? [];
   let best: { length: number; width: number } | null = null;
   for (const p of products) {
     if (p.length < target - 1e-9 || p.length > maxLength + 1e-9) continue;
+    if (p.maxBoat !== undefined && boatLength > p.maxBoat + 1e-9) continue;
     if (!best || p.length < best.length - 1e-9 || (Math.abs(p.length - best.length) <= 1e-9 && p.width < best.width)) best = p;
   }
   if (best) return { length: best.length, width: best.width };
@@ -84,7 +86,7 @@ export const fingerPierPattern: BerthPattern = {
       throw new Error(`A finger pier bay holds 1..${params.boatsPerBay} boats, got ${boats.length}`);
     }
     const longest = Math.max(...boats.map((b) => b.length));
-    const finger = standardFinger(params.fingerLengthRatio * longest, longest + params.lengthClearance, params);
+    const finger = standardFinger(params.fingerLengthRatio * longest, longest + params.lengthClearance, params, longest);
     const gap = Math.min(MAX_BOAT_PIER_GAP, params.lengthClearance / 2);
     const kind = finger.kind ? { kind: finger.kind } : {};
 

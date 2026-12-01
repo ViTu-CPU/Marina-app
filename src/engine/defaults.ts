@@ -19,14 +19,14 @@ export const DEFAULT_PARAMS: Params = {
   // product width below.
   fingerWidth: 0.8,
   fingerLengthRatio: 0.8,
-  // D29, I70, D70: Marinetek's standard models with their published widths (brochures, modification
-  // date 14.11.2014, marinetek.hr, read 2026-11-15): Steel Boat Boom FN500 5 m × 0,35 m, decked
-  // FN700K 7 m × 0,4 m, Steel Mooring Fingers FN6000/FN8000/FN10000/FN12000 6/8/10/12 m × 0,7 m.
-  // Longer boats get a pontoon finger of the pier series (Premier 2700: 16,05 / 19,90 × 2,7 m).
+  // D29, I70, D70, D71: Marinetek's standard models with their published widths (brochures,
+  // modification date 14.11.2014, marinetek.hr, read 2026-11-15): Steel Boat Boom FN500 5 m × 0,35 m,
+  // as a finger only for boats up to 5 m (owner: "aisa ok alle 5m paikoilla"); Steel Mooring Fingers
+  // FN6000/FN8000/FN10000/FN12000 6/8/10/12 m × 0,7 m. Longer boats get a pontoon finger of the pier
+  // series (Premier 2700: 16,05 / 19,90 × 2,7 m; owner D71).
   fingerProducts: [
-    { length: 5, width: 0.35 },
+    { length: 5, width: 0.35, maxBoat: 5 },
     { length: 6, width: 0.7 },
-    { length: 7, width: 0.4 },
     { length: 8, width: 0.7 },
     { length: 10, width: 0.7 },
     { length: 12, width: 0.7 },

@@ -390,6 +390,10 @@ describe('project file (SPEC §2: JSON export/import)', () => {
     const none = parseProject(fileWith((p) => (params(p).fingerProducts = [])));
     expect(none.ok && none.project.params.fingerProducts).toEqual([]);
     expect(parseProject(fileWith((p) => (params(p).fingerProducts = [{ length: 6, width: -1 }]))).ok).toBe(false);
+    // D71: a boat limit is kept; it must be positive.
+    const limited = parseProject(fileWith((p) => (params(p).fingerProducts = [{ length: 5, width: 0.35, maxBoat: 5 }])));
+    expect(limited.ok && limited.project.params.fingerProducts).toEqual([{ length: 5, width: 0.35, maxBoat: 5 }]);
+    expect(parseProject(fileWith((p) => (params(p).fingerProducts = [{ length: 5, width: 0.35, maxBoat: 0 }]))).ok).toBe(false);
     expect(parseProject(fileWith((p) => (params(p).fingerProducts = [6, 8]))).ok).toBe(false);
     // Before D70: lengths only, one width for all fingers and one for all booms.
     const before = parseProject(

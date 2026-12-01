@@ -185,12 +185,13 @@ function productList(o: Record<string, unknown>, key: 'fingerProducts' | 'boomPr
   if (o[key] !== undefined) {
     list = arr(o[key], `params.${key}`).map((x, i) => {
       const e = obj(x, `params.${key}[${i}]`);
-      return { length: num(e.length, `params.${key}[${i}].length`), width: num(e.width, `params.${key}[${i}].width`) };
+      const maxBoat = e.maxBoat === undefined ? {} : { maxBoat: num(e.maxBoat, `params.${key}[${i}].maxBoat`) };
+      return { length: num(e.length, `params.${key}[${i}].length`), width: num(e.width, `params.${key}[${i}].width`), ...maxBoat };
     });
   } else if (o[oldKey] !== undefined) {
     list = arr(o[oldKey], `params.${oldKey}`).map((x, i) => ({ length: num(x, `params.${oldKey}[${i}]`), width: oldWidth }));
   } else return DEFAULT_PARAMS[key].map((p) => ({ ...p }));
-  if (list.some((p) => !(p.length > 0) || !(p.width > 0))) fail(`params.${key} must have positive lengths and widths`);
+  if (list.some((p) => !(p.length > 0) || !(p.width > 0) || (p.maxBoat !== undefined && !(p.maxBoat > 0)))) fail(`params.${key} must have positive lengths, widths and boat limits`);
   return normalizeProducts(list);
 }
 

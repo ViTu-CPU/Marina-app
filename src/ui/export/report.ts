@@ -39,7 +39,8 @@ const BOM_GROUP_KEY: Record<BomGroup, StringKey> = {
 };
 
 /** D70: products as "length × width" with the numbers as entered, m. */
-const formatProducts = (list: readonly { length: number; width: number }[]): string => list.map((x) => `${x.length} × ${x.width}`).join('; ');
+const formatProducts = (list: readonly { length: number; width: number; maxBoat?: number }[]): string =>
+  list.map((x) => `${x.length} × ${x.width}${x.maxBoat === undefined ? '' : ` (boats ≤ ${x.maxBoat})`}`).join('; ');
 
 /** Numeric dock and fairway parameters shown under the inputs (the labels carry the unit). */
 const PARAMS: (keyof Params)[] = [

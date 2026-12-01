@@ -13,10 +13,11 @@ export function yBoomDivider(boat: BoatClass, params: Params): DividerChoice {
   let boom: { length: number; width: number } | null = null;
   for (const p of params.boomProducts ?? []) {
     if (p.length < target - 1e-9 || p.length > slotLength + 1e-9) continue;
+    if (p.maxBoat !== undefined && boat.length > p.maxBoat + 1e-9) continue;
     if (!boom || p.length < boom.length - 1e-9 || (Math.abs(p.length - boom.length) <= 1e-9 && p.width < boom.width)) boom = p;
   }
   if (boom) return { kind: 'boom', length: boom.length, width: boom.width };
-  return standardFinger(target, slotLength, params);
+  return standardFinger(target, slotLength, params, boat.length);
 }
 
 /**

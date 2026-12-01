@@ -147,6 +147,11 @@ export type BerthTarget = 'share' | 'count';
 export interface DividerProduct {
   length: number;
   width: number;
+  /**
+   * D71: the longest boat the product may serve, m (e.g. a light boom used as a finger only at
+   * small berths); missing = any boat.
+   */
+  maxBoat?: number;
 }
 
 export interface Params {

@@ -189,7 +189,7 @@ export const en = {
   'param.fairwayFactor': 'Fairway width ÷ boat length',
   'param.fingerProducts': 'Finger products: length × width (m)',
   'param.fingerProductsEmpty': 'empty = exact lengths',
-  'param.fingerProductsHint': 'A finger takes the shortest product that fits, with its width. Boats too long for every product get a pontoon of the pier series as their finger.',
+  'param.fingerProductsHint': 'A finger takes the shortest product that fits, with its width; "≤5" after a product limits it to boats up to 5 m. Boats too long for every product get a pontoon of the pier series as their finger.',
   'site.gangways': 'Gangways at (m from its first point)',
   'legend.title': 'Legend',
   'legend.water': 'Water area',

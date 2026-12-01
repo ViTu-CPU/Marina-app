@@ -11,7 +11,7 @@ const depth = (r: LocalRect) => r.d1 - r.d0;
 
 /**
  * Default parameters: fingerLengthRatio 0.8, beamClearance 0.5, lengthClearance 0.5,
- * boatsPerBay 2; finger products (D70) 5 × 0.35, 6 × 0.7, 7 × 0.4, 8 × 0.7, 10 × 0.7, 12 × 0.7 m;
+ * boatsPerBay 2; finger products (D70, D71) 5 × 0.35 (boats ≤ 5 m), 6 × 0.7, 8 × 0.7, 10 × 0.7, 12 × 0.7 m;
  * special-length fingers 0.8 m wide; pier series Premier 2700 (2.7 m; 12.2 / 16.05 / 19.9 m).
  */
 describe('finger pier pattern (SPEC §4), hand-calculated', () => {
@@ -91,22 +91,28 @@ describe('finger pier pattern (SPEC §4), hand-calculated', () => {
   it('finger products with their widths; a pontoon of the pier series for boats too long for every product (D70)', () => {
     const P = DEFAULT_PARAMS;
     // 9 m boat: 7.2 m → 8 m × 0.7; 15 m boat: 12.0 m → 12 m × 0.7.
-    expect(standardFinger(7.2, 9.5, P)).toEqual({ length: 8, width: 0.7 });
-    expect(standardFinger(12, 15.5, P)).toEqual({ length: 12, width: 0.7 });
-    // 8 m boat: 6.4 m → the 7 m FN700K, 0.4 m wide (the shortest that is long enough).
-    expect(standardFinger(6.4, 8.5, P)).toEqual({ length: 7, width: 0.4 });
+    expect(standardFinger(7.2, 9.5, P, 9)).toEqual({ length: 8, width: 0.7 });
+    expect(standardFinger(12, 15.5, P, 15)).toEqual({ length: 12, width: 0.7 });
+    // 8 m boat: 6.4 m → FN8000 8 m × 0.7 (D71: no 7 m boom among the default fingers).
+    expect(standardFinger(6.4, 8.5, P, 8)).toEqual({ length: 8, width: 0.7 });
     // 20 m boat: 16.0 m > 12 m, the longest product → Premier 2700 pontoon 16.05 m × 2.7 m (≤ slot 20.5).
-    expect(standardFinger(16, 20.5, P)).toEqual({ kind: 'pontoon', length: 16.05, width: 2.7 });
+    expect(standardFinger(16, 20.5, P, 20)).toEqual({ kind: 'pontoon', length: 16.05, width: 2.7 });
     // 16 m boat: 12.8 m → 16.05 m fits the 16.5 m slot.
-    expect(standardFinger(12.8, 16.5, P)).toEqual({ kind: 'pontoon', length: 16.05, width: 2.7 });
+    expect(standardFinger(12.8, 16.5, P, 16)).toEqual({ kind: 'pontoon', length: 16.05, width: 2.7 });
     // 30 m boat: 24.0 m, longer than every module → a pontoon of exactly 24.0 m, 2.7 m wide.
-    expect(standardFinger(24, 30.5, P)).toEqual({ kind: 'pontoon', length: 24, width: 2.7 });
+    expect(standardFinger(24, 30.5, P, 30)).toEqual({ kind: 'pontoon', length: 24, width: 2.7 });
     // 4 m boat: 3.2 m wanted, no product fits the 4.5 m slot → special length, 0.8 m wide.
-    expect(standardFinger(3.2, 4.5, P)).toEqual({ length: 3.2, width: 0.8 });
+    expect(standardFinger(3.2, 4.5, P, 4)).toEqual({ length: 3.2, width: 0.8 });
+    // D71: the FN500 boom serves boats up to 5 m only. 5 m boat: 4.0 m → boom 5 m × 0.35.
+    expect(standardFinger(4, 5.5, P, 5)).toEqual({ length: 5, width: 0.35 });
+    // 5.5 m boat: 4.4 m; not the boom → FN6000 6 m fits the 6.0 m slot.
+    expect(standardFinger(4.4, 6, P, 5.5)).toEqual({ length: 6, width: 0.7 });
+    // 5.2 m boat: 4.16 m; not the boom, 6 m is longer than the 5.7 m slot → special length, 0.8 m wide.
+    expect(standardFinger(4.16, 5.7, P, 5.2)).toEqual({ length: 4.16, width: 0.8 });
     // Ties in length: the narrower product.
-    expect(standardFinger(5.5, 7, { ...P, fingerProducts: [{ length: 6, width: 0.9 }, { length: 6, width: 0.7 }] })).toEqual({ length: 6, width: 0.7 });
+    expect(standardFinger(5.5, 7, { ...P, fingerProducts: [{ length: 6, width: 0.9 }, { length: 6, width: 0.7 }] }, 7)).toEqual({ length: 6, width: 0.7 });
     // A free pier series (no modules): the pontoon finger has the wanted length.
-    expect(standardFinger(16, 20.5, { ...P, pierModuleLengths: [], mainPierWidth: 3 })).toEqual({ kind: 'pontoon', length: 16, width: 3 });
+    expect(standardFinger(16, 20.5, { ...P, pierModuleLengths: [], mainPierWidth: 3 }, 20)).toEqual({ kind: 'pontoon', length: 16, width: 3 });
     // A 20 m bay: two boats between pontoon fingers 2.7 m wide.
     const big: BoatClass = { id: 'c20', name: '20 m', length: 20, beam: 5.5, color: '#000', share: 1, count: 0 };
     const bay = fingerPierPattern.bay([big, big], 0, P);

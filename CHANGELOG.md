@@ -25,6 +25,8 @@ Notable changes to Marina Layout Planner. Decisions and assumptions behind each 
 - Boats too long for every finger product get a **pontoon of the pier series** as their finger (a 20 m
   boat: 16.05 × 2.7 m Premier 2700), priced with the pontoons.
 - The AS 3962 finger note counts the fingers of the layout narrower than 0.9 m.
+- A product can be limited to boats up to a length ("5×0.35≤5"): the 5 m boom is a finger only for
+  boats up to 5 m, and the 7 m boom is no longer a default finger (D71).
 
 ### Fixed
 - The browser autosave is written without indentation: large projects no longer exceed the storage
