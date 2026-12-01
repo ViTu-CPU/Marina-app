@@ -11,7 +11,7 @@ import type { StringKey } from '../../i18n';
 import { comparisonRows } from '../compare';
 import { formatCount, formatLength } from '../format';
 import { useT } from '../useT';
-import { as3962NotesFor } from '../as3962Notes';
+import { as3962NotesFor, dbw2005NotesFor } from '../as3962Notes';
 import { useCostModel } from '../costModel';
 import { AnchoringAndCost } from './CostPanels';
 import { Button, NumberField, Section } from './fields';
@@ -359,6 +359,30 @@ function As3962Panel({ layout }: { layout: Layout }) {
   );
 }
 
+/** I132: advisory checks against California DBW 2005 (they do not change the status). */
+function Dbw2005Panel({ layout }: { layout: Layout }) {
+  const t = useT();
+  const project = useAppStore((s) => s.project);
+  const notes = dbw2005NotesFor(project, layout);
+  return (
+    <Section title={`${t('dbw2005.title')} (${notes.filter((n) => n.severity === 'warning').length})`} defaultOpen={false}>
+      {notes.length === 0 ? (
+        <p className="text-sm text-slate-500">{t('dbw2005.none')}</p>
+      ) : (
+        <ul className="space-y-1 text-sm" data-testid="dbw2005">
+          {notes.map((n, i) => (
+            <li key={i} className={n.severity === 'warning' ? 'text-amber-900' : 'text-slate-600'}>
+              <span className="mr-1 rounded bg-slate-100 px-1 text-xs text-slate-600">{n.clause}</span>
+              {n.message}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-xs text-slate-500">{t('dbw2005.note')}</p>
+    </Section>
+  );
+}
+
 const TABS: { id: ResultsTab; label: StringKey }[] = [
   { id: 'alternatives', label: 'tabs.alternatives' },
   { id: 'compare', label: 'tabs.compare' },
@@ -395,6 +419,7 @@ export function RightSidebar() {
             {layout && <SelectionPanel layout={layout} />}
             {layout && <Issues layout={layout} />}
             {layout && <As3962Panel layout={layout} />}
+            {layout && <Dbw2005Panel layout={layout} />}
           </>
         )}
         {tab === 'compare' && <Comparison />}

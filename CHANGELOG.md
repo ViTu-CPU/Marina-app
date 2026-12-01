@@ -3,6 +3,19 @@
 Notable changes to Marina Layout Planner. Decisions and assumptions behind each change are in
 [docs/DECISIONS.md](docs/DECISIONS.md); earlier changes are in the git history and in DECISIONS.
 
+## 2026-12-01 — California DBW 2005 advisory checks (I132)
+
+### Added
+- A **"California DBW 2005 checks (advisory)"** list beside the AS 3962 checks and in the report:
+  finger width by length (Table C-1), main walkways and access pontoons (Tables C-2, C-3), entrance
+  width and depths (Tables B-1, B-3), berth width, the design wind pressure against 15 psf, mooring
+  piles in long double berths, sections with one gangway and gangway width.
+- The AS 3962 walkway check covers the access pontoons too.
+
+### Changed
+- docs: the fairway rule (1.75 × longest boat) is DBW's own rule when the boats are longer than the
+  fingers (I130, corrects I62); full comparison of the guideline with the tool in docs/RESEARCH.md §9.3.1.
+
 ## 2026-12-01 — Finger widths from the products (D70)
 
 ### Changed

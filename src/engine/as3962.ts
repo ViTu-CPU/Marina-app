@@ -7,7 +7,7 @@ import type { AnchoringParams } from './anchoring';
 import { distance } from './geometry';
 import type { BoatClass, Layout, Params, Site } from './model';
 import { fingerSize } from './rows';
-import { pierShoreLink } from './site';
+import { accessPontoonsOf, pierShoreLink } from './site';
 
 export interface As3962Note {
   /** 'warning': the layout does not meet the guideline's value; 'info': something to check. */
@@ -87,6 +87,15 @@ export function as3962Checks(input: As3962Input): As3962Note[] {
     const min = walkwayMinWidth(length);
     if (pier.width < min - 1e-9) {
       notes.push({ severity: 'warning', code: 'AS_WALKWAY_WIDTH', clause: '3.5', elementId: pier.id, message: `${pier.id}: walkway ${m(pier.width)} m wide on ${m(length)} m; AS 3962 asks for at least ${m(min)} m (1.5 m; 1.8 m over 100 m; 2.4 m over 200 m), as clear width between cleats and other fittings.` });
+    }
+  }
+
+  // 3.5 Walkways also cover the access pontoons (I132).
+  for (const p of accessPontoonsOf(site)) {
+    const length = distance(p.start, p.end);
+    const min = walkwayMinWidth(length);
+    if (p.width < min - 1e-9) {
+      notes.push({ severity: 'warning', code: 'AS_WALKWAY_WIDTH', clause: '3.5', elementId: p.id, message: `${p.id}: access pontoon ${m(p.width)} m wide on ${m(length)} m; AS 3962 asks for walkways of at least ${m(min)} m (1.5 m; 1.8 m over 100 m; 2.4 m over 200 m), as clear width between cleats and other fittings.` });
     }
   }
 

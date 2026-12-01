@@ -5,7 +5,7 @@
  */
 import { frictionSensitivity, MOORING_NOTES, type AnchoringParams } from '../../engine/anchoring';
 import { BOM_GROUPS, type BomGroup } from '../../engine/bom';
-import { as3962NotesFor } from '../as3962Notes';
+import { as3962NotesFor, dbw2005NotesFor } from '../as3962Notes';
 import type { Layout, Params, Project } from '../../engine/model';
 import { targetCount } from '../../engine/targets';
 import { translate, type Language, type StringKey } from '../../i18n';
@@ -188,6 +188,16 @@ export function buildReportHtml(input: ReportInput): string {
       : `<ul>${asNotes.map((n) => `<li${n.severity === 'warning' ? ' class="warn"' : ''}><strong>${esc(n.clause)}</strong> ${esc(n.message)}</li>`).join('')}</ul>`,
   );
   parts.push(`<p class="small">${esc(t('as3962.note'))}</p>`);
+
+  // I132: California DBW 2005 advisory checks.
+  const dbwNotes = dbw2005NotesFor(project, layout);
+  parts.push(`<h2>${esc(t('dbw2005.title'))}</h2>`);
+  parts.push(
+    dbwNotes.length === 0
+      ? `<p>${esc(t('dbw2005.none'))}</p>`
+      : `<ul>${dbwNotes.map((n) => `<li${n.severity === 'warning' ? ' class="warn"' : ''}><strong>${esc(n.clause)}</strong> ${esc(n.message)}</li>`).join('')}</ul>`,
+  );
+  parts.push(`<p class="small">${esc(t('dbw2005.note'))}</p>`);
 
   // Anchoring plan and cost estimate.
   if (!model) {

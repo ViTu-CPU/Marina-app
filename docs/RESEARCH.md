@@ -512,6 +512,44 @@ anchors should be used with caution."*
   assumption); Table B-1 interior channel at least 75 ft; App. Table App-1 finger length ÷
   width ratios.
 
+#### 9.3.1 Full comparison with the tool (2026-12-01)
+
+The owner supplied a copy of the guideline (July 2005 edition, 139 pages) and asked how it lines up
+with the tool. Its own convention (Introduction, p. iii): *"criteria printed in "standard type" are
+recommended general criteria; and criteria printed in "bold italics" are mandatory minimum safety or
+barrier-free access criteria"* — for projects funded by the California Department of Boating and
+Waterways. It is not a Finnish requirement; the tool quotes it as a reference and never states
+compliance. Feet are converted at 1 ft = 0.3048 m.
+
+| Clause | DBW 2005 | The tool | Used |
+|---|---|---|---|
+| B4.1.2, Table B-2 | Fairway without side-ties **1.75 L<sub>b</sub>**; L<sub>b</sub> = finger length, or the boat length when boats overhang. With side-ties **1.50 L<sub>bb</sub>** (longest side-tied boat), *"The minimum width of the fairway does not include the width of the side-tie berth."* | 1.75 × longest boat (D27); fingers shorter than the boats. | Same rule (I130). Side-tie value kept for the side-to berths of the roadmap. |
+| Table B-1 | Entrance and interior channels: bottom width at least **75 ft = 22.9 m**; depth below design low water 3 ft (0.9 m) / 2 ft (0.6 m) below the deepest draught, at least 5 ft (1.5 m) / 4 ft (1.2 m). Fairway depth as interior channels. | AS 3962 3.1.1 entrance check max(20 m, L + 2 m, 5 B). | DBW notes (dbw2005.ts, I132): entrance segment narrower than 22.9 m; design depth below the deepest yacht draught (AS 3962 Table 3.1) + 0.6 m, at least 1.2 m, for the fairways. The interior channel is not a separate element in the tool, so its width is not checked. |
+| Table B-3 | Berth depth: berths up to 45 ft (13.7 m) 6 ft (1.8 m); up to 55 ft (16.8 m) 8 ft (2.4 m); up to 65 ft (19.8 m) powerboats 8 ft, sailboats 10 ft (3.0 m). | AS 3962 3.2: yacht draught + under-keel clearance + ½ Hs (e.g. 12 m boat 2.3 m + ½ Hs). | DBW note with the sailboat column and the berth length taken as the longest finger (B4.1.2); the AS check is usually the stricter one. |
+| B4.2, Tables B-4…B-6 | Single berth width (feet, L<sub>sb</sub> = berth length): powerboats 8 ln L<sub>sb</sub> − 14, sailboats 6.5 ln L<sub>sb</sub> − 10.5; *"The widths of recreational boat berths are generally based on average boat beams + 2 feet."* Double berth = two single berths (B4.3.1). | Beam + 0.5 m per boat (owner D39, D43). | Note only: beam + 2 ft = beam + 0.6 m; a double berth 2 × beam + 1.2 m (AS 3962: + 1.0 m). For the default classes with the berth length taken as the boat length, the sailboat formula gives 2.3 / 3.0 / 3.5 / 4.1 m against the tool's 2.5 / 3.0 / 3.5 / 4.0 m; the powerboat formula 2.6 / 3.4 / 4.0 / 4.7 m (wider US powerboats). |
+| B4.1.3, B5.1.1 | Where berths are not delineated (side-tie docks), each 40 ft (12.2 m) of dock edge counts as one berth. | — | Kept for side-to berths (roadmap). |
+| B5.1, Table B-9 | Minimum number of accessible berths (ADAAG 15.2.3), e.g. 1–25 berths: 1; 301–400: 6. | — | Not used: US federal accessibility law; no Finnish counterpart was found. |
+| C1.1, Table C-1 | Minimum **clear** finger width by length: below 20 ft (6.1 m) 2.5 ft (0.8 m); 20 ft (6.1 m) 3.0 ft (0.9 m); 36 ft (11.0 m) 4.0 ft (1.2 m); 60 ft (18.3 m) 5.0 ft (1.5 m); 80 ft (24.4 m) 6.0 ft (1.8 m); 120 ft (36.6 m) 8.0 ft (2.4 m); accessible fingers 5.0 ft (1.5 m). Walers count in the clear width (C1.1.3). | One width for every finger (0.8 m). | Finger width now follows the product (D70); a DBW note compares each finger with Table C-1. |
+| App. A, Table App-1 | Finger length ÷ width 6.4 (16 ft × 2.5 ft) … 16.0 (80 ft × 5 ft): long, narrow fingers list more easily. | — | Background for the note above. |
+| C1.2, Table C-2 | Main walkway clear width 6 ft (1.8 m) below 300 ft (91.4 m), 8 ft (2.4 m) from 300 ft; *"700 feet is a practical maximum length"* (213.4 m); uniform width along the walkway (C1.2.2.1). | Premier 2700: 2.7 m with fenders, structure 2.4 m (Marinetek 2012 catalogue, Technical data p. 40); max pier 150 m. | Note added for piers. |
+| C1.3, Table C-3 | Marginal walkway (shore-parallel, serving several main walkways): 6 ft (1.8 m) up to 300 ft (91.4 m) when the main walkways have their own gangways; 8 ft (2.4 m) over 300 ft or without dedicated gangways; 10 ft (3.0 m) over 600 ft (182.9 m); 12 ft (3.7 m) over 800 ft (243.8 m); practical maximum 1 000 ft (304.8 m). | Access pontoon width not checked (the AS walkway check covered the piers only). | Notes added for access pontoons (DBW C-3 and AS 3962 3.5). |
+| C2.2–C2.3 | Uniform live load 25 psf (1.2 kPa), 40 psf (1.9 kPa) for heavy traffic; point load 400 lb (1.8 kN). | Product data; AS 3962 Table 4.1 gives 3.0 kPa. | Not computed. |
+| C2.4.1 | *"Wind loads (WinL) on the projected vertical surfaces of docks and berthed boats should be not less than 15#/ft²"* = **718 Pa**. | AS 3962: q<sub>z</sub> · C<sub>D</sub> = 0.0006 V² · C<sub>D</sub>; at the default 22 m/s 261 Pa (C<sub>D</sub> 0.9) – 319 Pa (1.1), 36–44 % of the DBW floor; 718 Pa needs about 33–37 m/s. | Information note in the DBW notes; the loads are not changed (owner's sizing spec D64). |
+| C3 | Freeboard under dead load 14–24 in (0.4–0.6 m); at least 10 in (0.3 m) under dead + live load. | Premier 0.56 m. | Consistent; not checked. |
+| C6.7 | Concrete pontoons *"probably should not be considered for marinas in open water locations subject to wave heights over 12-14 inches unless designed and built to also act as a wave attenuator."* | §10. | Unchanged. |
+| C8.4.1 | Scope = rode length ÷ high-water depth, 5:1 as the example. | §5. | Unchanged. |
+| D2.1 | Guide piles *"at the ends of all fingerfloats adjacent to channels"*. | Chain anchoring (Finnish practice); end piles only for fingers over 12 m (D31). | Not used. |
+| D2.2 | *"Mooring piles are sometimes provided in double berths over 36 feet long"* (11.0 m). | — | Information note for double berths of boats over 11.0 m. |
+| E3.3, E5.5 | At least one hose bibb and one 120 V 20 A outlet per berth. | One socket per berth, 4 berths per pedestal (D65, assumption). | Consistent; the pedestal ratio stays an assumption. |
+| E4.8 | Fire hose cabinets so that *"a charged fire hose will be able to reach the outboard end of each fingerfloat"*. | Safety posts every 80 m (Top Marine). | Not checked: no hose length is given. |
+| F2.1 | *"it is desirable to have a minimum of two gangways serving a marina, or an individual section of a marina that is not accessible from other marina sections served by a gangway(s)."* | One gangway per pier or access pontoon unless more are placed (D32). | Information note per section with one gangway. |
+| F2.4–F2.5 | *"Recommended minimum clear gangway width is 36 inches"* (0.9 m). | AS 3962 Table 3.3: 0.7 m for up to 2 berths. | Note when the AS width is below 0.9 m. |
+| F2.9 | Gangway slope at most 3:1 (18.4°), 2½:1 (21.8°) at the lowest waters; accessible gangways 1:12 with exceptions. | AS 3962: 1:3.5 (15.9°). | No change: the AS check is stricter. |
+| G1.2.1, G2.4 | 0.60 parking spaces per recreational berth; one toilet and one lavatory per sex per 75 berths. | Land side out of scope (SPEC §11). | Not used. |
+
+Not checked: the equations of Tables B-7, B-8 and B-10 (berth areas, berths per acre) are images in
+the PDF (pp. 15 and 18) and could not be read as text.
+
 ### 9.4 Chalmers 2026 (Aliprantis & Jarlgren, for SF Marina)
 
 - Method: quasi-static catenary (Ma et al. 2019), pretension from an allowed displacement

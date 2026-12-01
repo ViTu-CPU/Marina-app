@@ -175,8 +175,12 @@ fairway in front of every berth, connection to the entrance, pier connected to t
   without a site or layout drawn — the tool can be used for a wave-climate study alone.
 - Water levels from the nearest gauge: FMI mareographs (sea, 1991–2020) or SYKE stations
   (lakes and rivers, last 30 years), extremes and the normal range.
-- Advisory checks against AS 3962-2001 (walkways, fingers, berth width, fairway, entrance,
-  gangway width and slope, depth at the berths, ladders).
+- Advisory checks against AS 3962-2001 (walkways and access pontoons, fingers, berth width, fairway,
+  entrance, gangway width and slope, depth at the berths, ladders) and against the California DBW
+  *Layout & Design Guidelines for Marina Berthing Facilities* 2005 (finger width by length, main and
+  marginal walkways, entrance and depths, berth width, design wind pressure, mooring piles, gangways
+  per section and their width). Both are references, not Finnish requirements, and never change the
+  status of an alternative.
 
 **Files**
 - Autosave in the browser; project file export/import (JSON).

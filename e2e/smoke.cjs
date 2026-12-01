@@ -485,6 +485,10 @@ async function waitForServer() {
       await page.getByText(/^AS 3962-2001 checks \(advisory\)/).click();
       assert.match(await page.getByTestId('as3962').textContent(), /Table 3\.3/);
       await page.getByText(/^AS 3962-2001 checks \(advisory\)/).click();
+      // I132: California DBW 2005 advisory checks, e.g. the finger widths by length (Table C-1).
+      await page.getByText(/^California DBW 2005 checks \(advisory\)/).click();
+      assert.match(await page.getByTestId('dbw2005').textContent(), /Table C-1/);
+      await page.getByText(/^California DBW 2005 checks \(advisory\)/).click();
       // UI_REVIEW 8, 10: the anchoring plan and costs have a tab of their own, which shows the anchoring layers.
       await page.getByRole('tab', { name: 'Anchoring & cost', exact: true }).click();
       const total = page.getByText(/^Total VAT 0 %( \(excludes \d+ unpriced items?, see list\))?$/);
