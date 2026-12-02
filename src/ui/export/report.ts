@@ -14,7 +14,9 @@ import { anchoringStatusLabel, excludesLabel, type CostModel } from '../costMode
 import { formatCount, formatEuro, formatKn, formatLength } from '../format';
 import { groupIssues } from '../issueGroups';
 import { esc, printDocument, tableHelpers } from './htmlDoc';
+import { anchoringPlanSvg, layoutPlanSvg } from './planSvg';
 import { basisRows, notesList, summaryHtml } from './reportSummary';
+import { fairwayWidthFor } from '../../engine/fill';
 import { waveScreeningParts } from './waveReport';
 import { pierAxis } from '../../engine/rows';
 import { bearingOf, waveAssessment } from '../../engine/waves';
@@ -114,7 +116,18 @@ export function buildReportHtml(input: ReportInput): string {
   parts.push(summaryHtml({ project, layout, model, waves, asNotes, dbwNotes, language }));
   /** U38: long tables go to the appendix at the end. */
   const appendix: string[] = [];
-  if (image) parts.push(`<img class="map" src="${image}" alt="${esc(t('report.mapAlt'))}">`);
+  // U39: the layout plan as a drawing; the screen capture only where it shows a map or a background.
+  const active = project.boatClasses.filter((c) => layout.berths.some((b) => !b.removed && b.boatClassId === c.id));
+  const longest = active.reduce((m, c) => Math.max(m, c.length), 0);
+  parts.push(`<h2>${esc(t('plan.title'))}</h2>`);
+  parts.push(
+    `<div class="chart">${layoutPlanSvg({ site: project.site, layout, classes: project.boatClasses, fairwayWidth: longest > 0 ? fairwayWidthFor(longest, project.params, project.params.berthType) : null, language })}<p class="small">${esc(t('plan.caption'))}</p></div>`,
+  );
+  const onMap = (project.map !== null && !project.map.startMap) || project.background !== null;
+  if (image && onMap) {
+    parts.push(`<h3>${esc(t('plan.screen'))}</h3>`);
+    parts.push(`<img class="map" src="${image}" alt="${esc(t('report.mapAlt'))}">`);
+  }
 
   // Comparison of the alternatives, the reported one highlighted.
   const selected = project.layouts.findIndex((l) => l.id === layout.id);
@@ -238,6 +251,8 @@ export function buildReportHtml(input: ReportInput): string {
         ...(anchoring.piles.length > 0 ? [[t('anchoring.endPiles'), formatCount(anchoring.piles.length, language)] as [string, string]] : []),
       ]),
     );
+    // U39: the anchoring plan as a drawing.
+    parts.push(`<div class="chart"><h3>${esc(t('plan.anchoringTitle'))}</h3>${anchoringPlanSvg({ site: project.site, layout, lines: anchoring.lines, language })}<p class="small">${esc(t('plan.anchoringCaption'))}</p></div>`);
     // D64: the spec's required text, the load table and the governing cases.
     parts.push(`<p class="disclaimer">${esc(t('mooring.disclaimer'))}</p>`);
     const n2 = (x: number) => formatKn(x, language);

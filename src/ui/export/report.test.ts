@@ -10,6 +10,7 @@ import { bomWorkbook } from './bomXlsx';
 import { mooringPackage } from './mooringPackage';
 import { buildReportHtml } from './report';
 import { groupNotes, notesList } from './reportSummary';
+import { anchoringPlanSvg, layoutPlanSvg, pierSpacings } from './planSvg';
 
 const parsed = parsePriceListFile(readFileSync('data/hinnasto.xlsx'), 'hinnasto.xlsx');
 if (!parsed.ok) throw new Error(parsed.errors.join());
@@ -35,7 +36,12 @@ describe('printable report (U24)', () => {
   });
 
   it('has the map, the comparison with the reported alternative marked, inputs, anchoring and costs', () => {
-    expect(html).toContain('<img class="map" src="data:image/png;base64,AAAA"');
+    // U39: the plan is a drawing; the screen capture only with a map or a background.
+    expect(html).toContain('data-testid="layout-plan"');
+    expect(html).toContain('data-testid="anchoring-plan"');
+    expect(html).not.toContain('<img class="map"');
+    const onMap = buildReportHtml({ project: { ...project, map: { provider: 'osm', lat: 60.15, lon: 24.95, opacity: 0.8 } }, layout, model, image: 'data:image/png;base64,AAAA', language: 'en', date: '2026-11-15' });
+    expect(onMap).toContain('<img class="map" src="data:image/png;base64,AAAA"');
     for (const l of project.layouts) expect(html).toContain(l.name);
     // The reported alternative is the second column.
     expect(html).toMatch(/<th class="n sel">[^<]*<br>/);
@@ -208,5 +214,36 @@ describe('report summary, grouped notes, basis and appendix (U38)', () => {
     expect(appendix).toBeGreaterThan(html.indexOf(translate('en', 'cost.bom')));
     expect(html.indexOf(translate('en', 'mooring.loads'))).toBeGreaterThan(appendix);
     expect(html.indexOf(translate('en', 'report.priceParams'))).toBeGreaterThan(appendix);
+  });
+});
+
+describe('plan drawings (U39)', () => {
+  it('pier spacings: centre to centre of neighbouring parallel piers where they overlap', () => {
+    const pier = (id: string, x: number, length: number) => ({ id, start: { x, y: 0 }, end: { x, y: length }, width: 2.7, locked: false, origin: 'manual' as const });
+    const spacings = pierSpacings([pier('P1', 0, 100), pier('P3', 98, 60), pier('P2', 49, 80)]);
+    expect(spacings.map((x) => x[2])).toEqual([49, 49]);
+    // Measured near the shorter head, inside both piers.
+    expect(spacings[0]![0].y).toBeLessThanOrEqual(80);
+    // A pier in another direction is not paired.
+    expect(pierSpacings([pier('P1', 0, 100), { ...pier('P2', 49, 80), end: { x: 129, y: 0 } }])).toEqual([]);
+  });
+
+  it('layout plan: one boat shape per berth in its class colour, pier labels with lengths, legend with counts', () => {
+    const svg = layoutPlanSvg({ site: project.site, layout, classes: project.boatClasses, fairwayWidth: 21, language: 'en' });
+    const berths = layout.berths.filter((b) => !b.removed);
+    for (const c of project.boatClasses) {
+      const n = berths.filter((b) => b.boatClassId === c.id).length;
+      if (n > 0) expect(svg).toContain(`${c.name} (${n})`);
+    }
+    expect(svg).toContain(`${layout.piers[0]!.id} · `);
+    expect(svg).toContain('Fairway ≥ 21.0 m');
+    expect(svg).toMatch(/<text[^>]*>[\d,.]+ m<\/text>/);
+  });
+
+  it('anchoring plan: chains and anchors by kind with counts', () => {
+    const svg = anchoringPlanSvg({ site: project.site, layout, lines: model.anchoring.lines, language: 'en' });
+    const piles = model.anchoring.lines.filter((l) => l.fixing === 'seabed' && l.status === 'PILE').length;
+    expect(svg).toContain(`Pile anchor (${piles})`);
+    expect((svg.match(/<line /g) ?? []).length).toBe(model.anchoring.lines.length);
   });
 });

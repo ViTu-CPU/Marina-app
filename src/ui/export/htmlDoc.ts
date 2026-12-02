@@ -22,6 +22,8 @@ p { margin: 1mm 0; }
 .summary.good { border-color: #6ee7b7; background: #ecfdf5; }
 .foot { position: fixed; bottom: 0; left: 0; right: 0; height: 7mm; font-size: 7.5pt; color: #78350f; text-align: center; border-top: 1px solid #fcd34d; padding-top: 1mm; background: #fff; }
 table.pages, table.pages > tbody > tr > td, table.pages > tfoot > tr > td { border: 0; padding: 0; margin: 0; font-size: inherit; }
+table.pages { table-layout: fixed; width: 100%; }
+table.data thead th { white-space: normal; overflow-wrap: anywhere; }
 table.pages > tfoot .space { height: 9mm; }
 table.data td:first-child { min-width: 28mm; }
 img.map { width: 100%; max-height: 150mm; object-fit: contain; border: 1px solid #cbd5e1; }

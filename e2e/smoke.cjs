@@ -576,7 +576,8 @@ async function waitForServer() {
       await frame.getByRole('heading', { name: 'Sources and assumptions' }).waitFor({ state: 'attached' });
       const html = await page.evaluate(() => document.querySelector('iframe[data-testid="report-frame"]').contentDocument.documentElement.outerHTML);
       assert.ok(html.includes('Preliminary geometric study'), 'disclaimer in the report');
-      assert.ok(html.includes('<img class="map" src="data:image/png'), 'map image in the report');
+      // U39: the layout and anchoring plans are drawings (no map in this project, so no screen capture).
+      assert.ok(html.includes('data-testid="layout-plan"') && html.includes('data-testid="anchoring-plan"'), 'plans in the report');
       // What the browser's "Save as PDF" gives: print the same HTML to a PDF file.
       const pdfPage = await page.context().newPage();
       await pdfPage.setContent(html, { waitUntil: 'load' });
