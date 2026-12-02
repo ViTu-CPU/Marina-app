@@ -40,6 +40,23 @@ li { margin: 0.5mm 0; }
 .figure svg { flex: none; }
 .figure > div { flex: 1; min-width: 0; }
 a { color: #0369a1; word-break: break-all; }
+img.map.wave { max-height: 170mm; }
+strong.bad { color: #b91c1c; }
+strong.good { color: #047857; }
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; margin: 3mm 0; break-inside: avoid; }
+.kpi { border: 1px solid #cbd5e1; border-radius: 2mm; padding: 2mm 3mm; background: #f8fafc; }
+.kpi.bad { border-color: #fca5a5; background: #fef2f2; }
+.kpi .l { font-size: 8pt; color: #475569; }
+.kpi .v { font-size: 15pt; font-weight: 700; line-height: 1.2; }
+.kpi .s { font-size: 8pt; color: #334155; }
+.chart { break-inside: avoid; margin: 2mm 0; }
+.compact table { font-size: 8pt; }
+.compact th { white-space: normal; }
+.compact th, .compact td { padding: 0.6mm 1.2mm; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; align-items: start; break-inside: avoid; }
+.pair figure { margin: 0; text-align: center; }
+.pair svg { max-width: 100%; height: auto; }
+figcaption { font-size: 8pt; color: #475569; margin-top: 1mm; text-align: left; }
 `;
 
 /** Table and key–value helpers in the language of `t`. */

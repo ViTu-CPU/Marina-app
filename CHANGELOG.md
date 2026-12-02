@@ -3,6 +3,15 @@
 Notable changes to Marina Layout Planner. Decisions and assumptions behind each change are in
 [docs/DECISIONS.md](docs/DECISIONS.md); earlier changes are in the git history and in DECISIONS.
 
+## 2026-12-02 — Visual wave report (U37)
+
+### Changed
+- The wave report (Waves → Print) opens with key figures and shows **the fetch rays on an
+  OpenStreetMap map**, coloured by each direction's result and labelled with the fetches, with a
+  close-up of the site when long rays dominate; the fetch figure beside the wind rose; **a bar chart
+  of Hm0** once a year and in 50 years against the criteria; red rows for the exceeding directions;
+  the exceeded criteria as a table. The chart is also in the layout report.
+
 ## 2026-12-01 — California DBW 2005 advisory checks (I132)
 
 ### Added

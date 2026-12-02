@@ -747,11 +747,20 @@ async function waitForServer() {
       assert.deepEqual(wd.sectors.map((x) => x.depth), new Array(8).fill(4.2));
       assert.equal(wd.autoDepth.sectors[0].source, 'emodnet');
       await page.unroute('https://rest.emodnet-bathymetry.eu/**');
-      // U29: the wave window prints a report of its own (wind rose, fetch figure, depths) and a PDF from it.
+      // U29, U37: the wave window prints a report of its own (map of the fetch rays, key figures, wave height
+      // chart, wind rose, fetch figure, depths) and a PDF from it. OSM tiles mocked: one light tile.
+      const tilePng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNYdfk+AASHAl0vf30xAAAAAElFTkSuQmCC', 'base64');
+      const osmTiles = [];
+      await page.route('https://tile.openstreetmap.org/**', (route) => {
+        osmTiles.push(route.request().url());
+        route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: tilePng });
+      });
       await tool.getByRole('button', { name: 'Print', exact: true }).click();
-      await page.frameLocator('iframe[data-testid="report-frame"]').getByRole('heading', { name: 'Fetch and depth lookups' }).waitFor({ state: 'attached' });
+      await page.frameLocator('iframe[data-testid="report-frame"]').getByRole('heading', { name: 'Fetch and depth lookups' }).waitFor({ state: 'attached', timeout: 30000 });
+      await page.unroute('https://tile.openstreetmap.org/**');
       const waveHtml = await page.evaluate(() => document.querySelector('iframe[data-testid="report-frame"]').contentDocument.documentElement.outerHTML);
-      for (const text of ['Wave screening report (preliminary)', 'Preliminary geometric study', 'data-testid="wind-rose"', 'aria-label="Fetch per direction"', '<polygon', 'EMODnet', 'Helsinki Harmaja', 'Alternative: ']) {
+      assert.ok(osmTiles.length > 0 && osmTiles.length <= 48, `map tiles: ${osmTiles.length}`);
+      for (const text of ['Wave screening report (preliminary)', 'Preliminary geometric study', 'data-testid="wind-rose"', 'aria-label="Fetch per direction"', '<polygon', 'EMODnet', 'Helsinki Harmaja', 'Alternative: ', 'data-testid="wave-map"', 'src="data:image/png;base64,', 'data-testid="wave-height-chart"', 'class="kpis"']) {
         assert.ok(waveHtml.includes(text), `wave report: ${text}`);
       }
       const wavePdfPage = await page.context().newPage();

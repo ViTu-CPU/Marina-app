@@ -21,15 +21,16 @@ import {
   type WaveSectorInput,
 } from '../../engine/waves';
 import { sectorBearing, windClimate } from '../../engine/wind';
-import type { StringKey } from '../../i18n';
+import { translate, type StringKey } from '../../i18n';
 import { sectorFetches, RAY_STEP_DEG } from '../../engine/fetchRays';
-import { originPlacing, parseLatLon } from '../../state/geo';
+import { originPlacing, OSM_ATTRIBUTION, osmTileUrl, parseLatLon } from '../../state/geo';
 import { lookupWaterFetch, VT_SOURCE, type WaterFetchLookup } from '../../state/vectorTiles';
 import { DEPTH_SOURCES, lookupFetchDepths } from '../../state/depth';
 import { fetchWindHistory } from '../../state/openMeteo';
 import { completeYears, fetchStationWind, findWindStations, FMI_WIND_SOURCE, MIN_YEAR_COVERAGE, type WindStation } from '../../state/fmiWind';
 import { appStore, useAppStore } from '../../state/store';
 import { printHtml } from '../export/download';
+import { closeUpRadius, renderWaveMap, waveMapPlan } from '../export/waveMap';
 import { buildWaveReportHtml } from '../export/waveReport';
 import { formatCount, formatLength, formatPercent } from '../format';
 import { useSitePosition } from '../sitePosition';
@@ -769,14 +770,40 @@ export function WaveTool() {
   const site = useAppStore((s) => s.project.site);
   const { position } = useSitePosition();
   const dialog = useRef<HTMLElement>(null);
+  const [printing, setPrinting] = useState(false);
   if (!open) return null;
 
   /** U29: the wave screening as a printable report of its own, with or without a layout. */
-  const print = () => {
+  const print = async () => {
     const s = state();
     const layout = s.project.layouts.find((l) => l.id === s.selectedLayoutId) ?? null;
+    // U37: the fetch rays on the map, drawn after a map lookup of the fetches.
+    const af = s.project.waves.autoFetch;
+    let mapImage: string | null = null;
+    let mapCloseUp: string | null = null;
+    if (af) {
+      const lang = s.language;
+      const tr = (key: StringKey) => translate(lang, key);
+      const assessment = waveAssessment(s.project.waves, s.project.anchoring.depth, (layout?.piers ?? []).map((p) => ({ id: p.id, bearing: bearingOf(pierAxis(p).along) })));
+      const text = {
+        rayLabel: (sector: string, fetch: number, open: boolean) => `${sector} · ${open ? `${tr('waveMap.atLeast')} ` : ''}${formatLength(fetch, lang)} m`,
+        scaleLabel: (metres: number) => `${formatLength(metres, lang)} m`,
+        legend: { exceeds: tr('waveMap.exceeds'), ok: tr('waveMap.ok'), unknown: tr('waveMap.unknown'), site: tr('waveMap.site') },
+        attribution: OSM_ATTRIBUTION,
+      };
+      setPrinting(true);
+      try {
+        mapImage = await renderWaveMap(waveMapPlan({ autoFetch: af, result: assessment }), text, osmTileUrl);
+        const radius = closeUpRadius(af);
+        if (radius !== null) mapCloseUp = await renderWaveMap(waveMapPlan({ autoFetch: af, result: assessment, clipRadius: radius, height: 700 }), text, osmTileUrl);
+      } finally {
+        setPrinting(false);
+      }
+    }
     printHtml(
       buildWaveReportHtml({
+        mapImage,
+        mapCloseUp,
         project: s.project,
         piers: layout?.piers ?? [],
         layoutName: layout?.name ?? null,
@@ -818,8 +845,8 @@ export function WaveTool() {
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2">
           <h2 className="text-sm font-semibold text-slate-800">{t('waves.title')}</h2>
           <div className="flex items-center gap-1.5">
-            <Button title={t('waves.printHint')} onClick={print}>
-              {t('waves.print')}
+            <Button title={t('waves.printHint')} onClick={() => void print()} disabled={printing}>
+              {printing ? t('waves.printing') : t('waves.print')}
             </Button>
             <Button onClick={() => state().setWaveToolOpen(false)}>{t('waves.close')}</Button>
           </div>
