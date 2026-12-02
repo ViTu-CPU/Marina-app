@@ -3,7 +3,8 @@ import { DEMO_PROJECTS } from '../../engine/demos';
 import { serializeProject } from '../../state/projectFile';
 import { appStore, needsRegeneration, useAppStore } from '../../state/store';
 import { buildCsv } from '../export/csv';
-import { canvasImage, downloadText, exportPng, printHtml, readFileAsText, safeFileName } from '../export/download';
+import { canvasImage, downloadBytes, downloadText, exportPng, printHtml, readFileAsText, safeFileName, XLSX_MIME } from '../export/download';
+import { berthListWorkbook } from '../export/berthList';
 import { buildReportHtml } from '../export/report';
 import { buildDxf } from '../export/dxf';
 import { computeCostModel } from '../costModel';
@@ -97,6 +98,16 @@ export function Toolbar() {
     printHtml(buildReportHtml({ project: s.project, layout, model, image: canvasImage(), language: s.language, date: new Date().toISOString().slice(0, 10) }));
   };
   const hasLayouts = useAppStore((s) => s.project.layouts.length > 0);
+  /** U41: the berth list of the selected alternative as an Excel workbook. */
+  const exportBerths = () => {
+    const s = state();
+    const layout = s.project.layouts.find((l) => l.id === s.selectedLayoutId);
+    if (!layout) {
+      s.setNotice(t('report.noLayout'));
+      return;
+    }
+    downloadBytes(`${safeFileName(`${s.project.name}-${layout.name.split(' ')[0]}`)}-berths.xlsx`, berthListWorkbook(s.project, layout, new Date().toISOString().slice(0, 10)), XLSX_MIME);
+  };
   /** D61, I111: the selected alternative as DXF with the product library as blocks. */
   const exportDxf = () => {
     const s = state();
@@ -198,6 +209,7 @@ export function Toolbar() {
             onClick: () => downloadText(`${baseName()}.csv`, `﻿${buildCsv(state().project, state().selectedLayoutId, language)}`, 'text/csv'),
           },
           { label: t('toolbar.exportDxf'), title: t('toolbar.exportDxfHint'), disabled: !hasLayouts, onClick: exportDxf },
+          { label: t('toolbar.exportBerths'), title: t('toolbar.exportBerthsHint'), disabled: !hasLayouts, onClick: exportBerths },
           { label: t('report.button'), title: t('report.printHint'), disabled: !hasLayouts, onClick: printReport },
         ]}
       />

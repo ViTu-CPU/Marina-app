@@ -247,3 +247,16 @@ describe('plan drawings (U39)', () => {
     expect((svg.match(/<line /g) ?? []).length).toBe(model.anchoring.lines.length);
   });
 });
+
+describe('cost of every alternative in the comparison (U40)', () => {
+  it('total, range, per berth and pile-anchor lines for each alternative, the reported one from its own model', () => {
+    const html = buildReportHtml({ project, layout, model, image: null, language: 'en', date: '2026-12-02' });
+    const comparison = html.slice(html.indexOf(translate('en', 'results.comparison')), html.indexOf(translate('en', 'results.issues')));
+    expect(comparison).toContain(translate('en', 'compare.pileLines'));
+    expect(comparison).toContain(`${formatEuro(model.estimate.totalVat0, 'en')} €`);
+    for (const l of project.layouts) {
+      const m = computeCostModel(project, l, parsed.priceList)!;
+      expect(comparison).toContain(`${formatEuro(m.estimate.perBerth, 'en')} €`);
+    }
+  });
+});

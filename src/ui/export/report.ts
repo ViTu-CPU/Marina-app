@@ -10,10 +10,11 @@ import type { Layout, Params, Project } from '../../engine/model';
 import { targetCount } from '../../engine/targets';
 import { translate, type Language, type StringKey } from '../../i18n';
 import { comparisonRows } from '../compare';
-import { anchoringStatusLabel, excludesLabel, type CostModel } from '../costModel';
+import { anchoringStatusLabel, computeCostModel, excludesLabel, type CostModel } from '../costModel';
 import { formatCount, formatEuro, formatKn, formatLength } from '../format';
 import { groupIssues } from '../issueGroups';
 import { esc, printDocument, tableHelpers } from './htmlDoc';
+import { pierSummaries } from './berthList';
 import { anchoringPlanSvg, layoutPlanSvg } from './planSvg';
 import { basisRows, notesList, summaryHtml } from './reportSummary';
 import { fairwayWidthFor } from '../../engine/fill';
@@ -132,6 +133,27 @@ export function buildReportHtml(input: ReportInput): string {
   // Comparison of the alternatives, the reported one highlighted.
   const selected = project.layouts.findIndex((l) => l.id === layout.id);
   const rows = comparisonRows(project.layouts, project.boatClasses, language, project.params.berthTarget);
+  // U40: the cost of every alternative from the same price list, below the geometric rows.
+  if (model) {
+    const others = project.layouts.map((l) => (l.id === layout.id ? model : computeCostModel(project, l, model.priceList)));
+    const euro = (v: number) => `${formatEuro(v, language)} €`;
+    const cell = (f: (m: CostModel) => string) => others.map((m) => (m ? f(m) : '–'));
+    const unpriced = others.some((m) => (m?.estimate.unpriced.length ?? 0) > 0);
+    rows.push(
+      { label: { text: `${t('cost.totalVat0')}${unpriced ? ` (${t('compare.excludesUnpriced')})` : ''}` }, unit: '', values: cell((m) => euro(m.estimate.totalVat0)), best: [] },
+      { label: { text: t('cost.range') }, unit: '', values: cell((m) => `${euro(m.estimate.range[0])} … ${euro(m.estimate.range[1])}`), best: [] },
+      { label: { text: t('cost.perBerth') }, unit: '', values: cell((m) => euro(m.estimate.perBerth)), best: [] },
+      {
+        label: { text: t('compare.pileLines') },
+        unit: '',
+        values: cell((m) => {
+          const seabed = m.anchoring.lines.filter((l) => l.fixing === 'seabed' && l.role !== 'buoy');
+          return `${formatCount(seabed.filter((l) => l.status === 'PILE').length, language)} / ${formatCount(seabed.length, language)}`;
+        }),
+        best: [],
+      },
+    );
+  }
   parts.push(`<h2>${esc(t('results.comparison'))}</h2>`);
   parts.push(
     `<table class="data"><thead><tr><th></th>${project.layouts
@@ -146,6 +168,29 @@ export function buildReportHtml(input: ReportInput): string {
       .join('')}</tbody></table>`,
   );
   parts.push(`<h3>${esc(t('results.issues'))}: ${esc(layout.name)}</h3>${issues(layout.issues)}`);
+
+  // U41: berths per pier and boat class (the full berth list is the Excel export "Berth list").
+  const piersSummary = pierSummaries(layout);
+  const used = project.boatClasses.filter((c) => piersSummary.some((p) => (p.byClass[c.id] ?? 0) > 0));
+  if (piersSummary.length > 0) {
+    parts.push(`<h3>${esc(t('berthList.title'))}</h3>`);
+    parts.push(
+      `<div class="compact">${table(
+        [t('berthList.pier'), `${t('berthList.length')} (m)`, ...used.map((c) => c.name), t('berthList.total')],
+        [
+          ...piersSummary.map((p) => [esc(p.pierId), esc(formatLength(p.length, language)), ...used.map((c) => esc(formatCount(p.byClass[c.id] ?? 0, language))), `<strong>${esc(formatCount(p.total, language))}</strong>`]),
+          [
+            `<strong>${esc(t('berthList.total'))}</strong>`,
+            `<strong>${esc(formatLength(piersSummary.reduce((s2, p) => s2 + p.length, 0), language))}</strong>`,
+            ...used.map((c) => `<strong>${esc(formatCount(piersSummary.reduce((s2, p) => s2 + (p.byClass[c.id] ?? 0), 0), language))}</strong>`),
+            `<strong>${esc(formatCount(piersSummary.reduce((s2, p) => s2 + p.total, 0), language))}</strong>`,
+          ],
+        ],
+        used.map((_, i) => i + 2).concat([1, used.length + 2]),
+      )}</div>`,
+    );
+    parts.push(`<p class="small">${esc(t('berthList.note'))}</p>`);
+  }
 
   // Inputs.
   const counts = project.params.berthTarget === 'count';

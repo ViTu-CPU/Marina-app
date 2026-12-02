@@ -103,7 +103,7 @@ async function waitForServer() {
       await page.waitForFunction(() => !window.__marina.getState().generating && window.__marina.getState().project.layouts.length > 0, null, { timeout: 20000 });
     };
     /** UI_REVIEW 6: the exports sit in the Export menu. */
-    const EXPORTS = ['Export PNG', 'Export CSV', 'Export DXF', 'Report (PDF)'];
+    const EXPORTS = ['Export PNG', 'Export CSV', 'Export DXF', 'Berth list (XLSX)', 'Report (PDF)'];
     const exportItem = async (name) => {
       await page.getByRole('button', { name: 'Export ▾', exact: true }).click();
       return page.getByRole('menuitem', { name, exact: true });
@@ -253,6 +253,9 @@ async function waitForServer() {
       assert.ok(dxf.startsWith('0\r\nSECTION\r\n2\r\nHEADER\r\n9\r\n$ACADVER\r\n1\r\nAC1009'));
       assert.ok(dxf.includes('\r\nBLOCK\r\n') && dxf.includes('\r\nINSERT\r\n') && dxf.includes('PRODUCT LIBRARY'));
       assert.ok(dxf.endsWith('0\r\nEOF\r\n'));
+      // U41: the berth list as an Excel workbook (a zip: "PK").
+      const xlsx = fs.readFileSync(await download('Berth list (XLSX)'));
+      assert.equal(xlsx.subarray(0, 2).toString(), 'PK');
     });
 
     await step('editing a point changes the site and shows the Regenerate hint', async () => {

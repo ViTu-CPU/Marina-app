@@ -3,6 +3,22 @@
 Notable changes to Marina Layout Planner. Decisions and assumptions behind each change are in
 [docs/DECISIONS.md](docs/DECISIONS.md); earlier changes are in the git history and in DECISIONS.
 
+## 2026-12-02 — Layout report and berth list (U38–U41)
+
+### Added
+- The layout report opens with a **summary**: key figures (berths by class, pontoon metres, cost
+  range and per berth, status) and the open items to resolve first (berths left out, anchor lines
+  needing pile anchors, waves over the criteria, unpriced items, guideline warnings).
+- **Layout plan and anchoring plan as drawings**: piers with ids and lengths, pier spacings,
+  boats in class colours, legend with counts; chains and anchors by kind.
+- **Cost per alternative** (total, range, per berth, pile-anchor lines) in the comparison.
+- **Berth list (XLSX)** in the Export menu, and berths per pier in the report.
+- **Basis of the study**: site position, inputs fingerprint and the dates of the fetched data.
+
+### Changed
+- Advisory notes of one kind are one line ("+6 similar: P2 … P7"); the load table, sizing notes and
+  sources moved to an appendix; long alternative names no longer push the pages over the edge.
+
 ## 2026-12-02 — Visual wave report (U37)
 
 ### Changed

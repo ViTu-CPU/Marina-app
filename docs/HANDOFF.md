@@ -18,7 +18,7 @@ mainista uuteen haaraan.
 ## Työtavat (CLAUDE.md + omat toiveeni)
 - Yksi vaihe kerrallaan; committaa ja pushaa, kun `npx tsc --noEmit`, `npx vitest run` ja
   tarvittaessa `npm run build && node e2e/smoke.cjs` menevät läpi.
-- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D72, I133, U38**).
+- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D72, I133, U42**).
 - Yksiköt: pituudet m 1 desimaalilla, pinta-alat m² ja lukumäärät kokonaislukuina. Poikkeus
   (vahvistettu, D54): aallonkorkeudet 2 desimaalilla.
 - Älä koskaan väitä teknistä tai turvallisuusvaatimustenmukaisuutta (RIL 201-3-2013, AS 3962).
@@ -119,6 +119,14 @@ Haara `claude/gracious-wozniak-vp8fzh`.
 - **DBW-huomiot** (I132): oma neuvoa-antava lista AS 3962 -listan rinnalla ja raportissa.
 - Testit 619/619. Generaattorin 2 s aikaraja (irregularBay) ylittyy tässä kontissa välillä myös ilman
   muutoksia (noin 2,0–2,3 s Vitestissä; selaimessa e2e:ssä 1,1–1,2 s). e2e 23 vaihetta.
+
+## Raportit (2026-12-02, U37–U41)
+Sama haara. Aaltoraportti visuaaliseksi: avovesimatkojen säteet OSM-kartalla (ja lähikuva), tunnusluvut,
+Hm0-pylväskaavio kriteereineen, värikoodatut taulukot (U37). Layout-raportti: yhteenveto ja avoimet kohdat
+ensin, ryhmitellyt huomiot, selvityksen perusteet, liite (U38); asema- ja ankkurointipiirros SVG:nä (U39);
+kustannus jokaiselle vaihtoehdolle (U40); venepaikkaluettelo XLSX ja paikat laitureittain (U41).
+Esikatselu oikealla verkkodatalla: Playwright-skripti, joka ohjaa selaimen pyynnöt Noden kautta
+(`NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt`), koska selain ei käytä välityspalvelinta.
 
 Avoimet kysymykset omistajalle:
 1. Mistä saadaan 30 s mitoitustuuli (speksin TODO)?

@@ -35,8 +35,8 @@ describe('app shell (SPEC §8)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Export ▾' }));
     const menu = screen.getByRole('menu', { name: 'Export' });
     const items = within(menu).getAllByRole('menuitem');
-    expect(items.map((i) => i.textContent)).toEqual(['Export PNG', 'Export CSV', 'Export DXF', 'Report (PDF)']);
-    expect(items.map((i) => (i as HTMLButtonElement).disabled)).toEqual([false, true, true, true]);
+    expect(items.map((i) => i.textContent)).toEqual(['Export PNG', 'Export CSV', 'Export DXF', 'Berth list (XLSX)', 'Report (PDF)']);
+    expect(items.map((i) => (i as HTMLButtonElement).disabled)).toEqual([false, true, true, true, true]);
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
     expect(screen.getByRole('combobox', { name: 'Load example' })).toBeTruthy();
