@@ -51,6 +51,10 @@ export const en = {
   'section.objective': 'Objective',
   'section.layers': 'Layers',
   'project.name': 'Project name',
+  'project.author': 'Prepared by',
+  'project.authorHint': 'name, organisation (in the reports)',
+  'report.author': 'Prepared by',
+  'basis.noAuthor': 'not given (Project → Prepared by)',
 
   'tool.select': 'Select',
   'tool.edit': 'Edit points',

@@ -3,6 +3,13 @@
 Notable changes to Marina Layout Planner. Decisions and assumptions behind each change are in
 [docs/DECISIONS.md](docs/DECISIONS.md); earlier changes are in the git history and in DECISIONS.
 
+## 2026-12-02 — Reports in Finnish; prepared by (U42–U43)
+
+### Added
+- The reports in **Finnish** throughout (language toggle FI): the engine's notes, warnings, cost
+  notes and the built-in price list texts are translated; quotations stay in their language.
+- **Prepared by** (Project section): in both reports and the basis of the study.
+
 ## 2026-12-02 — Layout report and berth list (U38–U41)
 
 ### Added

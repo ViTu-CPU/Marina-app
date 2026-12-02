@@ -451,6 +451,8 @@ export interface SiteDepthSettings {
 export interface Project {
   schemaVersion: typeof PROJECT_SCHEMA_VERSION;
   name: string;
+  /** Extension (U43): who prepared the study, for the reports; missing = not given. */
+  author?: string;
   site: Site;
   boatClasses: BoatClass[];
   params: Params;

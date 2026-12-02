@@ -91,6 +91,7 @@ const CLASS_COLORS = ['#38bdf8', '#34d399', '#fbbf24', '#f87171', '#a78bfa', '#f
 function ProjectSection() {
   const t = useT();
   const name = useAppStore((s) => s.project.name);
+  const author = useAppStore((s) => s.project.author ?? '');
   return (
     <Section title={t('section.project')}>
       <label className="block text-sm text-slate-700">
@@ -99,6 +100,16 @@ function ProjectSection() {
           className="mt-0.5 w-full rounded border border-slate-300 px-1.5 py-0.5 text-sm"
           value={name}
           onChange={(e) => state().setProjectName(e.target.value)}
+          onBlur={() => state().endCoalescing()}
+        />
+      </label>
+      <label className="block text-sm text-slate-700">
+        {t('project.author')}
+        <input
+          className="mt-0.5 w-full rounded border border-slate-300 px-1.5 py-0.5 text-sm"
+          value={author}
+          placeholder={t('project.authorHint')}
+          onChange={(e) => state().setProjectAuthor(e.target.value)}
           onBlur={() => state().endCoalescing()}
         />
       </label>

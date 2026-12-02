@@ -713,6 +713,7 @@ export function parseProject(text: string): ParseResult {
     const project: Project = {
       schemaVersion: PROJECT_SCHEMA_VERSION,
       name: str(p.name, 'name'),
+      ...(p.author === undefined || p.author === '' ? {} : { author: str(p.author, 'author') }),
       site: site(p.site),
       boatClasses: boatClasses(p.boatClasses),
       params: params(p.params),

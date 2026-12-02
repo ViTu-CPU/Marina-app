@@ -9,6 +9,7 @@ import { WAVE_SECTORS } from '../../engine/waves';
 import { translate, type Language, type StringKey } from '../../i18n';
 import type { CostModel } from '../costModel';
 import { formatCount, formatEuro, formatLength } from '../format';
+import { localizeMessage } from '../fiMessages';
 import { esc } from './htmlDoc';
 
 export interface NoteGroup {
@@ -39,7 +40,7 @@ export function notesList(notes: readonly As3962Note[], language: Language): str
   return `<ul>${groupNotes(notes)
     .map(
       (g) =>
-        `<li${g.note.severity === 'warning' ? ' class="warn"' : ''}><strong>${esc(g.note.clause)}</strong> ${esc(g.note.message)}${
+        `<li${g.note.severity === 'warning' ? ' class="warn"' : ''}><strong>${esc(g.note.clause)}</strong> ${esc(localizeMessage(g.note.message, language))}${
           g.count > 1 ? ` <i>(+${g.count - 1} ${esc(t('issues.similar'))}${g.others.length > 0 ? `: ${esc(g.others.join(', '))}` : ''})</i>` : ''
         }</li>`,
     )
@@ -73,16 +74,16 @@ export function openItems(input: SummaryInput): OpenItem[] {
   const fill = (key: StringKey, values: Record<string, string>) => Object.entries(values).reduce((s, [k, v]) => s.replace(`{${k}}`, v), t(key));
   const items: OpenItem[] = [];
   const errors = layout.issues.filter((i) => i.severity === 'error');
-  if (errors.length > 0) items.push({ bad: true, text: fill('summary.errors', { n: n(errors.length), first: errors[0]!.message }) });
+  if (errors.length > 0) items.push({ bad: true, text: fill('summary.errors', { n: n(errors.length), first: localizeMessage(errors[0]!.message, language) }) });
   const leftOut = layout.issues.filter((i) => i.code === 'BERTHS_LEFT_OUT_UNREACHABLE');
-  if (leftOut.length > 0) items.push({ bad: true, text: leftOut[0]!.message });
+  if (leftOut.length > 0) items.push({ bad: true, text: localizeMessage(leftOut[0]!.message, language) });
   if (model) {
     const seabed = model.anchoring.lines.filter((l) => l.fixing === 'seabed' && l.role !== 'buoy');
     const piles = seabed.filter((l) => l.status === 'PILE').length;
     if (piles > 0) items.push({ bad: true, text: fill('summary.piles', { n: n(piles), total: n(seabed.length) }) });
     const weak = seabed.filter((l) => l.status !== 'PILE' && (l.governing?.anchorFoS ?? Infinity) < 1).length;
     if (weak > 0) items.push({ bad: true, text: fill('summary.weakAnchors', { n: n(weak) }) });
-    if (model.estimate.unpriced.length > 0) items.push({ bad: false, text: fill('summary.unpriced', { n: n(model.estimate.unpriced.length), names: model.estimate.unpriced.map((u) => u.name).join('; ') }) });
+    if (model.estimate.unpriced.length > 0) items.push({ bad: false, text: fill('summary.unpriced', { n: n(model.estimate.unpriced.length), names: model.estimate.unpriced.map((u) => localizeMessage(u.name, language)).join('; ') }) });
   }
   if (waves && waves.bad.length > 0) {
     items.push({ bad: true, text: `${fill('summary.waves', { dirs: waves.bad.map((k) => WAVE_SECTORS[k]!).join(', ') })} ${t(`waveAdvice.${waves.advice}`)}` });
@@ -134,6 +135,7 @@ export function basisRows(project: Project, layout: Layout, model: CostModel | n
   const pos = (p: { lat: number; lon: number }) => `${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}`;
   const w = project.waves;
   const position = w.location ?? (project.map && !project.map.startMap ? { lat: project.map.lat, lon: project.map.lon } : null);
+  rows.push([t('report.author'), project.author ?? t('basis.noAuthor')]);
   rows.push([t('basis.position'), position ? `${pos(position)} (WGS 84)` : t('basis.noPosition')]);
   rows.push([t('basis.inputs'), project.generatedFrom ? `${project.generatedFrom}${layout.modified ? ` · ${t('results.manuallyEdited')}` : ''}` : '–']);
   rows.push([t('basis.alternative'), `${layout.name} (${layout.strategy}) · ${formatCount(project.layouts.length, language)} ${t('basis.alternatives')}`]);

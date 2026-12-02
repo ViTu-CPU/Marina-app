@@ -17,6 +17,7 @@ import { esc, printDocument, tableHelpers } from './htmlDoc';
 import { pierSummaries } from './berthList';
 import { anchoringPlanSvg, layoutPlanSvg } from './planSvg';
 import { basisRows, notesList, summaryHtml } from './reportSummary';
+import { localizeMessage, mooringNoteText, priceParameterSource, priceParameterText } from '../fiMessages';
 import { fairwayWidthFor } from '../../engine/fill';
 import { waveScreeningParts } from './waveReport';
 import { pierAxis } from '../../engine/rows';
@@ -94,11 +95,13 @@ export function buildReportHtml(input: ReportInput): string {
   const { project, layout, model, image, language, date } = input;
   const t = (key: StringKey) => translate(language, key);
   const { table, kv } = tableHelpers(t);
+  /** U42: engine messages in the report's language. */
+  const L = (text: string) => localizeMessage(text, language);
   const issues = (list: Layout['issues']) =>
     list.length === 0
       ? `<p class="small">${esc(t('results.noIssues'))}</p>`
       : `<ul>${groupIssues(list)
-          .map((g) => `<li><b>${esc(t(`severity.${g.severity}`))}</b>: ${esc(g.issues[0]!.message)}${g.issues.length > 1 ? ` <i>(+${g.issues.length - 1} ${esc(t('issues.similar'))})</i>` : ''}</li>`)
+          .map((g) => `<li><b>${esc(t(`severity.${g.severity}`))}</b>: ${esc(L(g.issues[0]!.message))}${g.issues.length > 1 ? ` <i>(+${g.issues.length - 1} ${esc(t('issues.similar'))})</i>` : ''}</li>`)
           .join('')}</ul>`;
   const parts: string[] = [];
 
@@ -106,7 +109,7 @@ export function buildReportHtml(input: ReportInput): string {
   const strategy = layout.modified ? `${layout.strategy}, ${t('results.manuallyEdited')}` : layout.strategy;
   parts.push(`<h1>${esc(project.name || t('app.title'))}</h1>`);
   parts.push(
-    `<p class="meta">${esc(t('report.title'))} · ${esc(t('report.date'))} ${esc(date)} · ${esc(t('report.alternative'))}: ${esc(layout.name)} (${esc(strategy)}) · ${esc(t('report.status'))}: ${esc(t(`feasibility.${layout.feasibility}`))}</p>`,
+    `<p class="meta">${esc(t('report.title'))} · ${esc(t('report.date'))} ${esc(date)}${project.author ? ` · ${esc(t('report.author'))}: ${esc(project.author)}` : ''} · ${esc(t('report.alternative'))}: ${esc(layout.name)} (${esc(strategy)}) · ${esc(t('report.status'))}: ${esc(t(`feasibility.${layout.feasibility}`))}</p>`,
   );
   parts.push(`<div class="disclaimer">${esc(t('app.disclaimer'))}</div>`);
   // U38: key figures and the open items first.
@@ -342,7 +345,7 @@ export function buildReportHtml(input: ReportInput): string {
     );
     parts.push(`<p class="small">${esc(t('mooring.legend'))}</p>`);
     parts.push(issues(anchoring.issues));
-    appendix.push(`<h3>${esc(t('mooring.notes'))}</h3><ul class="small">${MOORING_NOTES.map((n) => `<li>${esc(n.text)}</li>`).join('')}</ul>`);
+    appendix.push(`<h3>${esc(t('mooring.notes'))}</h3><ul class="small">${MOORING_NOTES.map((n) => `<li>${esc(mooringNoteText(n, language))}</li>`).join('')}</ul>`);
     // D62: block masses for other friction coefficients.
     const sens = frictionSensitivity(anchoring.lines, project.anchoring, priceList);
     if (sens.lines > 0) {
@@ -387,7 +390,7 @@ export function buildReportHtml(input: ReportInput): string {
       parts.push(
         table(
           [t('cost.product'), t('cost.quantity'), t('report.basis')],
-          estimate.unpriced.map((u) => [esc(u.name), `${esc(String(Math.round(u.quantity * 10) / 10).replace('.', language === 'fi' ? ',' : '.'))} ${esc(u.unit)}`, `<span class="small">${esc(u.reason)}</span>`]),
+          estimate.unpriced.map((u) => [esc(L(u.name)), `${esc(String(Math.round(u.quantity * 10) / 10).replace('.', language === 'fi' ? ',' : '.'))} ${esc(u.unit)}`, `<span class="small">${esc(L(u.reason))}</span>`]),
           [1],
         ),
       );
@@ -405,17 +408,17 @@ export function buildReportHtml(input: ReportInput): string {
     );
     parts.push(`<p class="small">${esc(t('equipment.note'))}</p>`);
     parts.push(`<p class="small">${esc(t('cost.note'))} ${esc(t('cost.benchmark'))}</p>`);
-    if (estimate.notes.length > 0) parts.push(`<ul class="small">${estimate.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`);
+    if (estimate.notes.length > 0) parts.push(`<ul class="small">${estimate.notes.map((n) => `<li>${esc(L(n))}</li>`).join('')}</ul>`);
     parts.push(`<h3>${esc(t('cost.bom'))}</h3>`);
     parts.push(
       table(
         [t('cost.product'), t('cost.quantity'), t('report.unitPrice'), t('report.total'), t('report.basis')],
         estimate.lines.map((l) => [
-          `${esc(l.name)}<br><span class="small">${esc(l.supplier)}</span>`,
+          `${esc(L(l.name))}<br><span class="small">${esc(l.supplier)}</span>`,
           `${esc(String(l.orderQuantity).replace('.', language === 'fi' ? ',' : '.'))} ${esc(l.unit)}`,
           l.unitPrice === null ? '–' : esc(euro(l.unitPrice)),
           l.total === null ? '–' : esc(euro(l.total)),
-          `<span class="small">${esc(l.basis)}</span>`,
+          `<span class="small">${esc(l.basis.split('; ').map(L).join('; '))}</span>`,
         ]),
         [1, 2, 3],
       ),
@@ -428,7 +431,7 @@ export function buildReportHtml(input: ReportInput): string {
     appendix.push(
       table(
         [t('report.item'), t('report.value'), t('report.source')],
-        priceList.parameters.map((x) => [esc(x.description || x.key), esc(`${x.value} ${x.unit}`.trim()), `<span class="small">${esc(x.source)}</span>`]),
+        priceList.parameters.map((x) => [esc(priceParameterText(x.key, x.description, language)), esc(`${x.value} ${x.unit}`.trim()), `<span class="small">${esc(priceParameterSource(x.key, x.source, language))}</span>`]),
         [1],
       ),
     );
@@ -438,7 +441,7 @@ export function buildReportHtml(input: ReportInput): string {
       table(
         [t('cost.product'), t('report.source'), t('report.date')],
         used.map((l) => [
-          `${esc(l.name)}${/ESTIMATE|Assumption/.test(l.note) ? `<br><span class="small">${esc(l.note)}</span>` : ''}`,
+          `${esc(L(l.name))}${/ESTIMATE|Assumption/.test(l.note) ? `<br><span class="small">${esc(L(l.note))}</span>` : ''}`,
           l.sourceUrl ? `<a href="${esc(l.sourceUrl)}">${esc(l.sourceUrl)}</a>` : '–',
           esc(l.sourceDate),
         ]),

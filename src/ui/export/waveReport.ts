@@ -367,7 +367,7 @@ export function buildWaveReportHtml(input: WaveReportInput): string {
     ? `${position.lat.toFixed(4)}, ${position.lon.toFixed(4)} (${t(positionEntered ? 'waveReport.positionEntered' : 'waveReport.positionSite')})`
     : t('waveReport.positionNone');
   parts.push(
-    `<p class="meta">${esc(t('waveReport.title'))} · ${esc(t('report.date'))} ${esc(date)} · ${esc(t('waveReport.position'))}: ${esc(where)} · ${esc(t('report.alternative'))}: ${esc(layoutName ?? t('waveReport.noLayout'))}</p>`,
+    `<p class="meta">${esc(t('waveReport.title'))} · ${esc(t('report.date'))} ${esc(date)}${project.author ? ` · ${esc(t('report.author'))}: ${esc(project.author)}` : ''} · ${esc(t('waveReport.position'))}: ${esc(where)} · ${esc(t('report.alternative'))}: ${esc(layoutName ?? t('waveReport.noLayout'))}</p>`,
   );
   parts.push(`<div class="disclaimer">${esc(t('app.disclaimer'))}</div>`);
   if (!result) {

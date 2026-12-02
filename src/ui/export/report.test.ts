@@ -10,6 +10,9 @@ import { bomWorkbook } from './bomXlsx';
 import { mooringPackage } from './mooringPackage';
 import { buildReportHtml } from './report';
 import { groupNotes, notesList } from './reportSummary';
+import { localizeMessage } from '../fiMessages';
+import { parseProject, serializeProject } from '../../state/projectFile';
+import { createAppStore } from '../../state/store';
 import { anchoringPlanSvg, layoutPlanSvg, pierSpacings } from './planSvg';
 
 const parsed = parsePriceListFile(readFileSync('data/hinnasto.xlsx'), 'hinnasto.xlsx');
@@ -258,5 +261,52 @@ describe('cost of every alternative in the comparison (U40)', () => {
       const m = computeCostModel(project, l, parsed.priceList)!;
       expect(comparison).toContain(`${formatEuro(m.estimate.perBerth, 'en')} €`);
     }
+  });
+});
+
+describe('the report in Finnish (U42)', () => {
+  /** Text of the tool's own in English: common English words outside quotations and proper names. */
+  const english = (html: string): string[] => {
+    const text = html
+      .replace(/<svg[\s\S]*?<\/svg>/g, '')
+      .replace(/<style[\s\S]*?<\/style>/g, '')
+      .split(/<[^>]+>/)
+      .map((x) => x.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim())
+      .map((x) => x.replace(/"[^"]*"/g, '').replace(/California Department of Boating and Waterways, Layout & Design Guidelines for Marina Berthing Facilities/g, ''));
+    return text.filter((x) => x.length > 8 && /\b(the|and|of|is|are|with|not|from|than|lines?|berths?|anchors?|hour|crane|pontoon)\b/.test(x));
+  };
+
+  it('has no English text of the tool in a Finnish report (finger piers, stern buoys, an access pontoon)', () => {
+    for (const berthType of ['finger', 'sternBuoy'] as const) {
+      const p = DEMO_PROJECTS[1]!.create();
+      p.params = { ...p.params, berthType };
+      p.site = { ...p.site, accessPontoons: [{ id: 'A1', start: { x: 20, y: 6 }, end: { x: 120, y: 6 }, width: 1.6 }] };
+      p.waves = { ...p.waves, wind1: 15, wind50: 22, sectors: p.waves.sectors.map((s, k) => ({ ...s, fetch: [1200, 3000, 800, 0, 0, 0, 400, 2500][k]! })) };
+      p.layouts = generateLayouts({ site: p.site, boatClasses: p.boatClasses, params: p.params, objective: p.objective }).layouts;
+      const l = p.layouts[0]!;
+      const m = computeCostModel(p, l, parsed.priceList)!;
+      expect(english(buildReportHtml({ project: p, layout: l, model: m, image: null, language: 'fi', date: '2026-12-02' }))).toEqual([]);
+    }
+  });
+
+  it('English reports keep the engine texts', () => {
+    expect(localizeMessage('No pier can reach the shoreline.', 'en')).toBe('No pier can reach the shoreline.');
+    expect(localizeMessage('No pier can reach the shoreline.', 'fi')).toBe('Mikään laituri ei ulotu rantaan.');
+    expect(localizeMessage('Something new the rules do not know.', 'fi')).toBe('Something new the rules do not know.');
+  });
+});
+
+describe('author of the study (U43)', () => {
+  it('in the meta line and the basis of both reports; kept in the project file; empty = left out', () => {
+    const withAuthor = { ...project, author: 'A. Engineer, Marina Oy' };
+    const html = buildReportHtml({ project: withAuthor, layout, model, image: null, language: 'fi', date: '2026-12-02' });
+    expect(html).toContain('Laatija: A. Engineer, Marina Oy');
+    expect(buildReportHtml({ project, layout, model, image: null, language: 'en', date: '2026-12-02' })).toContain(translate('en', 'basis.noAuthor'));
+    const back = parseProject(serializeProject(withAuthor));
+    expect(back.ok && back.project.author).toBe('A. Engineer, Marina Oy');
+    const store = createAppStore();
+    store.getState().replaceProject(withAuthor);
+    store.getState().setProjectAuthor('  ');
+    expect('author' in store.getState().project).toBe(false);
   });
 });
