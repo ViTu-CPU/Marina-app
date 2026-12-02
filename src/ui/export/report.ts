@@ -14,7 +14,10 @@ import { anchoringStatusLabel, excludesLabel, type CostModel } from '../costMode
 import { formatCount, formatEuro, formatKn, formatLength } from '../format';
 import { groupIssues } from '../issueGroups';
 import { esc, printDocument, tableHelpers } from './htmlDoc';
+import { basisRows, notesList, summaryHtml } from './reportSummary';
 import { waveScreeningParts } from './waveReport';
+import { pierAxis } from '../../engine/rows';
+import { bearingOf, waveAssessment } from '../../engine/waves';
 
 export interface ReportInput {
   project: Project;
@@ -103,6 +106,14 @@ export function buildReportHtml(input: ReportInput): string {
     `<p class="meta">${esc(t('report.title'))} · ${esc(t('report.date'))} ${esc(date)} · ${esc(t('report.alternative'))}: ${esc(layout.name)} (${esc(strategy)}) · ${esc(t('report.status'))}: ${esc(t(`feasibility.${layout.feasibility}`))}</p>`,
   );
   parts.push(`<div class="disclaimer">${esc(t('app.disclaimer'))}</div>`);
+  // U38: key figures and the open items first.
+  const asNotes = as3962NotesFor(project, layout, model?.choices.pontoonFreeboard ?? null);
+  const dbwNotes = dbw2005NotesFor(project, layout);
+  const waves = waveAssessment(project.waves, project.anchoring.depth, layout.piers.map((p) => ({ id: p.id, bearing: bearingOf(pierAxis(p).along) })));
+  parts.push(`<h2>${esc(t('summary.title'))}</h2>`);
+  parts.push(summaryHtml({ project, layout, model, waves, asNotes, dbwNotes, language }));
+  /** U38: long tables go to the appendix at the end. */
+  const appendix: string[] = [];
   if (image) parts.push(`<img class="map" src="${image}" alt="${esc(t('report.mapAlt'))}">`);
 
   // Comparison of the alternatives, the reported one highlighted.
@@ -176,28 +187,21 @@ export function buildReportHtml(input: ReportInput): string {
     );
   }
   parts.push('</div></div>');
+  // U38: where the site is and what the study is based on.
+  parts.push(`<h3>${esc(t('basis.title'))}</h3>`);
+  parts.push(kv(basisRows(project, layout, model, language)));
 
   // D40, D41, D47: wave screening, when a fetch and a wind are entered.
   parts.push(...waveScreeningParts(project, layout.piers, language));
 
-  // D52: AS 3962-2001 advisory checks.
-  const asNotes = as3962NotesFor(project, layout, model?.choices.pontoonFreeboard ?? null);
+  // D52: AS 3962-2001 advisory checks, notes of one kind grouped (U38).
   parts.push(`<h2>${esc(t('as3962.title'))}</h2>`);
-  parts.push(
-    asNotes.length === 0
-      ? `<p>${esc(t('as3962.none'))}</p>`
-      : `<ul>${asNotes.map((n) => `<li${n.severity === 'warning' ? ' class="warn"' : ''}><strong>${esc(n.clause)}</strong> ${esc(n.message)}</li>`).join('')}</ul>`,
-  );
+  parts.push(asNotes.length === 0 ? `<p>${esc(t('as3962.none'))}</p>` : notesList(asNotes, language));
   parts.push(`<p class="small">${esc(t('as3962.note'))}</p>`);
 
   // I132: California DBW 2005 advisory checks.
-  const dbwNotes = dbw2005NotesFor(project, layout);
   parts.push(`<h2>${esc(t('dbw2005.title'))}</h2>`);
-  parts.push(
-    dbwNotes.length === 0
-      ? `<p>${esc(t('dbw2005.none'))}</p>`
-      : `<ul>${dbwNotes.map((n) => `<li${n.severity === 'warning' ? ' class="warn"' : ''}><strong>${esc(n.clause)}</strong> ${esc(n.message)}</li>`).join('')}</ul>`,
-  );
+  parts.push(dbwNotes.length === 0 ? `<p>${esc(t('dbw2005.none'))}</p>` : notesList(dbwNotes, language));
   parts.push(`<p class="small">${esc(t('dbw2005.note'))}</p>`);
 
   // Anchoring plan and cost estimate.
@@ -237,8 +241,8 @@ export function buildReportHtml(input: ReportInput): string {
     // D64: the spec's required text, the load table and the governing cases.
     parts.push(`<p class="disclaimer">${esc(t('mooring.disclaimer'))}</p>`);
     const n2 = (x: number) => formatKn(x, language);
-    parts.push(`<h3>${esc(t('mooring.loads'))}</h3>`);
-    parts.push(
+    appendix.push(`<h3>${esc(t('mooring.loads'))}</h3>`);
+    appendix.push(
       table(
         [t('mooring.pontoon'), t('mooring.case'), t('mooring.wind'), t('mooring.current'), t('mooring.wave'), t('mooring.uls')],
         anchoring.loads.flatMap((pl) => pl.cases.map((c) => [esc(pl.id), esc(c.id), esc(n2(c.wind)), esc(n2(c.current)), esc(n2(c.wave)), esc(n2(c.F_uls))])),
@@ -247,7 +251,7 @@ export function buildReportHtml(input: ReportInput): string {
     );
     // I122: an access pontoon's load carried by the piers attached to it.
     const transfers = anchoring.loads.flatMap((pl) => pl.transfers.map((x) => `${pl.id} ${x.case} → ${x.to} ${x.toCase}: ${n2(x.kN)} kN`));
-    if (transfers.length > 0) parts.push(`<p>${esc(t('mooring.transfers'))} ${esc(transfers.join('; '))}</p>`);
+    if (transfers.length > 0) appendix.push(`<p>${esc(t('mooring.transfers'))} ${esc(transfers.join('; '))}</p>`);
     parts.push(`<h3>${esc(t('mooring.governing'))}</h3>`);
     // Factor of safety with its colour of the spec (§8): ● target met, ◐ at least 1, ○ below 1.
     const fosText = (x: number | null | undefined, goal: number) =>
@@ -278,13 +282,13 @@ export function buildReportHtml(input: ReportInput): string {
     );
     parts.push(`<p class="small">${esc(t('mooring.legend'))}</p>`);
     parts.push(issues(anchoring.issues));
-    parts.push(`<h3>${esc(t('mooring.notes'))}</h3><ul class="small">${MOORING_NOTES.map((n) => `<li>${esc(n.text)}</li>`).join('')}</ul>`);
+    appendix.push(`<h3>${esc(t('mooring.notes'))}</h3><ul class="small">${MOORING_NOTES.map((n) => `<li>${esc(n.text)}</li>`).join('')}</ul>`);
     // D62: block masses for other friction coefficients.
     const sens = frictionSensitivity(anchoring.lines, project.anchoring, priceList);
     if (sens.lines > 0) {
       const dec = (x: number) => String(x).replace('.', language === 'fi' ? ',' : '.');
-      parts.push(`<h3>${esc(t('sensitivity.title'))}</h3>`);
-      parts.push(
+      appendix.push(`<h3>${esc(t('sensitivity.title'))}</h3>`);
+      appendix.push(
         table(
           [t('sensitivity.friction'), `${t('sensitivity.largest')} (kg)`, `${t('sensitivity.total')} (t)`, `${t('sensitivity.feasible')} (${sens.maxPerLine > 1 ? `${sens.maxPerLine} × ` : ''}${formatCount(sens.heaviestBlockKg, language)} kg)`],
           sens.rows.map((r) => [
@@ -296,9 +300,9 @@ export function buildReportHtml(input: ReportInput): string {
           [1, 2, 3],
         ),
       );
-      parts.push(`<p class="small">${esc(t('sensitivity.note'))}</p>`);
+      appendix.push(`<p class="small">${esc(t('sensitivity.note'))}</p>`);
     }
-    parts.push(`<p class="small">${esc(t('anchoring.note'))}</p><p class="small">${esc(t('anchoring.compare'))}</p>`);
+    appendix.push(`<p class="small">${esc(t('anchoring.note'))}</p><p class="small">${esc(t('anchoring.compare'))}</p>`);
 
     parts.push(`<h2>${esc(t('section.cost'))}</h2>`);
     const euro = (v: number) => `${formatEuro(v, language)} €`;
@@ -357,20 +361,20 @@ export function buildReportHtml(input: ReportInput): string {
       ),
     );
 
-    // Sources: the price list's cost parameters and the products' sources.
-    parts.push(`<h2>${esc(t('report.sources'))}</h2>`);
-    parts.push(`<p>${esc(t('report.sourcesNote'))}</p>`);
-    parts.push(`<h3>${esc(t('report.priceParams'))}</h3>`);
-    parts.push(
+    // Sources: the price list's cost parameters and the products' sources (appendix, U38).
+    appendix.push(`<h3>${esc(t('report.sources'))}</h3>`);
+    appendix.push(`<p>${esc(t('report.sourcesNote'))}</p>`);
+    appendix.push(`<h3>${esc(t('report.priceParams'))}</h3>`);
+    appendix.push(
       table(
         [t('report.item'), t('report.value'), t('report.source')],
         priceList.parameters.map((x) => [esc(x.description || x.key), esc(`${x.value} ${x.unit}`.trim()), `<span class="small">${esc(x.source)}</span>`]),
         [1],
       ),
     );
-    parts.push(`<h3>${esc(t('report.productSources'))}</h3>`);
+    appendix.push(`<h3>${esc(t('report.productSources'))}</h3>`);
     const used = estimate.lines.filter((l, i, all) => all.findIndex((x) => x.productId === l.productId) === i);
-    parts.push(
+    appendix.push(
       table(
         [t('cost.product'), t('report.source'), t('report.date')],
         used.map((l) => [
@@ -381,6 +385,8 @@ export function buildReportHtml(input: ReportInput): string {
       ),
     );
   }
+
+  if (appendix.length > 0) parts.push(`<h2 class="appendix">${esc(t('report.appendix'))}</h2>`, ...appendix);
 
   return printDocument(language, `${project.name || t('app.title')} – ${t('report.title')}`, parts.join('\n'));
 }

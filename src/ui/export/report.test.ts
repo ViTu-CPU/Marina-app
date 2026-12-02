@@ -9,6 +9,7 @@ import { formatEuro } from '../format';
 import { bomWorkbook } from './bomXlsx';
 import { mooringPackage } from './mooringPackage';
 import { buildReportHtml } from './report';
+import { groupNotes, notesList } from './reportSummary';
 
 const parsed = parsePriceListFile(readFileSync('data/hinnasto.xlsx'), 'hinnasto.xlsx');
 if (!parsed.ok) throw new Error(parsed.errors.join());
@@ -170,5 +171,42 @@ describe('data package for the manufacturer (D64, spec §7)', () => {
     expect(json.pontoons[0].berths.reduce((n: number, b: { count: number }) => n + b.count, 0)).toBe(layout.berths.filter((b) => b.pierId === layout.piers[0]!.id && !b.removed).length);
     expect(json.loads_kN).toHaveLength(layout.piers.length);
     expect(json.sizingNote).toContain('Seaflex/JFlex');
+  });
+});
+
+describe('report summary, grouped notes, basis and appendix (U38)', () => {
+  const html = buildReportHtml({ project, layout, model, image: null, language: 'en', date: '2026-12-02' });
+
+  it('opens with key figures and the open items, anchoring piles among the first', () => {
+    const summary = html.indexOf(translate('en', 'summary.title'));
+    expect(summary).toBeGreaterThan(-1);
+    expect(summary).toBeLessThan(html.indexOf(translate('en', 'results.comparison')));
+    expect(html).toContain('<div class="kpis">');
+    expect(html).toContain(`<div class="v">${layout.stats.totalBerths}</div>`);
+    const piles = model.anchoring.lines.filter((l) => l.fixing === 'seabed' && l.role !== 'buoy' && l.status === 'PILE').length;
+    if (piles > 0) expect(html).toMatch(/\d+ of \d+ anchor lines need a pile anchor/);
+  });
+
+  it('groups advisory notes of one kind: one line with the other elements', () => {
+    const notes = [
+      { severity: 'info' as const, code: 'X', clause: '3.6.1', message: 'P1: first', elementId: 'P1' },
+      { severity: 'info' as const, code: 'X', clause: '3.6.1', message: 'P2: second', elementId: 'P2' },
+      { severity: 'warning' as const, code: 'Y', clause: '3.5', message: 'narrow' },
+    ];
+    const groups = groupNotes(notes);
+    expect(groups.map((g) => [g.note.code, g.count, g.others])).toEqual([
+      ['Y', 1, []],
+      ['X', 2, ['P2']],
+    ]);
+    expect(notesList(notes, 'en')).toContain('P1: first <i>(+1 similar: P2)</i>');
+  });
+
+  it('basis of the study and the appendix after the bill of materials', () => {
+    expect(html).toContain(translate('en', 'basis.title'));
+    expect(html).toContain(translate('en', 'basis.inputs'));
+    const appendix = html.indexOf('<h2 class="appendix">');
+    expect(appendix).toBeGreaterThan(html.indexOf(translate('en', 'cost.bom')));
+    expect(html.indexOf(translate('en', 'mooring.loads'))).toBeGreaterThan(appendix);
+    expect(html.indexOf(translate('en', 'report.priceParams'))).toBeGreaterThan(appendix);
   });
 });

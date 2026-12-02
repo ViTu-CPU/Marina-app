@@ -56,6 +56,9 @@ strong.good { color: #047857; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; align-items: start; break-inside: avoid; }
 .pair figure { margin: 0; text-align: center; }
 .pair svg { max-width: 100%; height: auto; }
+h2.appendix { break-before: page; }
+.summary ul { margin-top: 1mm; }
+li.warn { color: #991b1b; }
 figcaption { font-size: 8pt; color: #475569; margin-top: 1mm; text-align: left; }
 `;
 
