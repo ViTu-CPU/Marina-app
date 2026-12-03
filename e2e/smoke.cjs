@@ -428,6 +428,8 @@ async function waitForServer() {
       for (const p of between) assert.ok(Math.abs(p.start.y - edge) < 0.6, `pier ${p.id} starts at y = ${p.start.y}`);
       // Held off the wall by two shore chains at its gangway (D28).
       await page.waitForFunction(() => window.__marina.getState().builtInPriceList !== null, null, { timeout: 10000 });
+      // D72: with the full 2 kN/m on clay the piers are held by guide piles (no chains); a wave analysis of 0.5 kN/m keeps chains.
+      await page.evaluate(() => window.__marina.getState().setAnchoring({ waveMin: 0.5 }));
       await page.getByRole('tab', { name: 'Anchoring & cost', exact: true }).click();
       const fixings = page.getByText('Wall fixings of shore chains', { exact: true });
       await fixings.scrollIntoViewIfNeeded();
@@ -443,6 +445,7 @@ async function waitForServer() {
       // I122: the piers starting from it hold it with their chains; it has no chains of its own into the berths.
       assert.match(await page.getByTestId('anchoring-issues').textContent(), new RegExp(`Access pontoon ${pontoon.id} \\(D28\\): off the wall it is held by two shore chains at each gangway and by the piers attached to it`));
       await page.screenshot({ path: path.join(outDir, 'access-pontoon.png') });
+      await page.evaluate(() => window.__marina.getState().setAnchoring({ waveMin: 2 }));
       await page.getByRole('tab', { name: 'Alternatives', exact: true }).click();
     });
 
@@ -508,11 +511,11 @@ async function waitForServer() {
       await page.getByRole('button', { name: '▾ Legend', exact: true }).click();
       const bomText = await page.getByTestId('bom-lines').textContent();
       for (const name of ['Turvaporras', 'Pelastusvälinepylväs', 'Sähköpylväs RM Platinum 4×16A + vesi']) assert.ok(bomText.includes(name), name);
-      // D64: the spec's required text, the status and the unpriced pile anchors (the demo's lines on clay need more than 5 t).
+      // D64, D72: the spec's required text, the status and the unpriced guide piles (no 5 t anchor holds the demo's piers on clay even every 2 m).
       assert.match(await page.getByTestId('mooring-disclaimer').textContent(), /^Preliminary sizing\. Does not replace the designer's calculation/);
-      assert.match(await page.getByTestId('anchoring-status').textContent(), /^Anchoring status\d+ lines with concrete anchors, \d+ with pile anchors$/);
-      assert.match(await page.getByTestId('unpriced-items').textContent(), /Pile anchor – length and section by geotechnical design/);
-      // Grouped warnings (U21): one row for the pile lines of the many piers, expandable.
+      assert.match(await page.getByTestId('anchoring-status').textContent(), /^Anchoring status\d+ lines with concrete anchors, \d+ with pile anchors; \d+ guide piles hold P\d/);
+      assert.match(await page.getByTestId('unpriced-items').textContent(), /Guide piles with pile guides \(G\d+\) – length and section by geotechnical design/);
+      // Grouped warnings (U21): one row for the guide piles of the many piers, expandable.
       const groupToggle = page.getByTestId('anchoring-issues').getByRole('button', { name: /similar – show all$/ }).first();
       await groupToggle.scrollIntoViewIfNeeded();
       await groupToggle.click();

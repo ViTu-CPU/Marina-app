@@ -132,6 +132,18 @@ export interface AnchoringParams {
   pontoonDraft: number;
   /** Spacing of the lines of an access pontoon (and of a pier without module joints), m. */
   lineSpacing: number;
+  /**
+   * D72: more lines where one line's concrete anchor would be heavier than `maxAnchorMass`: stations
+   * are added between the module joints (or the lines of an access pontoon) down to this spacing, m.
+   */
+  minLineSpacing: number;
+  /** D72: size the number of lines so that every concrete anchor is at most `maxAnchorMass`. */
+  autoLineCount: boolean;
+  /**
+   * D72: where no concrete anchor holds even at the minimum spacing, the pontoon is held by guide piles
+   * instead of chains: in pile guides on its sides, or through mooring wells along its middle.
+   */
+  pilePlacement: PilePlacement;
   /** Plan angle of the chains of a main pier from square to the pier, degrees (0–80, D25). */
   splayAngle: number;
   /** D64: chain factor of safety on MBL / max(T_fair, T_anchor) (spec: 3.0, a choice). */
@@ -222,6 +234,9 @@ export const DEFAULT_ANCHORING: AnchoringParams = {
   pontoonFreeboard: 0.5,
   pontoonDraft: 0.5,
   lineSpacing: 12,
+  minLineSpacing: 2,
+  autoLineCount: true,
+  pilePlacement: 'side',
   splayAngle: 45,
   chainSafetyFactor: 3,
   corrosionAllowance: 0,
@@ -272,6 +287,9 @@ export const resetAnchoringFactors = (p: AnchoringParams): AnchoringParams => ({
 
 /** Largest splay angle accepted, degrees. */
 export const MAX_SPLAY_ANGLE = 80;
+
+/** D72: guide piles on the pontoon's sides (pile guides) or along its middle (mooring wells). */
+export type PilePlacement = 'side' | 'centre';
 
 /** D64: the text the spec requires in the result view (in English; the Finnish in the UI translation). */
 export const MOORING_DISCLAIMER =
@@ -504,7 +522,13 @@ export interface FingerPile {
   /** Horizontal design load from wind, kN. */
   loadKn: number;
   guide: PileGuideId | null;
+  /** D72: 'guide' = a guide pile holding a pontoon instead of chains; missing = a finger's end pile (D31). */
+  kind?: 'guide';
+  placement?: PilePlacement;
 }
+
+/** D72: a guide pile on the pontoon's side stands this far outside its edge, centre of the pile, m (Assumption). */
+export const PILE_GUIDE_OFFSET = 0.6;
 
 
 /** D64: loads on one pontoon, per main direction (spec §3, kN). */
@@ -582,14 +606,24 @@ export interface AnchoringInput {
 }
 
 /** D64: seabed anchor lines (stern buoys included) by anchor: concrete anchors that hold, pile anchors. */
-export function anchoringStatus(lines: readonly AnchorLine[]): { ok: number; piles: number } {
-  const seabed = lines.filter((l) => l.fixing === 'seabed');
-  const piles = seabed.filter((l) => l.status === 'PILE').length;
-  return { ok: seabed.length - piles, piles };
+export interface AnchoringStatus {
+  ok: number;
+  piles: number;
+  /** D72: guide piles and the pontoons they hold instead of chains. */
+  guide: number;
+  guided: string[];
 }
 
-/** D64: "12 lines with concrete anchors, 140 lines with pile anchors". */
-export const anchoringStatusText = (s: { ok: number; piles: number }): string => `${s.ok} lines with concrete anchors, ${s.piles} lines with pile anchors`;
+export function anchoringStatus(lines: readonly AnchorLine[], fixedPiles: readonly FingerPile[] = []): AnchoringStatus {
+  const seabed = lines.filter((l) => l.fixing === 'seabed');
+  const piles = seabed.filter((l) => l.status === 'PILE').length;
+  const guide = fixedPiles.filter((x) => x.kind === 'guide');
+  return { ok: seabed.length - piles, piles, guide: guide.length, guided: [...new Set(guide.map((x) => x.holdsId))] };
+}
+
+/** D64: "12 lines with concrete anchors, 140 lines with pile anchors"; D72: "; 6 guide piles hold P1". */
+export const anchoringStatusText = (s: AnchoringStatus): string =>
+  `${s.ok} lines with concrete anchors, ${s.piles} lines with pile anchors${s.guide > 0 ? `; ${s.guide} guide piles hold ${s.guided.join(', ')}` : ''}`;
 
 /** D62: friction coefficients of the sensitivity table. */
 export const SENSITIVITY_FRICTION = [0.2, 0.3, 0.5] as const;
@@ -788,7 +822,8 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
   };
   const held: Held[] = layout.piers.map((pier) => {
     const { along } = pierAxis(pier);
-    return { id: pier.id, kind: 'pier' as const, start: pier.start, end: pier.end, width: pier.width, freeboard, draft: p.pontoonDraft, splayed: true, ...sides(pier.id, pier.start, along) };
+    // D72: a superstructure on the pier adds its height to the wind area (pontoon Cd, conservative).
+    return { id: pier.id, kind: 'pier' as const, start: pier.start, end: pier.end, width: pier.width, freeboard: freeboard + (pier.superstructureHeight ?? 0), draft: p.pontoonDraft, splayed: true, ...sides(pier.id, pier.start, along) };
   });
   const accessItems: Held[] = accessPontoonsOf(site).map((a) => ({ id: a.id, kind: 'access' as const, start: a.start, end: a.end, width: a.width, freeboard, draft: p.pontoonDraft, splayed: false, sideA: [], sideB: [] }));
   const breakwaterItems: Held[] = breakwatersOf(site).map((b) => {
@@ -816,9 +851,20 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
 
   // --- Legs of each pontoon (geometry) ---------------------------------------------------
   const legsOf = new Map<string, LegSpec[]>();
-  for (const item of [...held, ...accessItems, ...breakwaterItems]) {
+  /** D72: most stations added between two neighbouring stations of the base pattern. */
+  const densityLimit = new Map<string, number>();
+  /**
+   * The legs of a pontoon. `density` d > 1 (D72): d − 1 more stations between two neighbouring
+   * stations of the base pattern (module joints, or the lines of an access pontoon), never closer than
+   * `minLineSpacing`. `first`: the first pass, which also records the access pontoon's restraints and
+   * says how it is held.
+   */
+  const buildLegs = (item: Held, density: number, first: boolean): LegSpec[] | null => {
     const { length, along, left } = pierAxis({ id: item.id, start: item.start, end: item.end, width: item.width, locked: false, origin: 'manual' });
-    if (!(length > 0)) continue;
+    if (!(length > 0)) return null;
+    const minSp = Math.max(0.5, p.minLineSpacing);
+    /** Stations added in a gap of `gap` m at this density. */
+    const extra = (gap: number) => Math.max(0, Math.min(density - 1, Math.floor(gap / minSp) - 1));
     const legs: LegSpec[] = [];
     const minSpan = (angle: number) => (item.width + 1) / Math.cos(angle);
     const at = (t: number, lateral: number) => add(add(item.start, scale(along, t)), scale(left, lateral));
@@ -834,6 +880,20 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
         both(j, 'head', 'side');
         if (theta > 0) both(j, 'shore', 'side');
       }
+      // D72: more stations between the joints (and towards both ends), crossed as at the joints.
+      const stations = [Math.min(STATION_INSET, length / 2), ...joints, length];
+      let most = 0;
+      for (let i = 1; i < stations.length; i++) {
+        const gap = stations[i]! - stations[i - 1]!;
+        most = Math.max(most, Math.floor(gap / minSp) - 1);
+        const k = extra(gap);
+        for (let j = 1; j <= k; j++) {
+          const t = stations[i - 1]! + (gap * j) / (k + 1);
+          both(t, 'head', 'side');
+          if (theta > 0) both(t, 'shore', 'side');
+        }
+      }
+      densityLimit.set(item.id, Math.max(1, most + 1));
       if (item.free !== undefined || length >= p.tipAnchorMinLength - 1e-9) both(length, 'head', 'tip');
       let n = 0;
       let k = 0;
@@ -872,8 +932,8 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
     } else {
       // Access pontoons (I64): square lines at `lineSpacing`; in front of a wall on the water side only
       // (D28) and two shore chains at each gangway, crossed at θ to fixings in the wall.
-      let wallSide: 'left' | 'right' | undefined;
-      if (shores.length > 0) {
+      let wallSide: 'left' | 'right' | undefined = item.wallSide;
+      if (first && shores.length > 0) {
         const mid = add(item.start, scale(along, length / 2));
         const toLeft = distanceToShore(shores, add(mid, scale(left, item.width / 2)));
         const toRight = distanceToShore(shores, add(mid, scale(left, -item.width / 2)));
@@ -882,8 +942,8 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
       }
       const a = accessPontoonsOf(site).find((x) => x.id === item.id);
       // D28, I122: the piers starting from the water-side edge hold the pontoon with their own chains.
-      const attached: { id: string; t: number }[] = [];
-      if (wallSide && a) {
+      const attached: { id: string; t: number }[] = first ? [] : [...(item.restraints?.piers ?? [])];
+      if (first && wallSide && a) {
         const waterSign = wallSide === 'left' ? -1 : 1;
         const edge: [Vec2, Vec2] = [at(0, (waterSign * item.width) / 2), at(length, (waterSign * item.width) / 2)];
         for (const pier of layout.piers) {
@@ -893,7 +953,12 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
         }
         item.restraints = { gangways: gangwayPositions(a), piers: attached };
       }
-      const pairs = attached.length > 0 ? 0 : Math.max(2, Math.ceil(length / p.lineSpacing) + 1);
+      const basePairs = attached.length > 0 ? 0 : Math.max(2, Math.ceil(length / p.lineSpacing) + 1);
+      // D72: more pairs between the base pairs, never closer than `minLineSpacing`.
+      const usable = Math.max(0, length - 2 * STATION_INSET);
+      const maxPairs = Math.max(2, Math.floor(usable / minSp) + 1);
+      const pairs = basePairs === 0 ? 0 : Math.min(maxPairs, Math.max(basePairs, (basePairs - 1) * density + 1));
+      if (basePairs > 0) densityLimit.set(item.id, Math.max(1, Math.ceil((maxPairs - 1) / (basePairs - 1))));
       let n = 0;
       for (let i = 0; i < pairs; i++) {
         const t = Math.min(length - STATION_INSET, Math.max(STATION_INSET, (i * length) / (pairs - 1)));
@@ -904,6 +969,7 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
       }
       if (wallSide && a) {
         const wallSign = wallSide === 'left' ? 1 : -1;
+        const announce = first;
         gangwayPositions(a).forEach((tg, g) => {
           const gap = distanceToShore(shores, add(add(item.start, scale(along, tg)), scale(left, (wallSign * item.width) / 2)));
           const plan = Math.max(gap, 0.5) / Math.cos(theta);
@@ -924,18 +990,22 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
         });
         const gangwayText = `two shore chains at each gangway${(a.gangways ?? []).length > 0 ? '' : ' (assumed at its middle)'}`;
         const piersText = attached.map((x) => x.id).join(', ');
-        warn(
+        if (announce) warn(
           'ACCESS_PONTOON_SHORE_CHAINS',
           attached.length > 0
             ? `Access pontoon ${item.id} (D28): off the wall it is held by ${gangwayText} and by the piers attached to it (${piersText}), towards the wall by those piers, each by its tributary length; along the wall by the shore chains. It has no chains of its own to the seabed. The piers' chains carry its load with their own (see the load table). The fixings in the wall and the joints between the pontoons are not checked; equal sharing by tributary length is an assumption.`
             : `Access pontoon ${item.id} (D28): no pier starts from it, so it has square chains of its own on the water side (towards the wall); off the wall and along it ${gangwayText} hold it. The fixings in the wall are not checked.`,
           item.id,
         );
-      } else if (!wallSide) {
+      } else if (!wallSide && first) {
         warn('ACCESS_PONTOON_NO_SHORE', `Access pontoon ${item.id}: the site has no shoreline, so it has no shore chains and is anchored on both sides.`, item.id);
       }
     }
-    legsOf.set(item.id, legs);
+    return legs;
+  };
+  for (const item of [...held, ...accessItems, ...breakwaterItems]) {
+    const legs = buildLegs(item, 1, true);
+    if (legs) legsOf.set(item.id, legs);
   }
 
   // --- Loads and sizing of each pontoon's legs --------------------------------------------
@@ -1031,9 +1101,9 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
     ownShare.set(item.id, shares);
     transfersOf.set(item.id, transfers);
   }
-  for (const item of items) {
-    const legs = legsOf.get(item.id);
-    if (!legs) continue;
+  /** Loads of a pontoon's own legs in each case: less what it passes on, plus what it carries for others. */
+  const ownLoad = (item: Held, c: LoadCase) => c.F_uls * (ownShare.get(item.id)?.get(c.id) ?? 1) + (received.get(item.id)?.get(c.id) ?? 0);
+  const sizeItem = (item: Held, legs: LegSpec[]): void => {
     const { along: axis, left } = axisOf(item);
     const el = loadsOf.get(item.id)!;
     loads.push({ id: item.id, kind: item.kind, q: el.q, cases: el.cases, ice: el.ice, transfers: transfersOf.get(item.id) ?? [] });
@@ -1043,7 +1113,7 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
     const perLeg = legs.map(() => [] as { case: LoadCase['id']; Th: number }[]);
     for (const c of el.cases) {
       // The load the pontoon's own legs hold: less what it passes to attached piers, plus what it carries for an access pontoon.
-      const F = c.F_uls * (ownShare.get(item.id)?.get(c.id) ?? 1) + (received.get(item.id)?.get(c.id) ?? 0);
+      const F = ownLoad(item, c);
       if (F <= 1e-9) continue;
       const dist = distributeToLegs(F, c.dir, legDirs, p.unevenFactor);
       if (!dist.ok) {
@@ -1240,6 +1310,94 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
         warnOnce({ code: w.code, message: `${item.id}: ${mooringLegs.length} anchor points < 4 per pontoon (FCG 2022)${attachedPiers.length > 0 ? `; it is also held by the piers attached to it (${attachedPiers.join(', ')})` : ''}.` }, item.id);
       else warnOnce({ code: w.code, message: `${item.id}: ${w.message}` }, item.id);
     }
+  };
+
+  // D72: size each pontoon; where a concrete anchor of at most maxAnchorMass does not hold, add lines
+  // between the stations (down to minLineSpacing) and size again; where none holds even then, the
+  // pontoon is held by guide piles on its sides or along its middle instead of chains. Only the load
+  // leads to guide piles: without a seabed model or without concrete anchors in the price list the
+  // lines stay as they are (PILE_ANCHORS, to be sized by an expert).
+  const guidePiles: FingerPile[] = [];
+  const blocksPossible = (mu !== null || cohesiveCap !== null) && usableBlocks(priceList, p.maxAnchorMass, p.seabed).length > 0;
+  for (const item of items) {
+    let legs = legsOf.get(item.id);
+    if (!legs) continue;
+    const snapshot = () => ({ lines: lines.length, issues: issues.length, loads: loads.length, seen: new Set(seen) });
+    const restore = (x: ReturnType<typeof snapshot>) => {
+      lines.length = x.lines;
+      issues.length = x.issues;
+      loads.length = x.loads;
+      seen.clear();
+      for (const k of x.seen) seen.add(k);
+      pileLines.delete(item.id);
+    };
+    let before = snapshot();
+    sizeItem(item, legs);
+    let density = 1;
+    const limit = densityLimit.get(item.id) ?? 1;
+    while (pileLines.has(item.id) && p.autoLineCount && blocksPossible && density < limit) {
+      density = Math.min(limit, density < 4 ? density + 1 : Math.ceil(density * 1.5));
+      const denser = buildLegs(item, density, false);
+      if (!denser) break;
+      restore(before);
+      before = snapshot();
+      legs = denser;
+      sizeItem(item, legs);
+    }
+    const seabed = lines.filter((l) => l.holdsId === item.id && l.fixing === 'seabed');
+    if (density > 1 && !pileLines.has(item.id)) {
+      const length = axisOf(item).length;
+      const stations = new Set(seabed.map((l) => Math.round(dot(sub(l.fix, item.start), axisOf(item).along) * 10))).size;
+      warn(
+        'LINES_ADDED',
+        `${item.id}: ${seabed.length} anchor lines from ${stations} stations about ${(length / Math.max(1, stations - 1)).toFixed(1)} m apart (more than at the module joints), so that each concrete anchor is at most ${groupThousands(p.maxAnchorMass)} kg (D72).`,
+        item.id,
+      );
+    }
+    if (!pileLines.has(item.id) || !blocksPossible) continue;
+    // Guide piles: the pontoon's load in its heaviest case shared by the piles; Marinetek's strongest
+    // standard guide (G700, 70 kN) sets how many; at least two.
+    const worst = pileLines.get(item.id)!.reduce((a, l) => ((l.requiredAnchorKg || 0) > (a.requiredAnchorKg || 0) ? l : a));
+    const reason = worst.pileReason ?? '';
+    const el = loadsOf.get(item.id)!;
+    restore(before);
+    loads.push({ id: item.id, kind: item.kind, q: el.q, cases: el.cases, ice: el.ice, transfers: transfersOf.get(item.id) ?? [] });
+    const F = el.cases.reduce((m, c) => Math.max(m, ownLoad(item, c)), 0);
+    const strongest = PILE_GUIDES[PILE_GUIDES.length - 1]!;
+    const n = Math.max(2, Math.ceil(F / strongest.loadKn));
+    const perPile = F / n;
+    const { length, along, left } = axisOf(item);
+    const side = p.pilePlacement === 'side';
+    // On a side with fingers the pile stands at a finger's root, beside it, not in the middle of a
+    // berth: the finger edge nearest to its even position, each edge used once.
+    const fingerEdges = (sign: number): number[] =>
+      (input.layout.fingers ?? [])
+        .filter((f) => f.pierId === item.id && f.shape.length > 0)
+        .filter((f) => Math.sign(f.shape.reduce((m, q) => m + dot(sub(q, item.start), left), 0)) === sign)
+        .flatMap((f) => {
+          const at = f.shape.map((q) => dot(sub(q, item.start), along));
+          return [Math.min(...at) - PILE_GUIDE_OFFSET, Math.max(...at) + PILE_GUIDE_OFFSET];
+        })
+        .filter((x) => x >= 0 && x <= length);
+    const used = new Set<number>();
+    for (let i = 0; i < n; i++) {
+      const sign = i % 2 === 0 ? 1 : -1;
+      let t = (length * (i + 0.5)) / n;
+      if (side) {
+        const edges = fingerEdges(sign).filter((x) => !used.has(x));
+        if (edges.length > 0) {
+          t = edges.reduce((best, x) => (Math.abs(x - t) < Math.abs(best - t) ? x : best));
+          used.add(t);
+        }
+      }
+      const lateral = side ? sign * (item.width / 2 + PILE_GUIDE_OFFSET) : 0;
+      guidePiles.push({ id: `${item.id}-GP${i + 1}`, holdsId: item.id, at: add(add(item.start, scale(along, t)), scale(left, lateral)), loadKn: perPile, guide: choosePileGuide(perPile), kind: 'guide', placement: p.pilePlacement });
+    }
+    warn(
+      'GUIDE_PILES',
+      `${item.id}: no concrete anchor of at most ${groupThousands(p.maxAnchorMass)} kg holds its chains${p.autoLineCount ? ` even with lines every ${Math.max(0.5, p.minLineSpacing).toFixed(1)} m` : ''} (worst ${worst.id}: ${reason}). It is held by ${n} guide piles ${side ? 'in pile guides on its sides' : 'through mooring wells along its middle'} instead of chains, ${perPile.toFixed(1)} kN each${choosePileGuide(perPile) ? ` → pile guide ${choosePileGuide(perPile)}` : ''} (ULS ${F.toFixed(1)} kN). Pile length and section by geotechnical design.`,
+      item.id,
+    );
   }
 
   // D64: lines that no block of at most maxAnchorMass holds take a pile anchor.
@@ -1470,5 +1628,5 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
       );
     }
   }
-  return { lines, piles, loads, issues };
+  return { lines, piles: [...guidePiles, ...piles], loads, issues };
 }

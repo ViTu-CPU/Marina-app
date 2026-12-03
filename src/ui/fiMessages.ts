@@ -10,6 +10,16 @@ import type { Language } from '../i18n';
 type Rule = [RegExp, (...m: string[]) => string];
 
 /** Rules for whole messages, in order; the first that matches is used. */
+/** D72: the reason a concrete anchor does not hold (anchorChoice.ts, anchoring.ts) in Finnish. */
+function fiAnchorReason(r: string): string {
+  let m = /^block: needs ([\d  ]+) kg, max product (2 × )?([\d  ]+) kg$/.exec(r);
+  if (m) return `painoankkuri tarvitsisi ${m[1]} kg, suurin tuote ${m[2] ?? ''}${m[3]} kg`;
+  m = /^block \(cohesive model\): capacity ([\d.]+) kN < ([\d.]+) × ([\d.]+) kN$/.exec(r);
+  if (m) return `painoankkuri (koheesiomalli): kapasiteetti ${m[1]} kN < ${m[2]} × ${m[3]} kN`;
+  if (r === 'block: no friction capacity (the seabed slope leaves none)') return 'painoankkurilla ei kitkakapasiteettia (pohjan kaltevuus vie sen)';
+  return r;
+}
+
 const RULES: Rule[] = [
   // --- Layout issues (validate.ts, generate.ts) ---------------------------------------------
   [/^1 berth was left out of this layout because it cannot be reached from the entrance through a fairway of the required width\. It is not counted in the totals\.$/, () => '1 venepaikka jätettiin pois tästä layoutista, koska sinne ei pääse sisääntulosta vaaditun levyistä väylää pitkin. Sitä ei lasketa summiin.'],
@@ -63,6 +73,16 @@ const RULES: Rule[] = [
   [/^(\S+): its gangway serves (\d+) berths, for which AS 3962 Table 3\.3 allows ([\d.]+) m; DBW: "Recommended minimum clear gangway width is 36 inches" \(([\d.]+) m\)\.$/, (id, n, a, b) => `${id}: kulkusilta palvelee ${n} venepaikkaa, joille AS 3962 taulukko 3.3 sallii ${a} m; DBW: "suositeltu kulkusillan vähimmäisvapaaleveys on 36 tuumaa" (${b} m).`],
 
   // --- Anchoring (anchoring.ts, mooring.ts) -------------------------------------------------
+  // D72: lines added between the module joints, and guide piles where no concrete anchor holds.
+  [/^(\S+): (\d+) anchor lines from (\d+) stations about ([\d.]+) m apart \(more than at the module joints\), so that each concrete anchor is at most ([\d  ]+) kg \(D72\)\.$/, (id, n, st, sp, max) => `${id}: ${n} ankkurilinjaa ${st} kiinnityskohdasta noin ${sp} m välein (enemmän kuin moduulisaumoissa), jotta jokainen betoniankkuri on enintään ${max} kg (D72).`],
+  [
+    /^(\S+): no concrete anchor of at most ([\d  ]+) kg holds its chains( even with lines every ([\d.]+) m)? \(worst (\S+): (.+)\)\. It is held by (\d+) guide piles (in pile guides on its sides|through mooring wells along its middle) instead of chains, ([\d.]+) kN each( → pile guide (\S+))? \(ULS ([\d.]+) kN\)\. Pile length and section by geotechnical design\.$/,
+    (id, max, even, sp, w, why, n, where, kn, _g, guide, uls) =>
+      `${id}: mikään enintään ${max} kg:n betoniankkuri ei pidä sen ketjuja${even ? ` edes ${sp} m linjavälillä` : ''} (pahin ${w}: ${fiAnchorReason(why)}). Sitä pitää ketjujen sijaan ${n} ohjauspaalua ${where.startsWith('in pile guides') ? 'paaluohjaimissa sen kyljillä' : 'kiinnityskaivojen läpi sen keskilinjalla'}, ${kn} kN kukin${guide ? ` → paaluohjain ${guide}` : ''} (ULS ${uls} kN). Paalun pituus ja poikkileikkaus geoteknisestä suunnittelusta.`,
+  ],
+  [/^Guide piles with pile guides \((.+)\) – length and section by geotechnical design$/, (g) => `Ohjauspaalut paaluohjaimineen (${g}) – pituus ja poikkileikkaus geoteknisestä suunnittelusta`],
+  [/^No public prices; they hold (.+)\.$/, (ids) => `Julkisia hintoja ei ole; ne pitävät kohteita ${ids}.`],
+  [/^(\d+) guide piles with pile guides \((.+)\) hold (.+) instead of chains; they are not priced: no public prices, length and section by geotechnical design\.$/, (n, g, ids) => `${n} ohjauspaalua paaluohjaimineen (${g}) pitää kohteita ${ids} ketjujen sijaan; niitä ei ole hinnoiteltu: julkisia hintoja ei ole, pituus ja poikkileikkaus geoteknisestä suunnittelusta.`],
   [/^(\S+): (\d+) of (\d+) anchor lines take a pile anchor at the end of the chain: no concrete anchor of at most ([\d  ]+) kg holds them \(worst (\S+): block: needs ([\d  ]+) kg, max product ([\d  ]+) kg\)\. Pile length and section by geotechnical design\.$/, (id, n, m, max, w, need, prod) => `${id}: ${n}/${m} ankkurilinjaa tarvitsee paaluankkurin ketjun päähän: mikään enintään ${max} kg:n betoniankkuri ei pidä niitä (pahin ${w}: painoankkuri tarvitsisi ${need} kg, suurin tuote ${prod} kg). Paalun pituus ja poikkileikkaus geoteknisestä suunnittelusta.`],
   [/^(\S+): the anchors of (.+) lie outside the drawn water area\. If the water area ends at land there, draw the shoreline along it: anchors are then kept off the land \(D66\)\.$/, (id, list) => `${id}: ankkurit ${list} ovat piirretyn vesialueen ulkopuolella. Jos vesialue päättyy siinä maahan, piirrä rantaviiva sen mukaan: ankkurit pidetään silloin poissa maalta (D66).`],
   [/^(\S+): the anchors of (.+) would lie on land, so these chains go to concrete blocks at the foot of the shore wall on shortened chains \(D66\)\. A short chain lifts the block; check the wall foot \(scour, slope, existing structures\)\.$/, (id, list) => `${id}: ankkurit ${list} osuisivat maalle, joten nämä ketjut kiinnitetään lyhennetyin ketjuin betonipainoihin rantamuurin juurelle (D66). Lyhyt ketju nostaa painoa; tarkista muurin juuri (eroosio, kaltevuus, olemassa olevat rakenteet).`],

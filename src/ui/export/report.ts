@@ -151,7 +151,8 @@ export function buildReportHtml(input: ReportInput): string {
         unit: '',
         values: cell((m) => {
           const seabed = m.anchoring.lines.filter((l) => l.fixing === 'seabed' && l.role !== 'buoy');
-          return `${formatCount(seabed.filter((l) => l.status === 'PILE').length, language)} / ${formatCount(seabed.length, language)}`;
+          const guide = m.anchoring.piles.filter((x) => x.kind === 'guide').length;
+          return `${formatCount(seabed.filter((l) => l.status === 'PILE').length, language)} / ${formatCount(seabed.length, language)}${guide > 0 ? ` · ${t('compare.guidePiles').replace('{n}', formatCount(guide, language))}` : ''}`;
         }),
         best: [],
       },
@@ -280,7 +281,7 @@ export function buildReportHtml(input: ReportInput): string {
     parts.push(
       kv([
         [t('anchoring.lines'), formatCount(anchoring.lines.length, language)],
-        [t('anchoring.status'), anchoringStatusLabel(t, anchoring.lines, language)],
+        [t('anchoring.status'), anchoringStatusLabel(t, anchoring, language)],
         [t('anchoring.maxLine'), `${formatKn(anchoring.lines.reduce((m, l) => Math.max(m, l.horizontalKn), 0), language)} kN`],
         [t('anchoring.maxMass'), `${formatCount(anchoring.lines.filter((l) => l.role !== 'buoy' && Number.isFinite(l.requiredAnchorKg)).reduce((m, l) => Math.max(m, l.requiredAnchorKg), 0), language)} kg`],
         ...(anchoring.lines.some((l) => l.role === 'buoy')
@@ -296,11 +297,14 @@ export function buildReportHtml(input: ReportInput): string {
           anchoring.lines.filter((l) => l.fixing === 'seabed'),
         ).map(([n, c]): [string, string] => [`${t('anchoring.anchors')}: ${n}`, formatCount(c, language)]),
         ...(anchoring.lines.some((l) => l.fixing === 'wall') ? [[t('anchoring.wallFixings'), formatCount(anchoring.lines.filter((l) => l.fixing === 'wall').length, language)] as [string, string]] : []),
-        ...(anchoring.piles.length > 0 ? [[t('anchoring.endPiles'), formatCount(anchoring.piles.length, language)] as [string, string]] : []),
+        ...(anchoring.piles.some((x) => x.kind !== 'guide') ? [[t('anchoring.endPiles'), formatCount(anchoring.piles.filter((x) => x.kind !== 'guide').length, language)] as [string, string]] : []),
+        ...(anchoring.piles.some((x) => x.kind === 'guide')
+          ? [[t('anchoring.guidePiles'), `${formatCount(anchoring.piles.filter((x) => x.kind === 'guide').length, language)} (${[...new Set(anchoring.piles.filter((x) => x.kind === 'guide').map((x) => x.holdsId))].join(', ')})`] as [string, string]]
+          : []),
       ]),
     );
     // U39: the anchoring plan as a drawing.
-    parts.push(`<div class="chart"><h3>${esc(t('plan.anchoringTitle'))}</h3>${anchoringPlanSvg({ site: project.site, layout, lines: anchoring.lines, language })}<p class="small">${esc(t('plan.anchoringCaption'))}</p></div>`);
+    parts.push(`<div class="chart"><h3>${esc(t('plan.anchoringTitle'))}</h3>${anchoringPlanSvg({ site: project.site, layout, lines: anchoring.lines, piles: anchoring.piles, language })}<p class="small">${esc(t('plan.anchoringCaption'))}</p></div>`);
     // D64: the spec's required text, the load table and the governing cases.
     parts.push(`<p class="disclaimer">${esc(t('mooring.disclaimer'))}</p>`);
     const n2 = (x: number) => formatKn(x, language);
@@ -328,6 +332,7 @@ export function buildReportHtml(input: ReportInput): string {
           const g = worst?.governing ?? null;
           const masses = own.map((l) => l.requiredAnchorKg).filter((x) => Number.isFinite(x));
           const piles = own.filter((l) => l.status === 'PILE').length;
+          const guide = anchoring.piles.filter((x) => x.kind === 'guide' && x.holdsId === pl.id).length;
           return [
             esc(pl.id),
             esc(formatCount(own.length, language)),
@@ -337,7 +342,7 @@ export function buildReportHtml(input: ReportInput): string {
             esc(fosText(own.reduce((m, l) => Math.min(m, l.chainFoS ?? Infinity), Infinity), project.anchoring.chainSafetyFactor)),
             esc(fosText(g?.anchorFoS, project.anchoring.slidingSafetyFactor)),
             esc(masses.length > 0 ? `${formatCount(Math.max(...masses), language)} kg` : '–'),
-            esc(`${formatCount(own.length - piles, language)} / ${formatCount(piles, language)}`),
+            esc(guide > 0 ? t('compare.guidePiles').replace('{n}', formatCount(guide, language)) : `${formatCount(own.length - piles, language)} / ${formatCount(piles, language)}`),
           ];
         }),
         [1, 3, 4, 5, 6, 7],

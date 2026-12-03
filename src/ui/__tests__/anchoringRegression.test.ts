@@ -38,13 +38,14 @@ describe('anchoring regression (D62): never several weights per line', () => {
   const { anchoring, estimate } = model;
   const seabed = anchoring.lines.filter((l) => l.fixing === 'seabed');
 
-  it('the stand-in: P1–P3 lines need many times a 3 t weight (D64: the spec’s loads and friction)', () => {
+  it('the stand-in: no 3 t weight holds P1–P3 even with lines every 2 m (D64 loads and friction, D72)', () => {
     expect(layout.name).toBe('C – Best orientation (10°)');
     expect(project.site.accessPontoons!.map((a) => a.id)).toEqual(['access-1']);
     expect(project.site.breakwaters!.map((b) => b.id)).toEqual(['breakwater-1']);
-    const p13 = seabed.filter((l) => mainPiers.includes(l.holdsId));
-    expect(p13.length).toBeGreaterThan(50);
-    expect(Math.min(...p13.map((l) => l.requiredAnchorKg))).toBeGreaterThan(3 * 3000);
+    expect(project.anchoring.autoLineCount).toBe(true);
+    const guide = anchoring.issues.filter((i) => i.code === 'GUIDE_PILES' && mainPiers.includes(i.elementId ?? ''));
+    expect(guide.map((i) => i.elementId).sort()).toEqual(mainPiers);
+    for (const i of guide) expect(i.message).toMatch(/no concrete anchor of at most 3 000 kg holds its chains even with lines every 2\.0 m \(worst P\d-A\d+: block: needs \d{1,3}( \d{3})* kg, max product 3 000 kg\)/);
   });
 
   it('no line has more anchors than maxAnchorsPerLine (1)', () => {
@@ -58,14 +59,14 @@ describe('anchoring regression (D62): never several weights per line', () => {
     expect(pieces).toBeLessThanOrEqual(seabed.length);
   });
 
-  it('P1–P3 lines take a pile anchor (one per line) with only the 3 000 kg weight, and are not priced as weights', () => {
-    for (const l of seabed.filter((x) => mainPiers.includes(x.holdsId))) {
-      expect(l, l.id).toMatchObject({ status: 'PILE', anchorKind: 'pile', anchorId: null, anchorCount: 1 });
-      expect(l.pileReason, l.id).toMatch(/^block: needs \d{1,3}( \d{3})* kg, max product 3 000 kg$/);
-    }
-    const byDesign = estimate.lines.find((l) => l.name === PILE_BY_DESIGN_NAME)!;
-    expect(byDesign).toMatchObject({ unitPrice: null, total: null });
-    expect(byDesign.quantity).toBe(seabed.filter((l) => l.status === 'PILE').length);
+  it('P1–P3 are held by guide piles on their sides instead of chains (D72), not priced as weights or pile anchors', () => {
+    expect(seabed.filter((x) => mainPiers.includes(x.holdsId))).toEqual([]);
+    const piles = anchoring.piles.filter((x) => mainPiers.includes(x.holdsId));
+    for (const id of mainPiers) expect(piles.filter((x) => x.holdsId === id).length, id).toBeGreaterThanOrEqual(2);
+    expect(piles.every((x) => x.kind === 'guide' && x.placement === 'side' && x.guide !== null)).toBe(true);
+    const guideLine = estimate.unpriced.find((l) => l.name.startsWith('Guide piles with pile guides'))!;
+    expect(guideLine).toMatchObject({ unit: 'pcs', quantity: anchoring.piles.filter((x) => x.kind === 'guide').length });
+    expect(estimate.lines.some((l) => l.name === PILE_BY_DESIGN_NAME)).toBe(false);
     expect(estimate.lines.find((l) => l.productId === 'anchor-laatulaituri-3000')?.orderQuantity ?? 0).toBe(seabed.filter((l) => l.anchorId !== null).length);
   });
 
@@ -73,7 +74,7 @@ describe('anchoring regression (D62): never several weights per line', () => {
     expect(estimate.missingPrices).toBe(estimate.unpriced.length);
     expect(estimate.unpriced.length).toBeGreaterThan(0);
     expect(estimate.unpriced.some((u) => u.name.includes('breakwater-1'))).toBe(true);
-    expect(estimate.unpriced.some((u) => u.name === PILE_BY_DESIGN_NAME)).toBe(true);
+    expect(estimate.unpriced.some((u) => u.name.startsWith('Guide piles with pile guides'))).toBe(true);
     const sheets = readXlsx(bomWorkbook(project, layout, model, '2026-11-18'));
     const summary = sheets.find((s) => s.name === 'Summary')!.rows;
     const row = (label: string | RegExp) => summary.find((r) => (typeof label === 'string' ? r[0] === label : label.test(String(r[0] ?? ''))));
@@ -82,9 +83,20 @@ describe('anchoring regression (D62): never several weights per line', () => {
     expect(row(`Total incl. VAT (excludes ${n} unpriced items, see list)`)).toBeTruthy();
     expect(row('Total VAT 0 %')).toBeUndefined();
     expect(row('Lines without a price (not in the totals)')![1]).toBe(n);
-    expect(row('Anchoring status')![1]).toMatch(/^\d+ lines with concrete anchors, \d+ lines with pile anchors$/);
+    expect(row('Anchoring status')![1]).toMatch(/^\d+ lines with concrete anchors, \d+ lines with pile anchors; \d+ guide piles hold P1, P2, P3/);
     expect(row(/^Breakwater breakwater-1: /)).toBeTruthy();
-    expect(row(PILE_BY_DESIGN_NAME)).toBeTruthy();
+    expect(row(/^Guide piles with pile guides/)).toBeTruthy();
+    // D72: no seabed lines on P1–P5 and the breakwater, so no sensitivity table here (see below).
+    expect(summary.some((r) => String(r[0] ?? '').startsWith('Friction sensitivity'))).toBe(false);
+  });
+
+  it('with a wave analysis of 0.5 kN/m the chains hold: the friction sensitivity table and the anchor lines sheet', () => {
+    const analysed = { ...project, anchoring: { ...project.anchoring, waveMin: 0.5 } };
+    const m = computeCostModel(analysed, layout, only3000)!;
+    expect(m.anchoring.piles.filter((x) => x.kind === 'guide')).toEqual([]);
+    expect(m.anchoring.issues.map((i) => i.code)).toEqual(expect.arrayContaining(['LINES_ADDED', 'WAVE_MIN_BELOW_AS3962']));
+    const sheets = readXlsx(bomWorkbook(analysed, layout, m, '2026-11-18'));
+    const summary = sheets.find((s) => s.name === 'Summary')!.rows;
     // The friction sensitivity table and its note.
     const head = summary.findIndex((r) => String(r[0] ?? '').startsWith('Friction sensitivity: plain concrete blocks'));
     expect(head).toBeGreaterThan(0);
@@ -94,8 +106,8 @@ describe('anchoring regression (D62): never several weights per line', () => {
     const lines = sheets.find((s) => s.name === 'Anchor lines')!.rows;
     const col = (key: string) => lines[0]!.indexOf(key);
     expect(lines.slice(1).every((r) => Number(r[col('anchor_count')]) <= 1)).toBe(true);
-    expect(lines.slice(1).filter((r) => r[col('status')] === 'PILE').length).toBe(seabed.filter((l) => l.status === 'PILE').length);
-    expect(String(lines.find((r) => r[col('status')] === 'PILE')![col('status_note')])).toMatch(/^pile anchor: block: needs .* kg, max product 3 000 kg$/);
+    expect(lines.slice(1).filter((r) => r[col('status')] === 'PILE')).toEqual([]);
+    expect(m.anchoring.lines.filter((l) => l.fixing === 'seabed').every((l) => l.requiredAnchorKg <= 3000)).toBe(true);
     // D64: the governing case of the spec per line, with its colour.
     expect(lines[0]).toEqual(expect.arrayContaining(['governing_case', 'water_level', 'th_kn', 't_fair_kn', 'fv_kn', 'uplift_deg', 'chain_fos', 'anchor_capacity_kn', 'anchor_fos', 'anchor_colour', 'anchor_fos_ge_1_8', 'required_dry_mass_kg']));
     const loadSheet = sheets.find((s) => s.name === 'Loads')!.rows;
@@ -106,7 +118,7 @@ describe('anchoring regression (D62): never several weights per line', () => {
   });
 });
 
-describe('anchoring regression (D64): a pile anchor of the price list', () => {
+describe('anchoring regression (D64, D72): a pile anchor of the price list', () => {
   // TEST DATA, not a product: a pile anchor with an installed price.
   const pile: Product = {
     ...builtIn.products.find((p) => p.id === 'anchor-laatulaituri-3000')!,
@@ -125,10 +137,10 @@ describe('anchoring regression (D64): a pile anchor of the price list', () => {
   };
   const model = computeCostModel(project, layout, { ...only3000, products: [...only3000.products, pile] })!;
 
-  it('P1–P3 lines use it, one per line, priced installed', () => {
+  it('is not put at the end of P1–P3 chains: the owner allows piles only on a pontoon’s side or middle (D72)', () => {
     const p13 = model.anchoring.lines.filter((l) => l.fixing === 'seabed' && mainPiers.includes(l.holdsId));
-    for (const l of p13) expect(l, l.id).toMatchObject({ status: 'PILE', anchorId: 'test-pile', anchorKind: 'pile', anchorCount: 1 });
-    expect(model.estimate.lines.find((l) => l.productId === 'test-pile')).toMatchObject({ unitPrice: 4000 });
-    expect(model.estimate.unpriced.some((u) => u.name === PILE_BY_DESIGN_NAME)).toBe(false);
+    expect(p13).toEqual([]);
+    expect(model.anchoring.lines.some((l) => l.anchorId === 'test-pile' && l.role !== 'buoy')).toBe(false);
+    expect(model.anchoring.piles.filter((x) => mainPiers.includes(x.holdsId)).every((x) => x.kind === 'guide')).toBe(true);
   });
 });

@@ -266,6 +266,41 @@ export function setPierLength(layout: Layout, pierId: string, length: number, ct
 }
 
 /**
+ * D72: a pier's width (e.g. a wide raft of side-by-side pontoons). Its berths and fingers start at
+ * the pier's edge, so they are removed when the width changes; fill the sides again.
+ */
+export function setPierWidth(layout: Layout, pierId: string, width: number, ctx: EditContext): Layout {
+  const pier = layout.piers.find((p) => p.id === pierId);
+  const rounded = Math.round(width * 100) / 100;
+  if (!pier || pier.locked || !(rounded > 0) || Math.abs(pier.width - rounded) < 1e-9) return layout;
+  return reevaluate(
+    {
+      ...layout,
+      piers: layout.piers.map((p) => (p.id === pierId ? { ...p, width: rounded } : p)),
+      fingers: layout.fingers.filter((f) => f.pierId !== pierId),
+      berths: layout.berths.filter((b) => b.pierId !== pierId),
+    },
+    ctx,
+  );
+}
+
+/** D72: height of a superstructure on the pier above its deck, m (0 = none); for the anchoring's wind area. */
+export function setPierSuperstructure(layout: Layout, pierId: string, height: number, ctx: EditContext): Layout {
+  const h = Math.max(0, Math.round(height * 10) / 10);
+  return reevaluate(
+    {
+      ...layout,
+      piers: layout.piers.map((p) => {
+        if (p.id !== pierId) return p;
+        const { superstructureHeight: _old, ...rest } = p;
+        return h > 0 ? { ...rest, superstructureHeight: h } : rest;
+      }),
+    },
+    ctx,
+  );
+}
+
+/**
  * Add an empty main pier drawn by the user (shore end first). It has the layout's pier
  * width and can then be filled side by side. Ids continue the P1, P2, … numbering.
  */

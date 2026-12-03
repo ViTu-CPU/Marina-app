@@ -136,6 +136,22 @@ Avoimet kysymykset omistajalle:
 5. (D71) Ponttonisormi on nyt laiturisarjan levyinen (Premier 2700: 2,7 m). Jos sormiksi halutaan
    kapeampi ponttonisarja (esim. 2,4 m), se pitää lisätä omaksi asetuksekseen.
 
+## Ankkurointi: lisää linjoja, ohjauspaalut vain tarvittaessa (2026-12-03, D72)
+Omistaja: *"Ankkurointiratkaisuissa aina kettinki + betoniankkuri/paino oletuksena. Paaluankkurointi on
+toki tosi raskaissa tapauksissa sallittu vaihtoehto, mutta tällöin paalut tulee ponttonin kylkeen tai
+keskelle ponttonia."* Jos 5 t betoniankkuri ei riitä moduulisaumojen linjoille, ohjelma lisää
+kiinnityskohtia saumojen väliin (vähintään `minLineSpacing`, oletus 2 m, oletus). Jos ei riitä
+silloinkaan, ponttonia pitävät ohjauspaalut sen kyljillä (tai keskilinjalla) ketjujen sijaan.
+Ketjun päähän ei enää tule paaluankkuria. Laiturin leveys ja päällysrakenteen korkeus (tuulipinta) ovat
+laiturin paneelissa. Vertailut: `anchorReference.test.ts` (Iisalmi), `meriReference.test.ts` (Meri).
+Huomio: esimerkkiprojektit (keskikova savi, 22 m/s, 2 kN/m) päätyvät ohjauspaaluihin.
+
+Avoimet kysymykset omistajalle (D72):
+1. Merin tarkat tiedot: sijainti, varalaita, rakennusten korkeus ja pituus, pohja, ovatko
+   45 × 5 t + 8 × 4 t todelliset ankkurit (257 t).
+2. Onko 2 m sopiva tihein kiinnityskohtien väli, vai pitääkö ohjelman ennen paaluja tiivistää
+   (esim. 1 m) tai sallia 2 painoa linjaa kohden?
+
 ## Jatkotoimet, ehdotettu järjestys
 1. **Yhdistä PR #2 ja kokeile oikeat haut selaimessa**: avovesimatkat (Overpass), vedenkorkeudet
    (FMI/SYKE) ja tuulidata (Open-Meteo), esim. Iisalmi ja Helsinki. Overpassia ei voitu testata

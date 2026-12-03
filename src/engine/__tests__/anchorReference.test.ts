@@ -6,9 +6,10 @@
  * levels (SYKE 0406100: high and low water 1.4 m, I95) and the built-in price list.
  *
  * Since D64 the sizing is the owner's specification: the minimum wave line load of 2 kN/m (× 1.5)
- * applies to every pontoon and the anchor holds by friction only. The plan has the drawing's 20
- * chains; the friction model asks for many times the drawing's 3 200 kg, as the spec's own
- * Appendix B note says for 10 t anchors ("the tool does not hide this difference").
+ * applies to every pontoon and the anchor holds by friction only. The friction model asks for many
+ * times the drawing's 3 200 kg, as the spec's own Appendix B note says for 10 t anchors ("the tool
+ * does not hide this difference"). Since D72 the tool adds lines (blocks of at most 5 t) instead of
+ * heavier anchors, and with the line count fixed holds the pontoon by guide piles.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -41,13 +42,20 @@ const plan = (over: Partial<AnchoringParams> = {}) =>
     pierFreeboard: 0.56,
     moduleLengths: [19.9, 16.05, 12.2],
   });
-const largest = (p: ReturnType<typeof plan>) => Math.max(...p.lines.filter((l) => l.fixing === 'seabed').map((l) => l.requiredAnchorKg));
 
-describe('reference drawing, Iisalmi (I102, D64)', () => {
+const seabedLines = (p: ReturnType<typeof plan>) => p.lines.filter((l) => l.fixing === 'seabed');
+const totalMass = (p: ReturnType<typeof plan>) => seabedLines(p).reduce((a, l) => a + l.requiredAnchorKg * l.anchorCount, 0);
+/** The drawing: 20 anchors of 3 200 kg. */
+const DRAWING_KG = 20 * 3200;
+
+describe('reference drawing, Iisalmi (I102, D64, D72)', () => {
   const r = plan();
 
-  it('has as many chains as the drawing', () => {
-    expect(r.lines.filter((l) => l.fixing === 'seabed')).toHaveLength(20);
+  it('has as many chains as the drawing where 2 t blocks hold (fixed line count)', () => {
+    // Coarse gravel, 10 m/s, an analysed wave below 2 kN/m and a documented capacity factor: no lines added.
+    const light = plan({ autoLineCount: false, seabed: 'gravelCoarseSand', windSpeed: 10, waveMin: 0.3, capacityFactor: 2, capacityFactorSource: 'example: measured embedment' });
+    expect(seabedLines(light)).toHaveLength(20);
+    expect(light.piles).toHaveLength(0);
   });
 
   it('the spec’s loads: wind on the pontoon and the 2 kN/m minimum wave load × 1.5 across', () => {
@@ -58,15 +66,26 @@ describe('reference drawing, Iisalmi (I102, D64)', () => {
     expect(across.F_uls).toBeCloseTo(across.wind + 1.5 * across.wave, 6);
   });
 
-  it('by friction alone on medium clay the anchors come out many times the drawing’s 3 200 kg: pile anchors', () => {
-    expect(largest(r)).toBeGreaterThan(5 * 3200);
-    expect(r.lines.filter((l) => l.fixing === 'seabed').every((l) => l.status === 'PILE')).toBe(true);
+  it('by friction alone on medium clay no 5 t block holds the drawing’s 20 chains: lines are added (D72), many times the drawing’s anchor mass', () => {
+    expect(seabedLines(r).length).toBeGreaterThan(5 * 20);
+    expect(seabedLines(r).every((l) => l.status === 'OK' && l.requiredAnchorKg <= 5000)).toBe(true);
+    expect(totalMass(r)).toBeGreaterThan(10 * DRAWING_KG);
+    expect(r.issues.map((i) => i.code)).toContain('LINES_ADDED');
+  });
+
+  it('with the line count fixed it is held by guide piles on its sides instead of chains (D72)', () => {
+    const fixed = plan({ autoLineCount: false });
+    expect(seabedLines(fixed)).toHaveLength(0);
+    expect(fixed.piles.length).toBeGreaterThanOrEqual(2);
+    expect(fixed.piles.every((x) => x.kind === 'guide' && x.placement === 'side' && x.holdsId === 'P1')).toBe(true);
+    expect(fixed.issues.map((i) => i.code)).toContain('GUIDE_PILES');
   });
 
   it('only a documented capacity factor or a wave analysis brings them down', () => {
     // A wave analysis giving less than 2 kN/m (with its warning) and a measured embedment (capacity factor with a source).
     const analysed = plan({ waveMin: 0.3, capacityFactor: 2, capacityFactorSource: 'example: measured embedment' });
-    expect(largest(analysed)).toBeLessThan(largest(r) / 3);
+    expect(totalMass(analysed)).toBeLessThan(totalMass(r) / 3);
+    expect(seabedLines(analysed).length).toBeLessThan(seabedLines(r).length / 3);
     expect(analysed.issues.map((i) => i.code)).toContain('WAVE_MIN_BELOW_AS3962');
     expect(analysed.issues.map((i) => i.code)).not.toContain('CAPACITY_FACTOR_WITHOUT_SOURCE');
   });
