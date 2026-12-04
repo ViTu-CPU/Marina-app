@@ -170,7 +170,7 @@ function AnchorShapes() {
         />
       ))}
       {model.anchoring.piles.map((x) => (
-        <Circle key={x.id} x={x.at.x} y={x.at.y} radius={x.kind === 'guide' ? 0.45 : 0.4} fill={x.kind === 'guide' ? COLORS.issue : COLORS.pier} stroke={COLORS.anchor} strokeWidth={1} strokeScaleEnabled={false} listening={false} />
+        <Circle key={x.id} x={x.at.x} y={x.at.y} radius={0.4} fill={COLORS.pier} stroke={COLORS.anchor} strokeWidth={1} strokeScaleEnabled={false} listening={false} />
       ))}
       {model.anchoring.lines
         .filter((l) => l.fixing === 'wall')

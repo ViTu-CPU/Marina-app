@@ -41,10 +41,9 @@ export function excludesLabel(t: (key: StringKey) => string, unpriced: number): 
 }
 
 /** D64: "12 lines with concrete anchors, 140 with pile anchors" in the language of `t`. */
-export function anchoringStatusLabel(t: (key: StringKey) => string, anchoring: Pick<AnchoringResult, 'lines' | 'piles'>, language: Language): string {
-  const s = anchoringStatus(anchoring.lines, anchoring.piles);
-  const base = t('anchoring.statusValue').replace('{ok}', formatCount(s.ok, language)).replace('{bad}', formatCount(s.piles, language));
-  return s.guide > 0 ? `${base}${t('anchoring.statusGuide').replace('{n}', formatCount(s.guide, language)).replace('{ids}', s.guided.join(', '))}` : base;
+export function anchoringStatusLabel(t: (key: StringKey) => string, lines: AnchoringResult['lines'], language: Language): string {
+  const s = anchoringStatus(lines);
+  return t('anchoring.statusValue').replace('{ok}', formatCount(s.ok, language)).replace('{bad}', formatCount(s.piles, language));
 }
 
 /** The price list in use: the project's imported one, else the built-in one. */

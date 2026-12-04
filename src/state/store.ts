@@ -25,8 +25,6 @@ import {
   setBerthClass,
   setBerthRemoved,
   setPierLength,
-  setPierSuperstructure,
-  setPierWidth,
   setPierLocked,
   type EditContext,
   type FillSideOptions,
@@ -307,9 +305,6 @@ export interface AppState {
   setBerthClass: (layoutId: string, berthId: string, classId: string) => void;
   deletePier: (layoutId: string, pierId: string) => void;
   setPierLength: (layoutId: string, pierId: string, length: number, options?: CommitOptions) => void;
-  /** D72: a pier's width and its superstructure height (anchoring wind area). */
-  setPierWidth: (layoutId: string, pierId: string, width: number, options?: CommitOptions) => void;
-  setPierSuperstructure: (layoutId: string, pierId: string, height: number, options?: CommitOptions) => void;
   addPier: (layoutId: string, start: Vec2, end: Vec2) => void;
 
   setView: (view: View) => void;
@@ -576,9 +571,6 @@ export function createAppStore(initial: Project = emptyProject()): StoreApi<AppS
       },
       setPierLength: (layoutId, pierId, length, options) =>
         editLayout(layoutId, (layout, ctx) => setPierLength(layout, pierId, length, ctx), options),
-      setPierWidth: (layoutId, pierId, width, options) => editLayout(layoutId, (layout, ctx) => setPierWidth(layout, pierId, width, ctx), options),
-      setPierSuperstructure: (layoutId, pierId, height, options) =>
-        editLayout(layoutId, (layout, ctx) => setPierSuperstructure(layout, pierId, height, ctx), options),
       addPier: (layoutId, start, end) => editLayout(layoutId, (layout, ctx) => addPier(layout, start, end, ctx)),
 
       setView: (view) => set({ view }),

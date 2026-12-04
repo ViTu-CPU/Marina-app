@@ -180,12 +180,11 @@ describe('app shell (SPEC §8)', () => {
     expect(appStore.getState().layers.boats).toBe(false);
     expect(screen.getAllByText('Loading the price list …').length).toBeGreaterThan(0);
     act(() => appStore.getState().setBuiltInPriceList(parsed.ok ? parsed.priceList : null));
-    // D62: the totals say what they leave out.
+    // D62: the demo's lines on clay need more than the heaviest block: the totals say what they leave out.
     expect(screen.getByText(/^Total VAT 0 % \(excludes \d+ unpriced items?, see list\)$/)).toBeTruthy();
     expect(screen.getByText('Anchor lines')).toBeTruthy();
-    // D72: no concrete anchor holds the demo's piers on clay even with lines every 2 m: guide piles.
-    expect(screen.getByTestId('anchoring-status').textContent).toMatch(/^Anchoring status\d+ lines with concrete anchors, \d+ with pile anchors; \d+ guide piles hold P\d/);
-    expect(screen.getByTestId('unpriced-items').textContent).toMatch(/Guide piles with pile guides \(G\d+\) – length and section by geotechnical design/);
+    expect(screen.getByTestId('anchoring-status').textContent).toMatch(/^Anchoring status\d+ lines with concrete anchors, \d+ with pile anchors$/);
+    expect(screen.getByTestId('unpriced-items').textContent).toContain('Pile anchor – length and section by geotechnical design');
     // D64: the spec's required text in the result view.
     expect(screen.getByTestId('mooring-disclaimer').textContent).toBe("Preliminary sizing. Does not replace the designer's calculation, a geotechnical survey or the manufacturer's (e.g. Seaflex/JFlex) design. Ice loads are not designed.");
     // Choosing another pontoon series changes the project's choice (one undo step).

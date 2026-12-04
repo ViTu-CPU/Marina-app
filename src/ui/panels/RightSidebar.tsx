@@ -196,28 +196,7 @@ function SelectionPanel({ layout }: { layout: Layout }) {
             onChange={(length) => state().setPierLength(layout.id, pier.id, length, { coalesce: `pier-length:${pier.id}` })}
           />
         )}
-        {pier.locked ? (
-          row(t('selection.width'), `${formatLength(pier.width, language)} m`)
-        ) : (
-          <NumberField
-            key={`${pier.id}-width`}
-            label={`${t('selection.width')} (m)`}
-            value={pier.width}
-            min={0.5}
-            max={60}
-            step={0.1}
-            onChange={(width) => state().setPierWidth(layout.id, pier.id, width, { coalesce: `pier-width:${pier.id}` })}
-          />
-        )}
-        <NumberField
-          key={`${pier.id}-super`}
-          label={t('selection.superstructure')}
-          value={pier.superstructureHeight ?? 0}
-          min={0}
-          max={30}
-          step={0.5}
-          onChange={(h) => state().setPierSuperstructure(layout.id, pier.id, h, { coalesce: `pier-super:${pier.id}` })}
-        />
+        {row(t('selection.width'), `${formatLength(pier.width, language)} m`)}
         {row(t('selection.berthCount'), formatCount(berths, language))}
         <div className="flex flex-wrap gap-1">
           <Button onClick={() => state().setPierLocked(layout.id, pier.id, !pier.locked)}>{pier.locked ? t('selection.unlock') : t('selection.lock')}</Button>

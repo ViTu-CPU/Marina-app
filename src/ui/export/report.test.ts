@@ -58,11 +58,10 @@ describe('printable report (U24)', () => {
   it('anchoring status, unpriced items, the excludes note on the totals and the friction sensitivity (D62)', () => {
     expect(html).toContain(translate('en', 'anchoring.status'));
     expect(html).toMatch(/\d+ lines with concrete anchors, \d+ with pile anchors/);
-    // D72: the demo's piers on clay at 22 m/s are held by guide piles.
-    expect(html).toMatch(/; \d+ guide piles hold P\d/);
     expect(model.estimate.unpriced.length).toBeGreaterThan(0);
     expect(html).toContain(`${translate('en', 'cost.unpriced')}: ${model.estimate.unpriced.length}`);
     expect(html).toMatch(/Total VAT 0 % \(excludes \d+ unpriced items?, see list\)/);
+    expect(html).toContain(translate('en', 'sensitivity.title'));
     expect(html).toContain(translate('en', 'anchoring.maxAnchorsPerLine'));
     expect(html).toContain(translate('en', 'anchoring.capacityFactor'));
     // D64: the spec's required text, the load table, the governing cases and the notes.
@@ -70,16 +69,10 @@ describe('printable report (U24)', () => {
     expect(html).toContain(translate('en', 'mooring.loads'));
     expect(html).toContain(translate('en', 'mooring.governing'));
     expect(html).toContain('OTC 6033');
+    expect(html).toContain('Gravity block capacity in soft clay is highly uncertain; requires geotechnical data.');
     const fi = buildReportHtml({ project, layout, model, image: null, language: 'fi', date: '2026-11-15' });
     expect(fi).toMatch(/Yhteensä ALV 0 % \(ei sisällä \d+ hinnoittelematonta erää, ks\. luettelo\)/);
-    // The friction sensitivity needs chains: with a wave analysis of 0.5 kN/m the demo is held by them.
-    const analysed = { ...project, anchoring: { ...project.anchoring, waveMin: 0.5 } };
-    const am = computeCostModel(analysed, layout, parsed.priceList)!;
-    expect(am.anchoring.piles.filter((x) => x.kind === 'guide')).toEqual([]);
-    const ah = buildReportHtml({ project: analysed, layout, model: am, image: null, language: 'en', date: '2026-11-15' });
-    expect(ah).toContain(translate('en', 'sensitivity.title'));
-    expect(ah).toContain('Gravity block capacity in soft clay is highly uncertain; requires geotechnical data.');
-    expect(buildReportHtml({ project: analysed, layout, model: am, image: null, language: 'fi', date: '2026-11-15' })).toContain(translate('fi', 'sensitivity.note'));
+    expect(fi).toContain(translate('fi', 'sensitivity.note'));
     expect(fi).toContain('Alustava mitoitus. Ei korvaa suunnittelijan laskelmaa, pohjatutkimusta eikä valmistajan (esim. Seaflex/JFlex) mitoitusta. Jääkuormia ei mitoiteta.');
   });
 
@@ -251,12 +244,10 @@ describe('plan drawings (U39)', () => {
   });
 
   it('anchoring plan: chains and anchors by kind with counts', () => {
-    const svg = anchoringPlanSvg({ site: project.site, layout, lines: model.anchoring.lines, piles: model.anchoring.piles, language: 'en' });
-    const piles = model.anchoring.lines.filter((l) => l.fixing === 'seabed' && l.status === 'PILE').length + model.anchoring.piles.filter((x) => x.kind === 'guide').length;
-    expect(piles).toBeGreaterThan(0);
-    expect(svg).toContain(`${translate('en', 'plan.guidePile')} (${piles})`);
+    const svg = anchoringPlanSvg({ site: project.site, layout, lines: model.anchoring.lines, language: 'en' });
+    const piles = model.anchoring.lines.filter((l) => l.fixing === 'seabed' && l.status === 'PILE').length;
+    expect(svg).toContain(`Pile anchor (${piles})`);
     expect((svg.match(/<line /g) ?? []).length).toBe(model.anchoring.lines.length);
-    expect((svg.match(/<circle /g) ?? []).length).toBeGreaterThanOrEqual(model.anchoring.piles.length);
   });
 });
 
@@ -274,26 +265,6 @@ describe('cost of every alternative in the comparison (U40)', () => {
 });
 
 describe('the report in Finnish (U42)', () => {
-  it('translates the D72 anchoring messages (added lines, guide piles on the sides or along the middle)', () => {
-    expect(localizeMessage('P1: 42 anchor lines from 21 stations about 1.5 m apart (more than at the module joints), so that each concrete anchor is at most 5 000 kg (D72).', 'fi')).toBe(
-      'P1: 42 ankkurilinjaa 21 kiinnityskohdasta noin 1.5 m välein (enemmän kuin moduulisaumoissa), jotta jokainen betoniankkuri on enintään 5 000 kg (D72).',
-    );
-    expect(
-      localizeMessage(
-        'P2: no concrete anchor of at most 5 000 kg holds its chains even with lines every 2.0 m (worst P2-A3: block: needs 6 252 kg, max product 5 000 kg). It is held by 6 guide piles in pile guides on its sides instead of chains, 62.5 kN each → pile guide G700 (ULS 375.2 kN). Pile length and section by geotechnical design.',
-        'fi',
-      ),
-    ).toBe(
-      'P2: mikään enintään 5 000 kg:n betoniankkuri ei pidä sen ketjuja edes 2.0 m linjavälillä (pahin P2-A3: painoankkuri tarvitsisi 6 252 kg, suurin tuote 5 000 kg). Sitä pitää ketjujen sijaan 6 ohjauspaalua paaluohjaimissa sen kyljillä, 62.5 kN kukin → paaluohjain G700 (ULS 375.2 kN). Paalun pituus ja poikkileikkaus geoteknisestä suunnittelusta.',
-    );
-    expect(
-      localizeMessage(
-        'P3: no concrete anchor of at most 5 000 kg holds its chains (worst P3-A1: block: needs 9 000 kg, max product 5 000 kg). It is held by 2 guide piles through mooring wells along its middle instead of chains, 80.0 kN each (ULS 160.0 kN). Pile length and section by geotechnical design.',
-        'fi',
-      ),
-    ).toMatch(/^P3: mikään enintään 5 000 kg:n betoniankkuri ei pidä sen ketjuja \(pahin P3-A1: .*\)\. Sitä pitää ketjujen sijaan 2 ohjauspaalua kiinnityskaivojen läpi sen keskilinjalla, 80\.0 kN kukin \(ULS 160\.0 kN\)\./);
-  });
-
   /** Text of the tool's own in English: common English words outside quotations and proper names. */
   const english = (html: string): string[] => {
     const text = html

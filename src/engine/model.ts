@@ -247,11 +247,6 @@ export interface MainPier {
   width: number;
   locked: boolean;
   origin: 'generated' | 'manual';
-  /**
-   * Extension (D72): height of a superstructure (building, sauna, roof) above the deck over the whole
-   * pier, m; adds to the wind area of the anchoring. Missing = none.
-   */
-  superstructureHeight?: number;
 }
 
 export interface Finger {

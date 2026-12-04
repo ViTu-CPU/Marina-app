@@ -54,7 +54,7 @@ export function bomWorkbook(project: Project, layout: Layout, model: CostModel, 
     ['Per berth (VAT 0 %)', r2(estimate.perBerth)],
     ['Per metre of main pier and access pontoon (VAT 0 %)', r2(estimate.perPierMetre)],
     ['Lines without a price (not in the totals)', estimate.unpriced.length],
-    ['Anchoring status', anchoringStatusText(anchoringStatus(anchoring.lines, anchoring.piles))],
+    ['Anchoring status', anchoringStatusText(anchoringStatus(anchoring.lines))],
     ...(estimate.unpriced.length > 0
       ? [
           [],

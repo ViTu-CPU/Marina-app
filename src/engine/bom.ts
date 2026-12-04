@@ -595,19 +595,10 @@ export function costEstimate(input: CostInput): CostEstimate {
     });
   }
   // End piles of long fingers (D31): no public prices.
-  const endPiles = anchoring.piles.filter((x) => x.kind !== 'guide');
-  if (endPiles.length > 0) {
-    const guides = [...new Set(endPiles.map((x) => x.guide ?? 'above G700'))].join(', ');
-    notes.push(`${endPiles.length} end piles with pile guides (${guides}) for fingers longer than the limit are not priced: no public prices.`);
-    leaveOut(`End piles with pile guides (${guides})`, endPiles.length, 'pcs', 'No public prices; the piles are not designed here.');
-  }
-  // D72: guide piles holding pontoons where no concrete anchor holds: no public prices.
-  const guidePiles = anchoring.piles.filter((x) => x.kind === 'guide');
-  if (guidePiles.length > 0) {
-    const guides = [...new Set(guidePiles.map((x) => x.guide ?? 'above G700'))].join(', ');
-    const held = [...new Set(guidePiles.map((x) => x.holdsId))].join(', ');
-    notes.push(`${guidePiles.length} guide piles with pile guides (${guides}) hold ${held} instead of chains; they are not priced: no public prices, length and section by geotechnical design.`);
-    leaveOut(`Guide piles with pile guides (${guides}) – length and section by geotechnical design`, guidePiles.length, 'pcs', `No public prices; they hold ${held}.`);
+  if (anchoring.piles.length > 0) {
+    const guides = [...new Set(anchoring.piles.map((x) => x.guide ?? 'above G700'))].join(', ');
+    notes.push(`${anchoring.piles.length} end piles with pile guides (${guides}) for fingers longer than the limit are not priced: no public prices.`);
+    leaveOut(`End piles with pile guides (${guides})`, anchoring.piles.length, 'pcs', 'No public prices; the piles are not designed here.');
   }
 
   // --- Fittings --------------------------------------------------------------------------

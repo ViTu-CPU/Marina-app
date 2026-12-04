@@ -3,20 +3,6 @@
 Notable changes to Marina Layout Planner. Decisions and assumptions behind each change are in
 [docs/DECISIONS.md](docs/DECISIONS.md); earlier changes are in the git history and in DECISIONS.
 
-## 2026-12-03 — Anchoring: more lines first, guide piles only when needed (D72)
-
-### Changed
-- Chains with **concrete anchors are the default**: where one anchor would be over 5 t the tool adds
-  lines between the module joints (down to a minimum spacing, default 2 m) instead of heavier anchors.
-- Where no 5 t anchor holds even then, the pontoon is held by **guide piles on its sides** (or along
-  its middle) instead of chains; piles are no longer put at the ends of chains. Guide piles are
-  shown on the plans, in the summary, the anchoring status and as an unpriced line.
-
-### Added
-- Anchoring settings: automatic line count, minimum line spacing, pile placement.
-- Pier panel: **width** and **superstructure height** (buildings add wind area).
-- Reference tests against Iisalmi's drawing and Meri (Vaasa).
-
 ## 2026-12-02 — Reports in Finnish; prepared by (U42–U43)
 
 ### Added
