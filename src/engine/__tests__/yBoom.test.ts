@@ -15,22 +15,23 @@ const depth = (r: { d0: number; d1: number }) => r.d1 - r.d0;
 
 describe('Y-boom berths (D34), hand-calculated', () => {
   it('a boom where a standard boom is long enough, else a finger', () => {
-    // 5 m: 0.8 × 5 = 4.0 → boom 5 m (≤ slot 5.5); 7 m: 5.6 → boom 6 m.
-    expect(yBoomDivider(boat('c5'), Y)).toEqual({ kind: 'boom', length: 5, width: 0.4 });
+    // D70: boom and finger products with their widths.
+    // 5 m: 0.8 × 5 = 4.0 → boom FN500 5 m × 0.35 (≤ slot 5.5); 7 m: 5.6 → boom FN600K 6 m × 0.4.
+    expect(yBoomDivider(boat('c5'), Y)).toEqual({ kind: 'boom', length: 5, width: 0.35 });
     expect(yBoomDivider(boat('c7'), Y)).toEqual({ kind: 'boom', length: 6, width: 0.4 });
-    // 9 m: 7.2 > the longest boom (7 m) → finger 8 m, 0.8 m wide; 12 m: 9.6 → finger 10 m.
-    expect(yBoomDivider(boat('c9'), Y)).toEqual({ kind: 'finger', length: 8, width: 0.8 });
-    expect(yBoomDivider(boat('c12'), Y)).toEqual({ kind: 'finger', length: 10, width: 0.8 });
+    // 9 m: 7.2 > the longest boom (7 m) → finger FN8000 8 m × 0.7; 12 m: 9.6 → finger FN10000 10 m × 0.7.
+    expect(yBoomDivider(boat('c9'), Y)).toEqual({ length: 8, width: 0.7 });
+    expect(yBoomDivider(boat('c12'), Y)).toEqual({ length: 10, width: 0.7 });
   });
 
-  it('one boat per bay: boom 0.4 | slot 2.5 | boom 0.4', () => {
+  it('one boat per bay: boom 0.35 | slot 2.5 | boom 0.35', () => {
     expect(yBoomPattern.boatsPerBay(Y)).toBe(1);
     const bay = yBoomPattern.bay([boat('c5')], 0, Y);
-    expect(bay.advance).toBeCloseTo(2.9, 12); // 0.4 + 2.0 + 0.5
-    expect(bay.footprint).toBeCloseTo(3.3, 12);
+    expect(bay.advance).toBeCloseTo(2.85, 12); // 0.35 + 2.0 + 0.5
+    expect(bay.footprint).toBeCloseTo(3.2, 12);
     expect(bay.dividers).toHaveLength(2);
     for (const d of bay.dividers) {
-      expect(width(d)).toBeCloseTo(0.4, 12);
+      expect(width(d)).toBeCloseTo(0.35, 12);
       expect(depth(d)).toBeCloseTo(5, 12);
       expect(d.kind).toBe('boom');
     }

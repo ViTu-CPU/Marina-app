@@ -3,6 +3,67 @@
 Notable changes to Marina Layout Planner. Decisions and assumptions behind each change are in
 [docs/DECISIONS.md](docs/DECISIONS.md); earlier changes are in the git history and in DECISIONS.
 
+## 2026-12-02 — Reports in Finnish; prepared by (U42–U43)
+
+### Added
+- The reports in **Finnish** throughout (language toggle FI): the engine's notes, warnings, cost
+  notes and the built-in price list texts are translated; quotations stay in their language.
+- **Prepared by** (Project section): in both reports and the basis of the study.
+
+## 2026-12-02 — Layout report and berth list (U38–U41)
+
+### Added
+- The layout report opens with a **summary**: key figures (berths by class, pontoon metres, cost
+  range and per berth, status) and the open items to resolve first (berths left out, anchor lines
+  needing pile anchors, waves over the criteria, unpriced items, guideline warnings).
+- **Layout plan and anchoring plan as drawings**: piers with ids and lengths, pier spacings,
+  boats in class colours, legend with counts; chains and anchors by kind.
+- **Cost per alternative** (total, range, per berth, pile-anchor lines) in the comparison.
+- **Berth list (XLSX)** in the Export menu, and berths per pier in the report.
+- **Basis of the study**: site position, inputs fingerprint and the dates of the fetched data.
+
+### Changed
+- Advisory notes of one kind are one line ("+6 similar: P2 … P7"); the load table, sizing notes and
+  sources moved to an appendix; long alternative names no longer push the pages over the edge.
+
+## 2026-12-02 — Visual wave report (U37)
+
+### Changed
+- The wave report (Waves → Print) opens with key figures and shows **the fetch rays on an
+  OpenStreetMap map**, coloured by each direction's result and labelled with the fetches, with a
+  close-up of the site when long rays dominate; the fetch figure beside the wind rose; **a bar chart
+  of Hm0** once a year and in 50 years against the criteria; red rows for the exceeding directions;
+  the exceeded criteria as a table. The chart is also in the layout report.
+
+## 2026-12-01 — California DBW 2005 advisory checks (I132)
+
+### Added
+- A **"California DBW 2005 checks (advisory)"** list beside the AS 3962 checks and in the report:
+  finger width by length (Table C-1), main walkways and access pontoons (Tables C-2, C-3), entrance
+  width and depths (Tables B-1, B-3), berth width, the design wind pressure against 15 psf, mooring
+  piles in long double berths, sections with one gangway and gangway width.
+- The AS 3962 walkway check covers the access pontoons too.
+
+### Changed
+- docs: the fairway rule (1.75 × longest boat) is DBW's own rule when the boats are longer than the
+  fingers (I130, corrects I62); full comparison of the guideline with the tool in docs/RESEARCH.md §9.3.1.
+
+## 2026-12-01 — Finger widths from the products (D70)
+
+### Changed
+- Fingers and booms are **products with a length and a width** ("Finger products: length × width").
+  A finger takes the shortest product that fits, with its width; the defaults are Marinetek's
+  standard models (0.35–0.7 m wide). Demo berths: rectangular basin 358 → 373, irregular bay 335 → 351.
+- Boats too long for every finger product get a **pontoon of the pier series** as their finger (a 20 m
+  boat: 16.05 × 2.7 m Premier 2700), priced with the pontoons.
+- The AS 3962 finger note counts the fingers of the layout narrower than 0.9 m.
+- A product can be limited to boats up to a length ("5×0.35≤5"): the 5 m boom is a finger only for
+  boats up to 5 m, and the 7 m boom is no longer a default finger (D71).
+
+### Fixed
+- The browser autosave is written without indentation: large projects no longer exceed the storage
+  quota and lose their layouts on reload (I131).
+
 ## 2026-11-24 — Several shorelines (D69)
 
 ### Added

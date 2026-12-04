@@ -103,7 +103,7 @@ async function waitForServer() {
       await page.waitForFunction(() => !window.__marina.getState().generating && window.__marina.getState().project.layouts.length > 0, null, { timeout: 20000 });
     };
     /** UI_REVIEW 6: the exports sit in the Export menu. */
-    const EXPORTS = ['Export PNG', 'Export CSV', 'Export DXF', 'Report (PDF)'];
+    const EXPORTS = ['Export PNG', 'Export CSV', 'Export DXF', 'Berth list (XLSX)', 'Report (PDF)'];
     const exportItem = async (name) => {
       await page.getByRole('button', { name: 'Export ▾', exact: true }).click();
       return page.getByRole('menuitem', { name, exact: true });
@@ -253,6 +253,9 @@ async function waitForServer() {
       assert.ok(dxf.startsWith('0\r\nSECTION\r\n2\r\nHEADER\r\n9\r\n$ACADVER\r\n1\r\nAC1009'));
       assert.ok(dxf.includes('\r\nBLOCK\r\n') && dxf.includes('\r\nINSERT\r\n') && dxf.includes('PRODUCT LIBRARY'));
       assert.ok(dxf.endsWith('0\r\nEOF\r\n'));
+      // U41: the berth list as an Excel workbook (a zip: "PK").
+      const xlsx = fs.readFileSync(await download('Berth list (XLSX)'));
+      assert.equal(xlsx.subarray(0, 2).toString(), 'PK');
     });
 
     await step('editing a point changes the site and shows the Regenerate hint', async () => {
@@ -485,6 +488,10 @@ async function waitForServer() {
       await page.getByText(/^AS 3962-2001 checks \(advisory\)/).click();
       assert.match(await page.getByTestId('as3962').textContent(), /Table 3\.3/);
       await page.getByText(/^AS 3962-2001 checks \(advisory\)/).click();
+      // I132: California DBW 2005 advisory checks, e.g. the finger widths by length (Table C-1).
+      await page.getByText(/^California DBW 2005 checks \(advisory\)/).click();
+      assert.match(await page.getByTestId('dbw2005').textContent(), /Table C-1/);
+      await page.getByText(/^California DBW 2005 checks \(advisory\)/).click();
       // UI_REVIEW 8, 10: the anchoring plan and costs have a tab of their own, which shows the anchoring layers.
       await page.getByRole('tab', { name: 'Anchoring & cost', exact: true }).click();
       const total = page.getByText(/^Total VAT 0 %( \(excludes \d+ unpriced items?, see list\))?$/);
@@ -572,7 +579,8 @@ async function waitForServer() {
       await frame.getByRole('heading', { name: 'Sources and assumptions' }).waitFor({ state: 'attached' });
       const html = await page.evaluate(() => document.querySelector('iframe[data-testid="report-frame"]').contentDocument.documentElement.outerHTML);
       assert.ok(html.includes('Preliminary geometric study'), 'disclaimer in the report');
-      assert.ok(html.includes('<img class="map" src="data:image/png'), 'map image in the report');
+      // U39: the layout and anchoring plans are drawings (no map in this project, so no screen capture).
+      assert.ok(html.includes('data-testid="layout-plan"') && html.includes('data-testid="anchoring-plan"'), 'plans in the report');
       // What the browser's "Save as PDF" gives: print the same HTML to a PDF file.
       const pdfPage = await page.context().newPage();
       await pdfPage.setContent(html, { waitUntil: 'load' });
@@ -743,11 +751,20 @@ async function waitForServer() {
       assert.deepEqual(wd.sectors.map((x) => x.depth), new Array(8).fill(4.2));
       assert.equal(wd.autoDepth.sectors[0].source, 'emodnet');
       await page.unroute('https://rest.emodnet-bathymetry.eu/**');
-      // U29: the wave window prints a report of its own (wind rose, fetch figure, depths) and a PDF from it.
+      // U29, U37: the wave window prints a report of its own (map of the fetch rays, key figures, wave height
+      // chart, wind rose, fetch figure, depths) and a PDF from it. OSM tiles mocked: one light tile.
+      const tilePng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNYdfk+AASHAl0vf30xAAAAAElFTkSuQmCC', 'base64');
+      const osmTiles = [];
+      await page.route('https://tile.openstreetmap.org/**', (route) => {
+        osmTiles.push(route.request().url());
+        route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: tilePng });
+      });
       await tool.getByRole('button', { name: 'Print', exact: true }).click();
-      await page.frameLocator('iframe[data-testid="report-frame"]').getByRole('heading', { name: 'Fetch and depth lookups' }).waitFor({ state: 'attached' });
+      await page.frameLocator('iframe[data-testid="report-frame"]').getByRole('heading', { name: 'Fetch and depth lookups' }).waitFor({ state: 'attached', timeout: 30000 });
+      await page.unroute('https://tile.openstreetmap.org/**');
       const waveHtml = await page.evaluate(() => document.querySelector('iframe[data-testid="report-frame"]').contentDocument.documentElement.outerHTML);
-      for (const text of ['Wave screening report (preliminary)', 'Preliminary geometric study', 'data-testid="wind-rose"', 'aria-label="Fetch per direction"', '<polygon', 'EMODnet', 'Helsinki Harmaja', 'Alternative: ']) {
+      assert.ok(osmTiles.length > 0 && osmTiles.length <= 48, `map tiles: ${osmTiles.length}`);
+      for (const text of ['Wave screening report (preliminary)', 'Preliminary geometric study', 'data-testid="wind-rose"', 'aria-label="Fetch per direction"', '<polygon', 'EMODnet', 'Helsinki Harmaja', 'Alternative: ', 'data-testid="wave-map"', 'src="data:image/png;base64,', 'data-testid="wave-height-chart"', 'class="kpis"']) {
         assert.ok(waveHtml.includes(text), `wave report: ${text}`);
       }
       const wavePdfPage = await page.context().newPage();

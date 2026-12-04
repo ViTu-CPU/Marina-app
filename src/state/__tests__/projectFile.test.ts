@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_PROJECTS } from '../../engine/demos';
 import { DEFAULT_WAVES, emptySectors } from '../../engine/waves';
+import { DEFAULT_PARAMS } from '../../engine/defaults';
 import { loadProjectFromStorage, saveProjectToStorage, STORAGE_KEY, type StorageLike } from '../persistence';
 import { APP_ID, DISCLAIMER, parseProject, serializeProject } from '../projectFile';
 import { createAppStore } from '../store';
@@ -365,11 +366,10 @@ describe('project file (SPEC §2: JSON export/import)', () => {
       fileWith((p) => {
         const params = p.params as Record<string, unknown>;
         delete params.berthType;
-        delete params.boomLengths;
-        delete params.boomWidth;
+        delete params.boomProducts;
       }),
     );
-    expect(old.ok && [old.project.params.berthType, old.project.params.boomLengths, old.project.params.boomWidth]).toEqual(['finger', [5, 6, 7], 0.4]);
+    expect(old.ok && [old.project.params.berthType, old.project.params.boomProducts]).toEqual(['finger', DEFAULT_PARAMS.boomProducts]);
     const y = parseProject(fileWith((p) => ((p.params as Record<string, unknown>).berthType = 'yBoom')));
     expect(y.ok && y.project.params.berthType).toBe('yBoom');
     expect(parseProject(fileWith((p) => ((p.params as Record<string, unknown>).berthType = 'raft'))).ok).toBe(false);
@@ -381,14 +381,38 @@ describe('project file (SPEC §2: JSON export/import)', () => {
     expect(withTypes.ok && withTypes.project.layouts[0]!.fingers[0]!.kind).toBe('boom');
   });
 
-  it('standard finger lengths: missing in older files → the default; stored sorted and unique (D29)', () => {
-    const old = parseProject(fileWith((p) => delete (p.params as Record<string, unknown>).fingerLengths));
-    expect(old.ok && old.project.params.fingerLengths).toEqual([5, 6, 7, 8, 10, 12]);
-    const mine = parseProject(fileWith((p) => ((p.params as Record<string, unknown>).fingerLengths = [12, 6, 6, 8])));
-    expect(mine.ok && mine.project.params.fingerLengths).toEqual([6, 8, 12]);
-    const none = parseProject(fileWith((p) => ((p.params as Record<string, unknown>).fingerLengths = [])));
-    expect(none.ok && none.project.params.fingerLengths).toEqual([]);
-    expect(parseProject(fileWith((p) => ((p.params as Record<string, unknown>).fingerLengths = [6, -1]))).ok).toBe(false);
+  it('finger and boom products (D29, D70): missing → the default; sorted and unique; older files keep their lengths and widths', () => {
+    const params = (p: Record<string, unknown>) => p.params as Record<string, unknown>;
+    const old = parseProject(fileWith((p) => delete params(p).fingerProducts));
+    expect(old.ok && old.project.params.fingerProducts).toEqual(DEFAULT_PARAMS.fingerProducts);
+    const mine = parseProject(fileWith((p) => (params(p).fingerProducts = [{ length: 12, width: 0.7 }, { length: 6, width: 0.7 }, { length: 6, width: 0.7 }, { length: 16.05, width: 2.7 }])));
+    expect(mine.ok && mine.project.params.fingerProducts).toEqual([{ length: 6, width: 0.7 }, { length: 12, width: 0.7 }, { length: 16.05, width: 2.7 }]);
+    const none = parseProject(fileWith((p) => (params(p).fingerProducts = [])));
+    expect(none.ok && none.project.params.fingerProducts).toEqual([]);
+    expect(parseProject(fileWith((p) => (params(p).fingerProducts = [{ length: 6, width: -1 }]))).ok).toBe(false);
+    // D71: a boat limit is kept; it must be positive.
+    const limited = parseProject(fileWith((p) => (params(p).fingerProducts = [{ length: 5, width: 0.35, maxBoat: 5 }])));
+    expect(limited.ok && limited.project.params.fingerProducts).toEqual([{ length: 5, width: 0.35, maxBoat: 5 }]);
+    expect(parseProject(fileWith((p) => (params(p).fingerProducts = [{ length: 5, width: 0.35, maxBoat: 0 }]))).ok).toBe(false);
+    expect(parseProject(fileWith((p) => (params(p).fingerProducts = [6, 8]))).ok).toBe(false);
+    // Before D70: lengths only, one width for all fingers and one for all booms.
+    const before = parseProject(
+      fileWith((p) => {
+        const o = params(p);
+        delete o.fingerProducts;
+        delete o.boomProducts;
+        o.fingerLengths = [12, 6, 8];
+        o.fingerWidth = 0.9;
+        o.boomLengths = [5, 6];
+        o.boomWidth = 0.45;
+      }),
+    );
+    expect(before.ok && before.project.params.fingerProducts).toEqual([{ length: 6, width: 0.9 }, { length: 8, width: 0.9 }, { length: 12, width: 0.9 }]);
+    expect(before.ok && before.project.params.boomProducts).toEqual([{ length: 5, width: 0.45 }, { length: 6, width: 0.45 }]);
+    const pontoon = JSON.parse(serializeProject(generatedProject())) as { project: { layouts: { fingers: Record<string, unknown>[] }[] } };
+    pontoon.project.layouts[0]!.fingers[0]!.kind = 'pontoon';
+    const withPontoon = parseProject(JSON.stringify(pontoon));
+    expect(withPontoon.ok && withPontoon.project.layouts[0]!.fingers[0]!.kind).toBe('pontoon');
   });
 
   it('files from before tip chains open with the default limit 10 m; it must not be negative (D30)', () => {
@@ -441,6 +465,9 @@ describe('localStorage autosave (SPEC §2)', () => {
     expect(saveProjectToStorage(project, storage)).toBe('saved');
     expect(storage.data.has(STORAGE_KEY)).toBe(true);
     expect(loadProjectFromStorage(storage)).toEqual(project);
+    // I131: stored without indentation.
+    expect(storage.data.get(STORAGE_KEY)).toBe(serializeProject(project, { compact: true }));
+    expect(storage.data.get(STORAGE_KEY)!.includes('\n')).toBe(false);
   });
 
   it('returns null when nothing or something unreadable is stored', () => {

@@ -9,6 +9,11 @@ import { formatEuro } from '../format';
 import { bomWorkbook } from './bomXlsx';
 import { mooringPackage } from './mooringPackage';
 import { buildReportHtml } from './report';
+import { groupNotes, notesList } from './reportSummary';
+import { localizeMessage } from '../fiMessages';
+import { parseProject, serializeProject } from '../../state/projectFile';
+import { createAppStore } from '../../state/store';
+import { anchoringPlanSvg, layoutPlanSvg, pierSpacings } from './planSvg';
 
 const parsed = parsePriceListFile(readFileSync('data/hinnasto.xlsx'), 'hinnasto.xlsx');
 if (!parsed.ok) throw new Error(parsed.errors.join());
@@ -34,7 +39,12 @@ describe('printable report (U24)', () => {
   });
 
   it('has the map, the comparison with the reported alternative marked, inputs, anchoring and costs', () => {
-    expect(html).toContain('<img class="map" src="data:image/png;base64,AAAA"');
+    // U39: the plan is a drawing; the screen capture only with a map or a background.
+    expect(html).toContain('data-testid="layout-plan"');
+    expect(html).toContain('data-testid="anchoring-plan"');
+    expect(html).not.toContain('<img class="map"');
+    const onMap = buildReportHtml({ project: { ...project, map: { provider: 'osm', lat: 60.15, lon: 24.95, opacity: 0.8 } }, layout, model, image: 'data:image/png;base64,AAAA', language: 'en', date: '2026-11-15' });
+    expect(onMap).toContain('<img class="map" src="data:image/png;base64,AAAA"');
     for (const l of project.layouts) expect(html).toContain(l.name);
     // The reported alternative is the second column.
     expect(html).toMatch(/<th class="n sel">[^<]*<br>/);
@@ -170,5 +180,133 @@ describe('data package for the manufacturer (D64, spec §7)', () => {
     expect(json.pontoons[0].berths.reduce((n: number, b: { count: number }) => n + b.count, 0)).toBe(layout.berths.filter((b) => b.pierId === layout.piers[0]!.id && !b.removed).length);
     expect(json.loads_kN).toHaveLength(layout.piers.length);
     expect(json.sizingNote).toContain('Seaflex/JFlex');
+  });
+});
+
+describe('report summary, grouped notes, basis and appendix (U38)', () => {
+  const html = buildReportHtml({ project, layout, model, image: null, language: 'en', date: '2026-12-02' });
+
+  it('opens with key figures and the open items, anchoring piles among the first', () => {
+    const summary = html.indexOf(translate('en', 'summary.title'));
+    expect(summary).toBeGreaterThan(-1);
+    expect(summary).toBeLessThan(html.indexOf(translate('en', 'results.comparison')));
+    expect(html).toContain('<div class="kpis">');
+    expect(html).toContain(`<div class="v">${layout.stats.totalBerths}</div>`);
+    const piles = model.anchoring.lines.filter((l) => l.fixing === 'seabed' && l.role !== 'buoy' && l.status === 'PILE').length;
+    if (piles > 0) expect(html).toMatch(/\d+ of \d+ anchor lines need a pile anchor/);
+  });
+
+  it('groups advisory notes of one kind: one line with the other elements', () => {
+    const notes = [
+      { severity: 'info' as const, code: 'X', clause: '3.6.1', message: 'P1: first', elementId: 'P1' },
+      { severity: 'info' as const, code: 'X', clause: '3.6.1', message: 'P2: second', elementId: 'P2' },
+      { severity: 'warning' as const, code: 'Y', clause: '3.5', message: 'narrow' },
+    ];
+    const groups = groupNotes(notes);
+    expect(groups.map((g) => [g.note.code, g.count, g.others])).toEqual([
+      ['Y', 1, []],
+      ['X', 2, ['P2']],
+    ]);
+    expect(notesList(notes, 'en')).toContain('P1: first <i>(+1 similar: P2)</i>');
+  });
+
+  it('basis of the study and the appendix after the bill of materials', () => {
+    expect(html).toContain(translate('en', 'basis.title'));
+    expect(html).toContain(translate('en', 'basis.inputs'));
+    const appendix = html.indexOf('<h2 class="appendix">');
+    expect(appendix).toBeGreaterThan(html.indexOf(translate('en', 'cost.bom')));
+    expect(html.indexOf(translate('en', 'mooring.loads'))).toBeGreaterThan(appendix);
+    expect(html.indexOf(translate('en', 'report.priceParams'))).toBeGreaterThan(appendix);
+  });
+});
+
+describe('plan drawings (U39)', () => {
+  it('pier spacings: centre to centre of neighbouring parallel piers where they overlap', () => {
+    const pier = (id: string, x: number, length: number) => ({ id, start: { x, y: 0 }, end: { x, y: length }, width: 2.7, locked: false, origin: 'manual' as const });
+    const spacings = pierSpacings([pier('P1', 0, 100), pier('P3', 98, 60), pier('P2', 49, 80)]);
+    expect(spacings.map((x) => x[2])).toEqual([49, 49]);
+    // Measured near the shorter head, inside both piers.
+    expect(spacings[0]![0].y).toBeLessThanOrEqual(80);
+    // A pier in another direction is not paired.
+    expect(pierSpacings([pier('P1', 0, 100), { ...pier('P2', 49, 80), end: { x: 129, y: 0 } }])).toEqual([]);
+  });
+
+  it('layout plan: one boat shape per berth in its class colour, pier labels with lengths, legend with counts', () => {
+    const svg = layoutPlanSvg({ site: project.site, layout, classes: project.boatClasses, fairwayWidth: 21, language: 'en' });
+    const berths = layout.berths.filter((b) => !b.removed);
+    for (const c of project.boatClasses) {
+      const n = berths.filter((b) => b.boatClassId === c.id).length;
+      if (n > 0) expect(svg).toContain(`${c.name} (${n})`);
+    }
+    expect(svg).toContain(`${layout.piers[0]!.id} · `);
+    expect(svg).toContain('Fairway ≥ 21.0 m');
+    expect(svg).toMatch(/<text[^>]*>[\d,.]+ m<\/text>/);
+  });
+
+  it('anchoring plan: chains and anchors by kind with counts', () => {
+    const svg = anchoringPlanSvg({ site: project.site, layout, lines: model.anchoring.lines, language: 'en' });
+    const piles = model.anchoring.lines.filter((l) => l.fixing === 'seabed' && l.status === 'PILE').length;
+    expect(svg).toContain(`Pile anchor (${piles})`);
+    expect((svg.match(/<line /g) ?? []).length).toBe(model.anchoring.lines.length);
+  });
+});
+
+describe('cost of every alternative in the comparison (U40)', () => {
+  it('total, range, per berth and pile-anchor lines for each alternative, the reported one from its own model', () => {
+    const html = buildReportHtml({ project, layout, model, image: null, language: 'en', date: '2026-12-02' });
+    const comparison = html.slice(html.indexOf(translate('en', 'results.comparison')), html.indexOf(translate('en', 'results.issues')));
+    expect(comparison).toContain(translate('en', 'compare.pileLines'));
+    expect(comparison).toContain(`${formatEuro(model.estimate.totalVat0, 'en')} €`);
+    for (const l of project.layouts) {
+      const m = computeCostModel(project, l, parsed.priceList)!;
+      expect(comparison).toContain(`${formatEuro(m.estimate.perBerth, 'en')} €`);
+    }
+  });
+});
+
+describe('the report in Finnish (U42)', () => {
+  /** Text of the tool's own in English: common English words outside quotations and proper names. */
+  const english = (html: string): string[] => {
+    const text = html
+      .replace(/<svg[\s\S]*?<\/svg>/g, '')
+      .replace(/<style[\s\S]*?<\/style>/g, '')
+      .split(/<[^>]+>/)
+      .map((x) => x.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim())
+      .map((x) => x.replace(/"[^"]*"/g, '').replace(/California Department of Boating and Waterways, Layout & Design Guidelines for Marina Berthing Facilities/g, ''));
+    return text.filter((x) => x.length > 8 && /\b(the|and|of|is|are|with|not|from|than|lines?|berths?|anchors?|hour|crane|pontoon)\b/.test(x));
+  };
+
+  it('has no English text of the tool in a Finnish report (finger piers, stern buoys, an access pontoon)', () => {
+    for (const berthType of ['finger', 'sternBuoy'] as const) {
+      const p = DEMO_PROJECTS[1]!.create();
+      p.params = { ...p.params, berthType };
+      p.site = { ...p.site, accessPontoons: [{ id: 'A1', start: { x: 20, y: 6 }, end: { x: 120, y: 6 }, width: 1.6 }] };
+      p.waves = { ...p.waves, wind1: 15, wind50: 22, sectors: p.waves.sectors.map((s, k) => ({ ...s, fetch: [1200, 3000, 800, 0, 0, 0, 400, 2500][k]! })) };
+      p.layouts = generateLayouts({ site: p.site, boatClasses: p.boatClasses, params: p.params, objective: p.objective }).layouts;
+      const l = p.layouts[0]!;
+      const m = computeCostModel(p, l, parsed.priceList)!;
+      expect(english(buildReportHtml({ project: p, layout: l, model: m, image: null, language: 'fi', date: '2026-12-02' }))).toEqual([]);
+    }
+  });
+
+  it('English reports keep the engine texts', () => {
+    expect(localizeMessage('No pier can reach the shoreline.', 'en')).toBe('No pier can reach the shoreline.');
+    expect(localizeMessage('No pier can reach the shoreline.', 'fi')).toBe('Mikään laituri ei ulotu rantaan.');
+    expect(localizeMessage('Something new the rules do not know.', 'fi')).toBe('Something new the rules do not know.');
+  });
+});
+
+describe('author of the study (U43)', () => {
+  it('in the meta line and the basis of both reports; kept in the project file; empty = left out', () => {
+    const withAuthor = { ...project, author: 'A. Engineer, Marina Oy' };
+    const html = buildReportHtml({ project: withAuthor, layout, model, image: null, language: 'fi', date: '2026-12-02' });
+    expect(html).toContain('Laatija: A. Engineer, Marina Oy');
+    expect(buildReportHtml({ project, layout, model, image: null, language: 'en', date: '2026-12-02' })).toContain(translate('en', 'basis.noAuthor'));
+    const back = parseProject(serializeProject(withAuthor));
+    expect(back.ok && back.project.author).toBe('A. Engineer, Marina Oy');
+    const store = createAppStore();
+    store.getState().replaceProject(withAuthor);
+    store.getState().setProjectAuthor('  ');
+    expect('author' in store.getState().project).toBe(false);
   });
 });

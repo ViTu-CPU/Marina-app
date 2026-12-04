@@ -41,6 +41,15 @@ describe('AS 3962-2001 advisory checks (D52)', () => {
     expect(narrow.message).toContain('at least 1.8 m');
   });
 
+  it('walkway: access pontoons too (I132): 1.4 m is below 1.5 m', () => {
+    const withPontoon: Site = { ...site, accessPontoons: [{ id: 'A1', start: { x: -40, y: 2 }, end: { x: 40, y: 2 }, width: 1.4 }] };
+    const n = as3962Checks(input({ site: withPontoon })).find((x) => x.code === 'AS_WALKWAY_WIDTH' && x.elementId === 'A1')!;
+    expect(n.message).toContain('access pontoon 1.4 m wide on 80.0 m');
+    expect(n.message).toContain('at least 1.5 m');
+    const wide: Site = { ...site, accessPontoons: [{ id: 'A1', start: { x: -40, y: 2 }, end: { x: 40, y: 2 }, width: 2 }] };
+    expect(as3962Checks(input({ site: wide })).some((x) => x.elementId === 'A1')).toBe(false);
+  });
+
   it('gangway: width by the berths it serves; slope at the extreme water with the quay level', () => {
     const width = as3962Checks(input()).find((n) => n.code === 'AS_GANGWAY_WIDTH')!;
     expect(width.message).toContain('serves 20 berths → clear width at least 1.2 m');

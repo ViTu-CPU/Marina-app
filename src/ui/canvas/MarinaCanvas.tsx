@@ -375,7 +375,7 @@ const LayoutShapes = memo(function LayoutShapes({ layout, classes, layers, selec
         );
       })}
       {layers.fingers &&
-        layout.fingers.map((f) => <Line key={f.id} points={flat(f.shape)} closed fill={f.kind === 'boom' ? COLORS.boom : COLORS.finger} listening={false} />)}
+        layout.fingers.map((f) => <Line key={f.id} points={flat(f.shape)} closed fill={f.kind === 'boom' ? COLORS.boom : f.kind === 'pontoon' ? COLORS.pier : COLORS.finger} listening={false} />)}
       {layers.piers &&
         layout.piers.map((p) => {
           const selected = selection?.kind === 'pier' && selection.id === p.id;

@@ -143,6 +143,17 @@ export type BerthType = 'finger' | 'yBoom' | 'sternBuoy' | 'mixed';
 /** Extension (D20): how the boat mix is given: target shares or target berth counts. */
 export type BerthTarget = 'share' | 'count';
 
+/** Extension (D70): a standard finger or boom product: length and width, m. */
+export interface DividerProduct {
+  length: number;
+  width: number;
+  /**
+   * D71: the longest boat the product may serve, m (e.g. a light boom used as a finger only at
+   * small berths); missing = any boat.
+   */
+  maxBoat?: number;
+}
+
 export interface Params {
   /** Main pier (walkway pontoon) width, m. */
   mainPierWidth: number;
@@ -153,21 +164,24 @@ export interface Params {
    * as many of the longest as fit; empty = any length.
    */
   pierModuleLengths: number[];
-  /** Finger pier width, m. */
+  /**
+   * Width of a finger that is not one of `fingerProducts` (a special length), m; with an empty
+   * product list the width of every finger (D70).
+   */
   fingerWidth: number;
   /** Finger length = ratio × boat length (assumption, not a standard). */
   fingerLengthRatio: number;
   /**
-   * Extension (D29): standard finger (boom) lengths, m. A finger takes the shortest standard
-   * length at least ratio × boat length that still fits in the slot; empty = no rounding.
+   * Extension (D29, D70): standard finger products, length and width, m. A finger takes the
+   * shortest product at least ratio × boat length long that still fits in the slot, with that
+   * product's width. A boat too long for every product gets a pontoon finger of the pier series
+   * (`pierModuleLengths`, `mainPierWidth`). Empty = exact lengths, `fingerWidth` wide.
    */
-  fingerLengths: number[];
+  fingerProducts: DividerProduct[];
   /** Extension (D34): berth type the generator uses on every pier. */
   berthType: BerthType;
-  /** Extension (D34): standard boom lengths of Y-boom berths, m; longer boats get fingers. */
-  boomLengths: number[];
-  /** Extension (D34): boom width, m. */
-  boomWidth: number;
+  /** Extension (D34, D70): standard boom products of Y-boom berths; longer boats get fingers. */
+  boomProducts: DividerProduct[];
   /**
    * Extension (D35): design water depth for stern-buoy berths, m. Not stored: set from the
    * anchoring design depth (D16) whenever the engine runs.
@@ -239,8 +253,11 @@ export interface Finger {
   id: string;
   pierId: string;
   shape: Polygon;
-  /** Extension (D34): 'boom' for a light boom of Y-boom berths; missing = finger. */
-  kind?: 'boom';
+  /**
+   * Extension (D34, D70): 'boom' for a light boom of Y-boom berths, 'pontoon' for a pontoon of the
+   * pier series used as a finger (boats too long for every finger product); missing = finger.
+   */
+  kind?: 'boom' | 'pontoon';
 }
 
 export type PierSide = 'left' | 'right';
@@ -434,6 +451,8 @@ export interface SiteDepthSettings {
 export interface Project {
   schemaVersion: typeof PROJECT_SCHEMA_VERSION;
   name: string;
+  /** Extension (U43): who prepared the study, for the reports; missing = not given. */
+  author?: string;
   site: Site;
   boatClasses: BoatClass[];
   params: Params;

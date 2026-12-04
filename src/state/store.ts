@@ -266,6 +266,8 @@ export interface AppState {
   replaceProject: (project: Project) => void;
 
   setProjectName: (name: string) => void;
+  /** U43: who prepared the study (empty = not given). */
+  setProjectAuthor: (author: string) => void;
   updateSite: (recipe: (site: Site) => Site, options?: CommitOptions) => void;
   setBoatClasses: (classes: BoatClass[], options?: CommitOptions) => void;
   setParams: (patch: Partial<Params>, options?: CommitOptions) => void;
@@ -474,6 +476,14 @@ export function createAppStore(initial: Project = emptyProject()): StoreApi<AppS
       replaceProject: (project) => set(resetSession(withEvaluatedLayouts(project))),
 
       setProjectName: (name) => get().commit((p) => ({ ...p, name }), { coalesce: 'project-name' }),
+      setProjectAuthor: (author) =>
+        get().commit(
+          (p) => {
+            const { author: _old, ...rest } = p;
+            return author.trim() === '' ? rest : { ...rest, author };
+          },
+          { coalesce: 'project-author' },
+        ),
       updateSite: (recipe, options) =>
         get().commit((p) => {
           const site = recipe(p.site);

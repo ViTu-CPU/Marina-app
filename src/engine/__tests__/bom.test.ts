@@ -459,3 +459,30 @@ describe('cost estimate, hand-calculated', () => {
     expect(e2.missingPrices).toBe(0);
   });
 });
+
+describe('pontoon fingers (D70)', () => {
+  it('are priced as modules of the pontoon series, not as fingers', () => {
+    const pier: MainPier = { id: 'P1', start: { x: 0, y: 0 }, end: { x: 0, y: 24 }, width: 3, locked: false, origin: 'manual' };
+    // A 12 m pontoon finger, 3 m wide, and an 8 m steel finger, 0.7 m wide.
+    const fingers: Finger[] = [
+      { id: 'F1', pierId: 'P1', kind: 'pontoon', shape: [{ x: -1.5, y: 0 }, { x: -1.5, y: 3 }, { x: -13.5, y: 3 }, { x: -13.5, y: 0 }] },
+      { id: 'F2', pierId: 'P1', shape: [{ x: -1.5, y: 10 }, { x: -1.5, y: 10.7 }, { x: -9.5, y: 10.7 }, { x: -9.5, y: 10 }] },
+    ];
+    const site: Site = {
+      water: [{ x: -50, y: 0 }, { x: 50, y: 0 }, { x: 50, y: 60 }, { x: -50, y: 60 }],
+      shoreline: [{ x: -50, y: 0 }, { x: 50, y: 0 }],
+      entrance: { a: { x: -50, y: 60 }, b: { x: 50, y: 60 } },
+      obstacles: [],
+      zones: [],
+    };
+    const anchoring: AnchoringResult = { lines: [], piles: [], loads: [], issues: [] };
+    const choices = resolveChoices(LIST, DEFAULT_COST, DEFAULT_PARAMS);
+    const estimate = costEstimate({ layout: { piers: [pier], fingers, berths: [] }, site, priceList: LIST, choices, anchoring });
+    const qty = (id: string) => estimate.lines.filter((l) => l.productId === id).reduce((t, l) => t + l.quantity, 0);
+    // Pier 24 m = 2 × 12 m; the pontoon finger one more 12 m module.
+    expect(qty('p12')).toBe(3);
+    // Only the steel finger is a finger line: 8 m → f8.
+    expect(qty('f8')).toBe(1);
+    expect(qty('f10') + qty('f6')).toBe(0);
+  });
+});

@@ -49,9 +49,12 @@ export function waveScreeningParts(project: Project, piers: readonly MainPier[],
         [t('waves.quality'), t(`waveQuality.${w.quality}`)],
       ]),
     );
+    // U37: the heights as a chart first, with the criterion of each bar.
+    const chart = waveHeightChartSvg(waveResult, language);
+    if (chart) parts.push(`<div class="chart">${chart}<p class="small">${esc(t('waveChart.caption'))}</p></div>`);
     const ev = (x: (typeof waveResult.sectors)[number], e: 'oneYear' | 'fiftyYear') => x.events.find((y) => y.event === e);
     parts.push(
-      table(
+      `<div class="compact">${table(
         [t('waves.sector'), t('waves.fetchCol'), t('waves.depthCol'), t('waves.wind1Col'), t('waves.wind50Col'), t('waves.hm01'), t('waves.hm050'), t('waves.tpL'), t('waves.headingCol'), t('waves.statusCol')],
         waveResult.sectors.map((x) => {
           const one = ev(x, 'oneYear');
@@ -65,29 +68,37 @@ export function waveScreeningParts(project: Project, piers: readonly MainPier[],
             esc(one ? height(one.waves.hm0) : '–'),
             esc(fifty ? height(fifty.waves.hm0) : '–'),
             esc(fifty ? `${len(fifty.waves.tp)} / ${len(fifty.waves.wavelength)}` : '–'),
-            esc(x.headings.map((hd) => t(`waveHeading.${hd}`)).join(', ')),
-            esc(x.status === 'exceeds' ? t('waves.exceeds') : x.status === 'ok' ? t('waves.ok') : t('waves.noCriterion')),
+            esc(waveResult.piers.length === 0 ? t('waves.allHeadings') : x.headings.map((hd) => t(`waveHeading.${hd}`)).join(', ')),
+            x.status === 'exceeds' ? `<strong class="bad">${esc(t('waves.exceeds'))}</strong>` : x.status === 'ok' ? `<strong class="good">${esc(t('waves.ok'))}</strong>` : esc(t('waves.noCriterion')),
           ];
         }),
-        [1, 2, 3, 4, 5, 6],
-      ),
+        [1, 2, 3, 4, 5, 6, 7],
+        (i) => (waveResult.sectors[i]?.status === 'exceeds' ? 'bad' : ''),
+      )}</div>`,
     );
     parts.push(`<h3>${esc(t('waves.criteria'))}</h3>`);
     const failing = waveResult.sectors.filter((x) => x.status === 'exceeds');
+    // U37: the exceeded criteria as a table: direction, heading, event, Hm0 against its limit.
     parts.push(
       failing.length === 0
         ? `<p>${esc(t('waves.noneBad'))}</p>`
-        : `<p>${esc(t('waves.bad'))}: ${failing
-            .map(
-              (x) =>
-                `<strong>${esc(WAVE_SECTORS[x.sector]!)}</strong> (${esc(
-                  x.checks
-                    .filter((c) => c.ok === false)
-                    .map((c) => `${t(`waveHeading.${c.heading}`).toLowerCase()}, ${t(`waveEvent.${c.event}`).toLowerCase()} ${height(c.waves.hm0)} > ${height(c.limit!)} m`)
-                    .join('; '),
-                )})`,
-            )
-            .join(', ')}</p>`,
+        : `<p>${esc(t('waves.bad'))}: <strong>${esc(failing.map((x) => WAVE_SECTORS[x.sector]!).join(', '))}</strong></p>` +
+            `<div class="compact">${table(
+              [t('waves.sector'), t('waves.headingCol'), t('waveCrit.event'), 'Hm0 (m)', t('waveCrit.limit'), t('waveCrit.over')],
+              failing.flatMap((x) =>
+                x.checks
+                  .filter((c) => c.ok === false)
+                  .map((c) => [
+                    `<strong>${esc(WAVE_SECTORS[x.sector]!)}</strong>`,
+                    esc(t(`waveHeading.${c.heading}`)),
+                    esc(t(`waveEvent.${c.event}`)),
+                    esc(height(c.waves.hm0)),
+                    esc(height(c.limit!)),
+                    `<strong class="bad">+${esc(formatPercent(c.waves.hm0 / c.limit! - 1, language))}</strong>`,
+                  ]),
+              ),
+              [3, 4, 5],
+            )}</div>`,
     );
     if (waveResult.piers.length > 0) parts.push(`<p class="small">${esc(t('waves.piers'))}: ${esc(waveResult.piers.map((p) => p.id).join(', '))}</p>`);
     parts.push(`<div class="disclaimer">${esc(t(`waveAdvice.${waveResult.advice}`))}</div>`);
@@ -157,6 +168,113 @@ export function waveScreeningParts(project: Project, piers: readonly MainPier[],
   return parts;
 }
 
+/** Colours of the wave height chart: lighter for once a year, darker for 50 years. */
+const BAR = {
+  exceeds: ['#f87171', '#b91c1c'],
+  ok: ['#6ee7b7', '#047857'],
+  unknown: ['#cbd5e1', '#64748b'],
+} as const;
+
+/**
+ * U37: Hm0 once a year and in 50 years per direction as bars, each bar red where it exceeds its
+ * criterion, green where it meets it, grey without one; the criterion (the smallest allowed Hm0 of
+ * the headings at the piers) as a black tick over the bar. Null without a screening.
+ */
+export function waveHeightChartSvg(result: WaveAssessment | null, language: Language): string | null {
+  if (!result || result.sectors.length === 0) return null;
+  const t = (key: StringKey) => translate(language, key);
+  const height = heightIn(language);
+  const W = 700;
+  const H = 250;
+  const m = { left: 44, right: 10, top: 30, bottom: 30 };
+  const plotW = W - m.left - m.right;
+  const plotH = H - m.top - m.bottom;
+  const events = ['oneYear', 'fiftyYear'] as const;
+  const values = result.sectors.flatMap((x) => [
+    ...x.events.map((e) => e.waves.hm0),
+    ...x.checks.flatMap((c) => (c.limit === null ? [] : [c.limit])),
+  ]);
+  const top = Math.max(0.1, ...values) * 1.18;
+  const step = [0.05, 0.1, 0.2, 0.25, 0.5, 1].find((s) => top / s <= 6) ?? 2;
+  const y = (v: number) => m.top + plotH - (v / top) * plotH;
+  const f = (v: number) => v.toFixed(1);
+  const out: string[] = [];
+  for (let v = 0; v <= top + 1e-9; v += step) {
+    out.push(`<line x1="${m.left}" x2="${W - m.right}" y1="${f(y(v))}" y2="${f(y(v))}" stroke="#e2e8f0"/>`);
+    out.push(`<text x="${m.left - 5}" y="${f(y(v) + 3)}" font-size="9" text-anchor="end" fill="#64748b">${esc(height(v))}</text>`);
+  }
+  out.push(`<text x="4" y="${f(m.top + plotH / 2)}" font-size="9" fill="#334155" transform="rotate(-90 10 ${f(m.top + plotH / 2)})" text-anchor="middle">Hm0 (m)</text>`);
+  const group = plotW / WAVE_SECTORS.length;
+  const bw = Math.min(22, group / 3);
+  WAVE_SECTORS.forEach((name, k) => {
+    const cx = m.left + group * (k + 0.5);
+    out.push(`<text x="${f(cx)}" y="${H - m.bottom + 16}" font-size="10.5" font-weight="600" text-anchor="middle" fill="#0f172a">${name}</text>`);
+    const sector = result.sectors.find((x) => x.sector === k);
+    if (!sector) {
+      out.push(`<text x="${f(cx)}" y="${f(y(0) - 4)}" font-size="9" text-anchor="middle" fill="#94a3b8">–</text>`);
+      return;
+    }
+    events.forEach((event, j) => {
+      const e = sector.events.find((x) => x.event === event);
+      if (!e) return;
+      const checks = sector.checks.filter((c) => c.event === event);
+      const status = checks.some((c) => c.ok === false) ? 'exceeds' : checks.some((c) => c.ok === true) ? 'ok' : 'unknown';
+      const x0 = cx + (j === 0 ? -bw - 1 : 1);
+      const v = e.waves.hm0;
+      out.push(
+        `<rect x="${f(x0)}" y="${f(y(v))}" width="${f(bw)}" height="${f(y(0) - y(v))}" fill="${BAR[status][j]}"><title>${esc(
+          `${name}, ${t(`waveEvent.${event}`)}: ${height(v)} m`,
+        )}</title></rect>`,
+      );
+      out.push(`<text x="${f(x0 + bw / 2)}" y="${f(y(v) - 3)}" font-size="8" text-anchor="middle" fill="#0f172a">${esc(height(v))}</text>`);
+      const limits = checks.flatMap((c) => (c.limit === null ? [] : [c.limit]));
+      if (limits.length > 0) {
+        const lim = Math.min(...limits);
+        out.push(`<line x1="${f(x0 - 3)}" x2="${f(x0 + bw + 3)}" y1="${f(y(lim))}" y2="${f(y(lim))}" stroke="#0f172a" stroke-width="2.2"/>`);
+      }
+    });
+  });
+  out.push(`<line x1="${m.left}" x2="${W - m.right}" y1="${f(y(0))}" y2="${f(y(0))}" stroke="#334155"/>`);
+  // Legend.
+  const legend: [string, string, string][] = [
+    [BAR.exceeds[0], BAR.exceeds[1], t('waveChart.exceeds')],
+    [BAR.ok[0], BAR.ok[1], t('waveChart.meets')],
+    [BAR.unknown[0], BAR.unknown[1], t('waveChart.none')],
+  ];
+  let lx = m.left;
+  out.push(`<text x="${lx}" y="15" font-size="9.5" fill="#334155">${esc(t('waveChart.pairs'))}</text>`);
+  lx += 12 + t('waveChart.pairs').length * 4.9;
+  legend.forEach(([light, dark, label]) => {
+    out.push(`<rect x="${lx}" y="6" width="8" height="11" fill="${light}"/><rect x="${lx + 9}" y="6" width="8" height="11" fill="${dark}"/><text x="${lx + 21}" y="15" font-size="9.5" fill="#334155">${esc(label)}</text>`);
+    lx += 30 + label.length * 4.9;
+  });
+  out.push(`<line x1="${lx}" x2="${lx + 16}" y1="11.5" y2="11.5" stroke="#0f172a" stroke-width="2.2"/><text x="${lx + 20}" y="15" font-size="9.5" fill="#334155">${esc(t('waveChart.limit'))}</text>`);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" viewBox="0 0 ${W} ${H}" role="img" aria-label="Wave heights per direction" data-testid="wave-height-chart">${out.join('')}</svg>`;
+}
+
+/** U37: the key figures of the screening as tiles: exceeding directions, highest waves, longest fetch. */
+export function waveKeyFigures(result: WaveAssessment | null, language: Language, openSectors: readonly number[] = []): string {
+  if (!result) return '';
+  const t = (key: StringKey) => translate(language, key);
+  const height = heightIn(language);
+  const highest = (event: 'oneYear' | 'fiftyYear') =>
+    result.sectors.reduce<{ v: number; k: number } | null>((best, x) => {
+      const e = x.events.find((y) => y.event === event);
+      return e && (!best || e.waves.hm0 > best.v) ? { v: e.waves.hm0, k: x.sector } : best;
+    }, null);
+  const one = highest('oneYear');
+  const fifty = highest('fiftyYear');
+  const longest = result.sectors.reduce<{ v: number; k: number } | null>((best, x) => (!best || x.fetch > best.v ? { v: x.fetch, k: x.sector } : best), null);
+  const tile = (label: string, value: string, sub: string, bad = false) =>
+    `<div class="kpi${bad ? ' bad' : ''}"><div class="l">${esc(label)}</div><div class="v">${esc(value)}</div><div class="s">${esc(sub)}</div></div>`;
+  return `<div class="kpis">${[
+    tile(t('waveKpi.exceeding'), `${formatCount(result.bad.length, language)} / ${formatCount(result.sectors.length, language)}`, result.bad.map((k) => WAVE_SECTORS[k]!).join(', ') || t('waves.ok'), result.bad.length > 0),
+    tile(t('waveKpi.oneYear'), one ? `${height(one.v)} m` : '–', one ? WAVE_SECTORS[one.k]! : ''),
+    tile(t('waveKpi.fiftyYear'), fifty ? `${height(fifty.v)} m` : '–', fifty ? WAVE_SECTORS[fifty.k]! : ''),
+    tile(t('waveKpi.fetch'), longest ? `${openSectors.includes(longest.k) ? '≥ ' : ''}${formatLength(longest.v, language)} m` : '–', longest ? `${WAVE_SECTORS[longest.k]!}${openSectors.includes(longest.k) ? ` · ${t('autoFetch.open')}` : ''}` : ''),
+  ].join('')}</div>`;
+}
+
 /** Status colours of the fetch figure, as in the wave window's table (red exceeds, green OK). */
 const STATUS_FILL = { exceeds: '#dc2626', ok: '#059669', unknown: '#64748b' } as const;
 
@@ -223,6 +341,10 @@ export interface WaveReportInput {
   positionEntered: boolean;
   /** The wind rose of the wave window as SVG markup, or null. */
   windRoseSvg: string | null;
+  /** U37: the fetch rays on the map as a PNG data URL (waveMap.ts), or null. */
+  mapImage?: string | null;
+  /** U37: a close-up of the short fetches near the site, or null. */
+  mapCloseUp?: string | null;
   language: Language;
   /** Date of the report, YYYY-MM-DD. */
   date: string;
@@ -230,7 +352,7 @@ export interface WaveReportInput {
 
 /** U29: the wave screening as a report of its own, printable from the wave window. */
 export function buildWaveReportHtml(input: WaveReportInput): string {
-  const { project, piers, layoutName, position, positionEntered, windRoseSvg, language, date } = input;
+  const { project, piers, layoutName, position, positionEntered, windRoseSvg, language, date, mapImage = null, mapCloseUp = null } = input;
   const t = (key: StringKey) => translate(language, key);
   const { table } = tableHelpers(t);
   const len = (m: number) => formatLength(m, language);
@@ -245,7 +367,7 @@ export function buildWaveReportHtml(input: WaveReportInput): string {
     ? `${position.lat.toFixed(4)}, ${position.lon.toFixed(4)} (${t(positionEntered ? 'waveReport.positionEntered' : 'waveReport.positionSite')})`
     : t('waveReport.positionNone');
   parts.push(
-    `<p class="meta">${esc(t('waveReport.title'))} · ${esc(t('report.date'))} ${esc(date)} · ${esc(t('waveReport.position'))}: ${esc(where)} · ${esc(t('report.alternative'))}: ${esc(layoutName ?? t('waveReport.noLayout'))}</p>`,
+    `<p class="meta">${esc(t('waveReport.title'))} · ${esc(t('report.date'))} ${esc(date)}${project.author ? ` · ${esc(t('report.author'))}: ${esc(project.author)}` : ''} · ${esc(t('waveReport.position'))}: ${esc(where)} · ${esc(t('report.alternative'))}: ${esc(layoutName ?? t('waveReport.noLayout'))}</p>`,
   );
   parts.push(`<div class="disclaimer">${esc(t('app.disclaimer'))}</div>`);
   if (!result) {
@@ -256,6 +378,31 @@ export function buildWaveReportHtml(input: WaveReportInput): string {
       `<div class="summary ${result.bad.length > 0 ? 'bad' : 'good'}"><strong>${esc(result.bad.length > 0 ? `${t('waves.bad')}: ${bad}` : t('waves.noneBad'))}</strong><br>${esc(
         t(`waveAdvice.${result.advice}`),
       )}</div>`,
+    );
+    const af0 = w.autoFetch;
+    const open = af0 ? sectorFetches(af0.distances, af0.radius, af0.stepDeg).flatMap((x, k) => (x.open ? [k] : [])) : [];
+    parts.push(waveKeyFigures(result, language, open));
+  }
+
+  // U37: the fetch rays on the map.
+  if (mapImage) {
+    parts.push(`<h2>${esc(t('waveReport.map'))}</h2>`);
+    parts.push(`<img class="map wave" src="${mapImage}" alt="${esc(t('waveReport.mapAlt'))}" data-testid="wave-map">`);
+    parts.push(`<p class="small">${esc(t('waveReport.mapCaption'))}</p>`);
+    if (mapCloseUp) {
+      parts.push(`<h3>${esc(t('waveReport.closeUp'))}</h3>`);
+      parts.push(`<img class="map wave" src="${mapCloseUp}" alt="${esc(t('waveReport.closeUpAlt'))}" data-testid="wave-map-close">`);
+      parts.push(`<p class="small">${esc(t('waveReport.closeUpCaption'))}</p>`);
+    }
+  }
+
+  // U37: directions at a glance: the fetch per sector beside the wind rose.
+  const rose = windRoseSvg && windRoseSvg.trimStart().startsWith('<svg') ? windRoseSvg : '';
+  const glanceFetch = fetchFigureSvg(w, result, language);
+  if (glanceFetch && rose) {
+    parts.push(`<h2>${esc(t('waveReport.glance'))}</h2>`);
+    parts.push(
+      `<div class="pair"><figure>${glanceFetch}<figcaption>${esc(t('waveReport.fetchFigure'))}</figcaption></figure><figure>${rose}<figcaption>${esc(t('waveReport.roseCaption'))}</figcaption></figure></div>`,
     );
   }
 
@@ -287,7 +434,7 @@ export function buildWaveReportHtml(input: WaveReportInput): string {
       )}</p>`,
     );
   }
-  if (figure) {
+  if (figure && !(glanceFetch && rose)) {
     parts.push(`<div class="figure">${figure}<div>${sources.join('')}<p class="small">${esc(t('waveReport.fetchFigure'))}</p></div></div>`);
   } else {
     parts.push(sources.join(''));
@@ -306,10 +453,9 @@ export function buildWaveReportHtml(input: WaveReportInput): string {
   if (climate) {
     const pct = (x: number) => formatPercent(x, language);
     const highlight = new Set((result?.bad ?? []).map((k) => 2 * k));
-    const rose = windRoseSvg && windRoseSvg.trimStart().startsWith('<svg') ? windRoseSvg : '';
     parts.push(`<h3>${esc(t('wind.title'))}</h3>`);
     parts.push(
-      `<div class="figure">${rose}<div>${table(
+      `<div class="figure">${glanceFetch && rose ? '' : rose}<div>${table(
         [t('wind.direction'), t('wind.share'), t('wind.oneYear'), t('wind.fiftyYear')],
         climate.sectors.map((s, k) => [esc(`${sectorBearing(k)}°`), esc(pct(s.rose.reduce((a, b) => a + b, 0))), esc(ms(s.oneYear)), esc(ms(s.fiftyYear))]),
         [1, 2, 3],

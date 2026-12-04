@@ -1,5 +1,7 @@
 /** Small form controls shared by the side panels. */
 import { useEffect, useId, useState, type ReactNode } from 'react';
+import type { DividerProduct } from '../../engine/model';
+import { normalizeProducts } from '../../engine/patterns/fingerPier';
 import { appStore } from '../../state/store';
 
 export function Section({ title, children, defaultOpen = true }: { title: string; children: ReactNode; defaultOpen?: boolean }) {
@@ -186,6 +188,74 @@ export function LengthListField({
           setText(e.target.value);
           const next = parseLengthList(e.target.value, allowZero);
           if (next && next.join(';') !== value.join(';')) onChange(next);
+        }}
+      />
+    </div>
+  );
+}
+
+/** D70, D71: a product list as text, "length×width; …", "≤boat" for a boat limit (the numbers as entered, m). */
+export function formatProductList(list: readonly DividerProduct[]): string {
+  return list.map((p) => `${p.length}×${p.width}${p.maxBoat === undefined ? '' : `≤${p.maxBoat}`}`).join('; ');
+}
+
+/**
+ * D70, D71: parses "5×0.35≤5; 6×0.7" (also "x", "*", "<=", decimal commas, entries on separate
+ * lines); "≤5" limits the product to boats up to 5 m. Null unless every number is positive.
+ * Empty = no list.
+ */
+export function parseProductList(text: string): DividerProduct[] | null {
+  const entries = text
+    .split(/[;\n]+/)
+    .map((x) => x.trim())
+    .filter((x) => x !== '');
+  const list: DividerProduct[] = [];
+  const value = (x: string) => Number(x.trim().replace(',', '.'));
+  for (const entry of entries) {
+    const [size, limit, extra] = entry.split(/\s*(?:≤|<=)\s*/);
+    if (extra !== undefined || size === undefined) return null;
+    const parts = size.split(/\s*[×xX*]\s*/);
+    if (parts.length !== 2) return null;
+    const [length, width] = parts.map(value);
+    const maxBoat = limit === undefined ? undefined : value(limit);
+    if (!(length! > 0) || !(width! > 0) || !Number.isFinite(length) || !Number.isFinite(width)) return null;
+    if (maxBoat !== undefined && !(maxBoat > 0 && Number.isFinite(maxBoat))) return null;
+    list.push({ length: length!, width: width!, ...(maxBoat === undefined ? {} : { maxBoat }) });
+  }
+  return normalizeProducts(list);
+}
+
+/** D70: a list of products (length × width) typed as text; reported only when valid. */
+export function ProductListField({ label, value, onChange, placeholder }: { label: string; value: DividerProduct[]; onChange: (value: DividerProduct[]) => void; placeholder?: string }) {
+  const id = useId();
+  const shown = formatProductList(value);
+  const [text, setText] = useState(shown);
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    if (!focused) setText(shown);
+  }, [shown, focused]);
+  const valid = parseProductList(text) !== null;
+  return (
+    <div className="space-y-0.5">
+      <label htmlFor={id} className="text-sm text-slate-700">
+        {label}
+      </label>
+      <input
+        id={id}
+        type="text"
+        aria-invalid={!valid}
+        className={`w-full rounded border px-1.5 py-0.5 text-sm tabular-nums ${valid ? 'border-slate-300' : 'border-red-500 bg-red-50'}`}
+        value={text}
+        placeholder={placeholder}
+        onFocus={() => setFocused(true)}
+        onBlur={() => {
+          setFocused(false);
+          appStore.getState().endCoalescing();
+        }}
+        onChange={(e) => {
+          setText(e.target.value);
+          const next = parseProductList(e.target.value);
+          if (next && formatProductList(next) !== shown) onChange(next);
         }}
       />
     </div>

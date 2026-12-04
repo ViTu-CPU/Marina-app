@@ -232,7 +232,8 @@ export function buildDxf(input: DxfInput): string {
     const frame = rowFrame(pier, 'left');
     const r = toLocalRect(f.shape, frame);
     const needed = r.d1 - r.d0;
-    const fit = pickByLength(f.kind === 'boom' ? boomProducts : fingerProducts, needed, vatPct);
+    // D70: a pontoon finger is drawn as its outline (its modules are listed with the pontoons).
+    const fit = f.kind === 'pontoon' ? null : pickByLength(f.kind === 'boom' ? boomProducts : fingerProducts, needed, vatPct);
     const name = fit ? productBlock(fit.product) : null;
     if (!name) {
       e.polyline('FINGERS', f.shape, true);

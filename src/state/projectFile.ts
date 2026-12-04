@@ -9,6 +9,7 @@ import { DEFAULT_WAVES, emptySectors, WAVE_SECTORS, waveSectorOf, type AutoDepth
 import { SECTORS, type WindClimate } from '../engine/wind';
 import { ANCHOR_KINDS, CAPACITY_BASES, PRODUCT_CATEGORIES, PRODUCT_UNITS, SEABED_TYPES, type PriceList, type Product } from '../engine/catalog';
 import { DEFAULT_COST, DEFAULT_OBJECTIVE, DEFAULT_PARAMS, DEFAULT_SITE_DEPTH } from '../engine/defaults';
+import { normalizeProducts } from '../engine/patterns/fingerPier';
 import {
   PROJECT_SCHEMA_VERSION,
   type AccessPontoon,
@@ -17,6 +18,7 @@ import {
   type Berth,
   type BoatClass,
   type CostSettings,
+  type DividerProduct,
   type Finger,
   type Layout,
   type MainPier,
@@ -45,9 +47,10 @@ export interface ProjectFile {
   project: Project;
 }
 
-export function serializeProject(project: Project): string {
+export function serializeProject(project: Project, options: { compact?: boolean } = {}): string {
   const file: ProjectFile = { app: APP_ID, disclaimer: DISCLAIMER, project };
-  return JSON.stringify(file, null, 2);
+  // I131: the browser autosave is written without indentation (about a third of the size).
+  return options.compact ? JSON.stringify(file) : JSON.stringify(file, null, 2);
 }
 
 export type ParseResult = { ok: true; project: Project } | { ok: false; error: string };
@@ -172,12 +175,24 @@ function boatClasses(v: unknown): BoatClass[] {
   });
 }
 
-/** Extension (D29, D34): a list of standard lengths; missing in older files (the default). */
-function lengthList(v: unknown, key: 'fingerLengths' | 'boomLengths'): number[] {
-  if (v === undefined) return [...DEFAULT_PARAMS[key]];
-  const list = arr(v, `params.${key}`).map((x, i) => num(x, `params.${key}[${i}]`));
-  if (list.some((x) => !(x > 0))) fail(`params.${key} must be positive lengths`);
-  return [...new Set(list)].sort((a, b) => a - b);
+/**
+ * Extension (D29, D34, D70): standard finger or boom products. Files from before D70 store only
+ * lengths (`fingerLengths`, `boomLengths`) and one width (`fingerWidth`, `boomWidth`): each length
+ * becomes a product of that width, so their layouts keep their widths. Missing = the default.
+ */
+function productList(o: Record<string, unknown>, key: 'fingerProducts' | 'boomProducts', oldKey: 'fingerLengths' | 'boomLengths', oldWidth: number): DividerProduct[] {
+  let list: DividerProduct[];
+  if (o[key] !== undefined) {
+    list = arr(o[key], `params.${key}`).map((x, i) => {
+      const e = obj(x, `params.${key}[${i}]`);
+      const maxBoat = e.maxBoat === undefined ? {} : { maxBoat: num(e.maxBoat, `params.${key}[${i}].maxBoat`) };
+      return { length: num(e.length, `params.${key}[${i}].length`), width: num(e.width, `params.${key}[${i}].width`), ...maxBoat };
+    });
+  } else if (o[oldKey] !== undefined) {
+    list = arr(o[oldKey], `params.${oldKey}`).map((x, i) => ({ length: num(x, `params.${oldKey}[${i}]`), width: oldWidth }));
+  } else return DEFAULT_PARAMS[key].map((p) => ({ ...p }));
+  if (list.some((p) => !(p.length > 0) || !(p.width > 0) || (p.maxBoat !== undefined && !(p.maxBoat > 0)))) fail(`params.${key} must have positive lengths, widths and boat limits`);
+  return normalizeProducts(list);
 }
 
 const BERTH_TYPES = ['finger', 'yBoom', 'sternBuoy', 'mixed'] as const;
@@ -185,7 +200,7 @@ const BERTH_TYPES = ['finger', 'yBoom', 'sternBuoy', 'mixed'] as const;
 function params(v: unknown): Params {
   const o = obj(v, 'params');
   // Missing keys take their defaults, so files from older versions stay readable.
-  const pick = (key: Exclude<keyof Params, 'boatsPerBay' | 'orientation' | 'berthTarget' | 'fingerLengths' | 'berthType' | 'boomLengths' | 'waterDepth' | 'pierSeries' | 'pierModuleLengths' | 'shoreGap'>): number =>
+  const pick = (key: Exclude<keyof Params, 'boatsPerBay' | 'orientation' | 'berthTarget' | 'fingerProducts' | 'berthType' | 'boomProducts' | 'waterDepth' | 'pierSeries' | 'pierModuleLengths' | 'shoreGap'>): number =>
     o[key] === undefined ? DEFAULT_PARAMS[key] : num(o[key], `params.${key}`);
   const boatsPerBay = o.boatsPerBay === undefined ? DEFAULT_PARAMS.boatsPerBay : o.boatsPerBay;
   if (boatsPerBay !== 1 && boatsPerBay !== 2) fail('params.boatsPerBay must be 1 or 2');
@@ -199,11 +214,10 @@ function params(v: unknown): Params {
     pierModuleLengths: [...new Set(moduleLengths)].sort((a, b) => b - a),
     fingerWidth: pick('fingerWidth'),
     fingerLengthRatio: pick('fingerLengthRatio'),
-    fingerLengths: lengthList(o.fingerLengths, 'fingerLengths'),
+    fingerProducts: productList(o, 'fingerProducts', 'fingerLengths', pick('fingerWidth')),
     // D51: files from before the mixed type keep finger piers (their old default).
     berthType: o.berthType === undefined ? 'finger' : oneOf(o.berthType, BERTH_TYPES, 'params.berthType'),
-    boomLengths: lengthList(o.boomLengths, 'boomLengths'),
-    boomWidth: pick('boomWidth'),
+    boomProducts: productList(o, 'boomProducts', 'boomLengths', o.boomWidth === undefined ? 0.4 : num(o.boomWidth, 'params.boomWidth')),
     buoyDepthFactor: pick('buoyDepthFactor'),
     boatsPerBay: boatsPerBay as 1 | 2,
     beamClearance: pick('beamClearance'),
@@ -265,7 +279,7 @@ function layout(v: unknown, i: number): Layout {
       id: str(e.id, `${q}.id`),
       pierId: str(e.pierId, `${q}.pierId`),
       shape: polygon(e.shape, `${q}.shape`),
-      ...(e.kind === undefined ? {} : { kind: oneOf(e.kind, ['boom'] as const, `${q}.kind`) }),
+      ...(e.kind === undefined ? {} : { kind: oneOf(e.kind, ['boom', 'pontoon'] as const, `${q}.kind`) }),
     };
   });
   const berths = arr(o.berths, `${p}.berths`).map((item, k): Berth => {
@@ -699,6 +713,7 @@ export function parseProject(text: string): ParseResult {
     const project: Project = {
       schemaVersion: PROJECT_SCHEMA_VERSION,
       name: str(p.name, 'name'),
+      ...(p.author === undefined || p.author === '' ? {} : { author: str(p.author, 'author') }),
       site: site(p.site),
       boatClasses: boatClasses(p.boatClasses),
       params: params(p.params),

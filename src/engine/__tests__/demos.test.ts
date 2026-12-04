@@ -82,10 +82,21 @@ describe('defaults', () => {
       pierModuleLengths: [19.9, 16.05, 12.2],
       fingerWidth: 0.8,
       fingerLengthRatio: 0.8,
-      fingerLengths: [5, 6, 7, 8, 10, 12],
+      // D70, D71: Marinetek FN500 (boats ≤ 5 m) / FN6000 / FN8000 / FN10000 / FN12000 with their widths.
+      fingerProducts: [
+        { length: 5, width: 0.35, maxBoat: 5 },
+        { length: 6, width: 0.7 },
+        { length: 8, width: 0.7 },
+        { length: 10, width: 0.7 },
+        { length: 12, width: 0.7 },
+      ],
       berthType: 'finger',
-      boomLengths: [5, 6, 7],
-      boomWidth: 0.4,
+      // D70: FN500 / FN600K / FN700K.
+      boomProducts: [
+        { length: 5, width: 0.35 },
+        { length: 6, width: 0.4 },
+        { length: 7, width: 0.4 },
+      ],
       buoyDepthFactor: 1,
       boatsPerBay: 2,
       beamClearance: 0.5,

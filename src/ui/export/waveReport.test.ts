@@ -5,7 +5,7 @@ import type { Project } from '../../engine/model';
 import { waveAssessment } from '../../engine/waves';
 import type { WindClimate } from '../../engine/wind';
 import { translate } from '../../i18n';
-import { buildWaveReportHtml, fetchFigureSvg } from './waveReport';
+import { buildWaveReportHtml, fetchFigureSvg, waveHeightChartSvg } from './waveReport';
 
 const DISCLAIMER = translate('en', 'app.disclaimer');
 const FETCHES = [1200, 3000, 800, 0, 0, 0, 400, 2500];
@@ -121,5 +121,34 @@ describe('fetch figure (U29)', () => {
 
   it('no fetch: no figure', () => {
     expect(fetchFigureSvg(DEMO_PROJECTS[0]!.create().waves, null, 'en')).toBeNull();
+  });
+});
+
+describe('visual wave report (U37)', () => {
+  it('key figures, the wave height chart with the criteria, coloured rows and the map image', () => {
+    const project = waveOnly();
+    const result = waveAssessment(project.waves, project.anchoring.depth, [])!;
+    const html = buildWaveReportHtml({ project, ...base, mapImage: 'data:image/png;base64,AAAA' });
+    expect(html).toContain('<div class="kpis">');
+    expect(html).toContain(`${result.bad.length} / ${result.sectors.length}`);
+    expect(html).toContain('data-testid="wave-height-chart"');
+    expect(html).toContain('<tr class="bad">');
+    expect(html).toContain('data-testid="wave-map"');
+    expect(html).toContain('src="data:image/png;base64,AAAA"');
+    // Without a map image the map section is left out.
+    expect(buildWaveReportHtml({ project, ...base })).not.toContain('data-testid="wave-map"');
+  });
+
+  it('chart: one bar per event and sector, a criterion tick where the criteria give a limit', () => {
+    const project = waveOnly();
+    const result = waveAssessment(project.waves, project.anchoring.depth, [])!;
+    const svg = waveHeightChartSvg(result, 'en')!;
+    const bars = result.sectors.reduce((n, x) => n + x.events.length, 0);
+    // Bars carry a tooltip; the three legend swatches do not.
+    expect((svg.match(/<rect [^>]*><title>/g) ?? []).length).toBe(bars);
+    expect(svg).toContain('stroke-width="2.2"');
+    // A bar over its criterion is red, under it green.
+    expect(svg.includes('#f87171') || svg.includes('#b91c1c')).toBe(true);
+    expect(waveHeightChartSvg(null, 'en')).toBeNull();
   });
 });

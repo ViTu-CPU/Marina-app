@@ -20,7 +20,7 @@ import { deleteSiteObject, hasEntrance } from '../tools/sitePaths';
 import { useT } from '../useT';
 import { AnchoringSection } from './CostPanels';
 import { BERTH_TYPE_OPTIONS } from '../berthTypes';
-import { Button, LengthListField, NumberField, OptionalNumberField, Section } from './fields';
+import { Button, LengthListField, NumberField, OptionalNumberField, ProductListField, Section } from './fields';
 
 const state = () => appStore.getState();
 
@@ -91,6 +91,7 @@ const CLASS_COLORS = ['#38bdf8', '#34d399', '#fbbf24', '#f87171', '#a78bfa', '#f
 function ProjectSection() {
   const t = useT();
   const name = useAppStore((s) => s.project.name);
+  const author = useAppStore((s) => s.project.author ?? '');
   return (
     <Section title={t('section.project')}>
       <label className="block text-sm text-slate-700">
@@ -99,6 +100,16 @@ function ProjectSection() {
           className="mt-0.5 w-full rounded border border-slate-300 px-1.5 py-0.5 text-sm"
           value={name}
           onChange={(e) => state().setProjectName(e.target.value)}
+          onBlur={() => state().endCoalescing()}
+        />
+      </label>
+      <label className="block text-sm text-slate-700">
+        {t('project.author')}
+        <input
+          className="mt-0.5 w-full rounded border border-slate-300 px-1.5 py-0.5 text-sm"
+          value={author}
+          placeholder={t('project.authorHint')}
+          onChange={(e) => state().setProjectAuthor(e.target.value)}
           onBlur={() => state().endCoalescing()}
         />
       </label>
@@ -659,7 +670,7 @@ function BoatClassesSection() {
   );
 }
 
-type NumericParam = Exclude<keyof Params, 'boatsPerBay' | 'orientation' | 'berthTarget' | 'fingerLengths' | 'berthType' | 'boomLengths' | 'waterDepth' | 'pierSeries' | 'pierModuleLengths'>;
+type NumericParam = Exclude<keyof Params, 'boatsPerBay' | 'orientation' | 'berthTarget' | 'fingerProducts' | 'berthType' | 'boomProducts' | 'waterDepth' | 'pierSeries' | 'pierModuleLengths'>;
 
 function ParamField({ name, min, max, step }: { name: NumericParam; min: number; max: number; step?: number }) {
   const t = useT();
@@ -724,7 +735,8 @@ function DockSection() {
   const boatsPerBay = useAppStore((s) => s.project.params.boatsPerBay);
   const orientation = useAppStore((s) => s.project.params.orientation);
   const berthType = useAppStore((s) => s.project.params.berthType);
-  const boomLengths = useAppStore((s) => s.project.params.boomLengths);
+  const boomProducts = useAppStore((s) => s.project.params.boomProducts);
+  const fingerProducts = useAppStore((s) => s.project.params.fingerProducts);
   return (
     <Section title={t('section.dock')}>
       <label className="flex items-center justify-between gap-2 text-sm text-slate-700">
@@ -744,22 +756,23 @@ function DockSection() {
       {berthType === 'sternBuoy' && <ParamField name="buoyDepthFactor" min={0} max={10} step={0.5} />}
       {(berthType === 'yBoom' || berthType === 'mixed') && (
         <>
-          <ParamField name="boomWidth" min={0.1} max={2} step={0.05} />
-          <LengthListField
-            label={t('param.boomLengths')}
-            value={boomLengths}
-            onChange={(v) => state().setParams({ boomLengths: v }, { coalesce: 'param:boomLengths' })}
+          <ProductListField
+            label={t('param.boomProducts')}
+            value={boomProducts}
+            onChange={(v) => state().setParams({ boomProducts: v }, { coalesce: 'param:boomProducts' })}
           />
         </>
       )}
       <PierSeriesField />
-      <ParamField name="fingerWidth" min={0.1} max={5} />
       <ParamField name="fingerLengthRatio" min={0.1} max={1.5} step={0.05} />
-      <LengthListField
-        label={t('param.fingerLengths')}
-        value={useAppStore((s) => s.project.params.fingerLengths)}
-        onChange={(v) => state().setParams({ fingerLengths: v }, { coalesce: 'param:fingerLengths' })}
+      <ProductListField
+        label={t('param.fingerProducts')}
+        value={fingerProducts}
+        placeholder={t('param.fingerProductsEmpty')}
+        onChange={(v) => state().setParams({ fingerProducts: v }, { coalesce: 'param:fingerProducts' })}
       />
+      <p className="text-xs text-slate-500">{t('param.fingerProductsHint')}</p>
+      <ParamField name="fingerWidth" min={0.1} max={5} />
       <div className="flex items-center justify-between gap-2 text-sm text-slate-700">
         <span id="boats-per-bay">{t('param.boatsPerBay')}</span>
         <div className="flex gap-1" role="group" aria-labelledby="boats-per-bay">

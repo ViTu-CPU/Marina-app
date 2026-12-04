@@ -9,6 +9,7 @@ import { buildCsv } from '../export/csv';
 import { formatArea, formatCount, formatLength, formatPercent, formatRatio } from '../format';
 import { calibrateBackground, placeBackground } from '../tools/background';
 import { closesPolygon, siteSnapTargets, snapPoint } from '../tools/snap';
+import { formatProductList, parseProductList } from '../panels/fields';
 
 describe('number formatting (SPEC §3)', () => {
   it('lengths have 1 decimal, areas and counts are integers', () => {
@@ -270,5 +271,19 @@ describe('CSV export (SPEC §8, §10)', () => {
     expect(named).toContain('Project,"Bay, ""north"""');
     // Without a selected layout there is no berth list.
     expect(named).not.toContain('Berth,Pier');
+  });
+});
+
+describe('finger product list as text (D70, D71)', () => {
+  it('parses length × width with an optional boat limit and formats it back', () => {
+    expect(parseProductList('6×0.7; 5x0,35≤5\n12 * 0.7')).toEqual([
+      { length: 5, width: 0.35, maxBoat: 5 },
+      { length: 6, width: 0.7 },
+      { length: 12, width: 0.7 },
+    ]);
+    expect(parseProductList('5×0.35<=5')).toEqual([{ length: 5, width: 0.35, maxBoat: 5 }]);
+    expect(parseProductList('')).toEqual([]);
+    for (const bad of ['6', '6×', '6×0', '6×0.7≤0', '6×0.7≤5≤6', 'a×b']) expect(parseProductList(bad)).toBeNull();
+    expect(formatProductList([{ length: 5, width: 0.35, maxBoat: 5 }, { length: 6, width: 0.7 }])).toBe('5×0.35≤5; 6×0.7');
   });
 });

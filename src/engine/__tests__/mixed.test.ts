@@ -15,27 +15,27 @@ describe('mixed berths: Y-booms for small boats, fingers for large (D51)', () =>
   });
 
   it('two small boats: each between two booms (boom | slot | boom | slot | boom)', () => {
-    // 5 m boats: boom 5 m (≥ 0.8 · 5 = 4 m), 0.4 m wide; slots 2.5 m.
+    // 5 m boats: boom FN500 5 m (≥ 0.8 · 5 = 4 m), 0.35 m wide (D70); slots 2.5 m.
     const bay = mixedPattern.bay([boat('c5'), boat('c5')], 0, P);
     expect(bay.dividers).toHaveLength(3);
     for (const d of bay.dividers) {
       expect(d.kind).toBe('boom');
-      expect(d.s1 - d.s0).toBeCloseTo(0.4, 9);
+      expect(d.s1 - d.s0).toBeCloseTo(0.35, 9);
       expect(d.d1).toBe(5);
     }
     const slots = bay.berths.map((b) => [b.slot.s0, b.slot.s1]).flat();
-    [0.4, 2.9, 3.3, 5.8].forEach((v, i) => expect(slots[i]).toBeCloseTo(v, 9));
-    expect(bay.advance).toBeCloseTo(5.8, 9);
-    expect(bay.footprint).toBeCloseTo(6.2, 9);
+    [0.35, 2.85, 3.2, 5.7].forEach((v, i) => expect(slots[i]).toBeCloseTo(v, 9));
+    expect(bay.advance).toBeCloseTo(5.7, 9);
+    expect(bay.footprint).toBeCloseTo(6.05, 9);
   });
 
   it('a boat too long for a boom: a finger pier bay with standard fingers', () => {
-    // 12 m: 0.8 · 12 = 9.6 m > the longest boom (7 m) → fingers of 10 m, 0.8 m wide, two boats per bay.
+    // 12 m: 0.8 · 12 = 9.6 m > the longest boom (7 m) → FN10000 fingers of 10 m, 0.7 m wide (D70), two boats per bay.
     const bay = mixedPattern.bay([boat('c12'), boat('c12')], 0, P);
     expect(bay.dividers).toHaveLength(2);
     for (const d of bay.dividers) {
       expect(d.kind).toBeUndefined();
-      expect(d.s1 - d.s0).toBeCloseTo(0.8, 9);
+      expect(d.s1 - d.s0).toBeCloseTo(0.7, 9);
       expect(d.d1).toBe(10);
     }
     expect(bay.berths).toHaveLength(2);

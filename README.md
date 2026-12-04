@@ -94,7 +94,7 @@ npx playwright install chromium
 **Inputs**
 - Boat classes: length, beam, colour, and either a target share or a target number of
   berths per class (the generator places at most that many; the shortfall is shown).
-- Dock parameters: pier and finger widths, finger length ratio, one or two boats per bay,
+- Dock parameters: pier width, finger and boom products (length × width), finger length ratio, one or two boats per bay,
   clearances, distance of the first berth from the shore, maximum pier length, pier
   direction (automatic or fixed).
 - Fairway parameters: width factor, minimum width, obstacle clearance.
@@ -175,8 +175,16 @@ fairway in front of every berth, connection to the entrance, pier connected to t
   without a site or layout drawn — the tool can be used for a wave-climate study alone.
 - Water levels from the nearest gauge: FMI mareographs (sea, 1991–2020) or SYKE stations
   (lakes and rivers, last 30 years), extremes and the normal range.
-- Advisory checks against AS 3962-2001 (walkways, fingers, berth width, fairway, entrance,
-  gangway width and slope, depth at the berths, ladders).
+- Printable reports: the layout report (summary with key figures and open items, layout and
+  anchoring plans as drawings, comparison with the cost of every alternative, berths per pier,
+  checks, anchoring, cost estimate, appendix) and the wave report (fetch rays on the map with a
+  close-up, key figures, Hm0 chart against the criteria, wind rose). Berth list as an Excel export.
+- Advisory checks against AS 3962-2001 (walkways and access pontoons, fingers, berth width, fairway,
+  entrance, gangway width and slope, depth at the berths, ladders) and against the California DBW
+  *Layout & Design Guidelines for Marina Berthing Facilities* 2005 (finger width by length, main and
+  marginal walkways, entrance and depths, berth width, design wind pressure, mooring piles, gangways
+  per section and their width). Both are references, not Finnish requirements, and never change the
+  status of an alternative.
 
 **Files**
 - Autosave in the browser; project file export/import (JSON).
@@ -199,9 +207,10 @@ rules.
 | Parameter | Default | Meaning |
 |---|---|---|
 | Main pier width | 3.0 m | |
-| Finger width | 0.8 m | |
-| Finger length ÷ boat length | 0.8 | finger length = 0.8 × length of the longer boat beside it, rounded up to a standard length |
-| Standard finger lengths | 5, 6, 7, 8, 10, 12 m | Marinetek's standard booms and mooring fingers (docs/DECISIONS.md D29, I70); empty = exact 0.8 × boat length |
+| Finger length ÷ boat length | 0.8 | finger length = 0.8 × length of the longer boat beside it, rounded up to a standard product |
+| Finger products (length × width) | 5 × 0.35 (boats ≤ 5 m), 6 × 0.7, 8 × 0.7, 10 × 0.7, 12 × 0.7 m | Marinetek's FN500 boom and standard mooring fingers with their published widths (docs/DECISIONS.md D29, I70, D70, D71); a finger has its product's width; boats too long for every product get a pontoon of the pier series as their finger (e.g. 20 m boat: 16.05 × 2.7 m); empty = exact 0.8 × boat length |
+| Width of special-length fingers | 0.8 m | only fingers that are not a product (SPEC §4 default) |
+| Boom products (Y-boom berths) | 5 × 0.35, 6 × 0.4, 7 × 0.4 m | Marinetek FN500, FN600K, FN700K (D34, D70) |
 | Boats per bay | 2 | two boats between a pair of fingers |
 | Beam clearance | 0.5 m | total extra width per boat; owner's choice (D39). Svenska Båtunionen's Hamnhandboken 2016 gives 0.7–0.8 m, 0.2 m less in a sheltered, cramped harbour |
 | Length clearance | 0.5 m | extra slot length |

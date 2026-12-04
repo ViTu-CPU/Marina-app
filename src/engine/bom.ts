@@ -13,7 +13,7 @@ import { anchorPieceMassKg, groupThousands, installParams } from './anchorChoice
 import type { AnchoringResult, AnchorLine } from './anchoring';
 import { DEFAULT_VAT_PCT, installedPriceVat0, parameter, unitPriceVat0, type PriceList, type Product, type ProductUnit } from './catalog';
 import { distance, distancePointToPolyline } from './geometry';
-import type { CostSettings, Layout, Params, Site } from './model';
+import type { CostSettings, DividerProduct, Layout, Params, Site } from './model';
 import { rowFrame, toLocalRect } from './rows';
 import { EQUIPMENT_DEFAULTS, equipmentPlan, type EquipmentKind, type EquipmentPlan, type EquipmentSpacing } from './equipment';
 import { accessPontoonsOf, DEFAULT_GANGWAY_LENGTH, gangwayPositions, pierPolygon, pierShoreLink, SHORE_TOLERANCE } from './site';
@@ -155,13 +155,25 @@ function closestByWidth(list: PriceList, category: Product['category'], width: n
   return best?.name ?? null;
 }
 
+/**
+ * D70: the width most of the products have (ties: the wider), used to pick the price-list series
+ * when the user has not chosen one; `fallback` for an empty list.
+ */
+export function typicalWidth(products: readonly DividerProduct[], fallback: number): number {
+  const counts = new Map<number, number>();
+  for (const p of products) counts.set(p.width, (counts.get(p.width) ?? 0) + 1);
+  let best: { width: number; n: number } | null = null;
+  for (const [width, n] of counts) if (!best || n > best.n || (n === best.n && width > best.width)) best = { width, n };
+  return best?.width ?? fallback;
+}
+
 export function resolveChoices(list: PriceList, cost: CostSettings, params: Params): ResolvedChoices {
   const vat = parameter(list, 'vat_pct', DEFAULT_VAT_PCT);
   const pick = (chosen: string, category: Product['category'], auto: () => string | null) =>
     chosen && seriesNames(list, category).includes(chosen) ? chosen : auto();
   const pontoonSeries = pick(cost.pontoonSeries, 'pontoon', () => closestByWidth(list, 'pontoon', params.mainPierWidth, vat));
-  const fingerSeries = pick(cost.fingerSeries, 'finger', () => closestByWidth(list, 'finger', params.fingerWidth, vat));
-  const boomSeries = pick(cost.boomSeries ?? '', 'finger', () => closestByWidth(list, 'finger', params.boomWidth, vat));
+  const fingerSeries = pick(cost.fingerSeries, 'finger', () => closestByWidth(list, 'finger', typicalWidth(params.fingerProducts ?? [], params.fingerWidth), vat));
+  const boomSeries = pick(cost.boomSeries ?? '', 'finger', () => closestByWidth(list, 'finger', typicalWidth(params.boomProducts ?? [], 0.4), vat));
   const wanted = params.gangwayLength ?? parameter(list, 'gangway_length_m', 6);
   const gangwaySeries = pick(cost.gangwaySeries, 'gangway', () => {
     let best: { name: string; price: number } | null = null;
@@ -300,15 +312,24 @@ export function costEstimate(input: CostInput): CostEstimate {
 
   // --- Pontoons: main piers and access pontoons --------------------------------------
   const pontoonProducts = choices.pontoonSeries ? seriesOf(list, 'pontoon', choices.pontoonSeries) : [];
+  const pierById = new Map(layout.piers.map((p) => [p.id, p]));
+  /** D70: pontoon fingers are pontoons of the pier series. */
+  const pontoonFingers = layout.fingers.flatMap((f) => {
+    const pier = f.kind === 'pontoon' ? pierById.get(f.pierId) : undefined;
+    if (!pier) return [];
+    const r = toLocalRect(f.shape, rowFrame(pier, 'left'));
+    return [{ id: f.id, length: r.d1 - r.d0, width: r.s1 - r.s0 }];
+  });
   const held = [
     ...layout.piers.map((p) => ({ id: p.id, length: distance(p.start, p.end), width: p.width })),
     ...accessPontoonsOf(site).map((a) => ({ id: a.id, length: distance(a.start, a.end), width: a.width })),
+    ...pontoonFingers,
   ];
   let moduleCount = 0;
   if (pontoonProducts.length === 0) {
     if (held.length > 0) {
       notes.push('No pontoon series in the price list: the pontoons are not priced.');
-      leaveOut('Pontoons of the main piers and access pontoons', Math.round(held.reduce((t, h) => t + h.length, 0) * 10) / 10, 'm', 'No pontoon series in the price list.');
+      leaveOut(pontoonFingers.length > 0 ? 'Pontoons of the main piers, access pontoons and pontoon fingers' : 'Pontoons of the main piers and access pontoons', Math.round(held.reduce((t, h) => t + h.length, 0) * 10) / 10, 'm', 'No pontoon series in the price list.');
     }
   } else {
     const width = pontoonProducts.find((p) => p.widthM !== null)?.widthM;
@@ -341,10 +362,10 @@ export function costEstimate(input: CostInput): CostEstimate {
   const fingerProducts = choices.fingerSeries ? seriesOf(list, 'finger', choices.fingerSeries) : [];
   // Booms of Y-boom berths (D34) from their own series.
   const boomProducts = choices.boomSeries ? seriesOf(list, 'finger', choices.boomSeries) : [];
-  const pierById = new Map(layout.piers.map((p) => [p.id, p]));
   let fingerCount = 0;
   const tooShort = { finger: 0, boom: 0 };
   for (const f of layout.fingers) {
+    if (f.kind === 'pontoon') continue; // priced with the pontoons (D70)
     const pier = pierById.get(f.pierId);
     if (!pier) continue;
     const r = toLocalRect(f.shape, rowFrame(pier, 'left'));
@@ -356,9 +377,10 @@ export function costEstimate(input: CostInput): CostEstimate {
     addQty('fingers', fit.product, 1, `${boom ? 'boom' : 'finger'} ${fmt(needed)} m`);
     fingerCount++;
   }
-  if (layout.fingers.some((f) => f.kind !== 'boom') && fingerProducts.length === 0) {
+  const plainFinger = (f: { kind?: string }) => f.kind !== 'boom' && f.kind !== 'pontoon';
+  if (layout.fingers.some(plainFinger) && fingerProducts.length === 0) {
     notes.push('No finger series in the price list: the fingers are not priced.');
-    leaveOut('Fingers', layout.fingers.filter((f) => f.kind !== 'boom').length, 'pcs', 'No finger series in the price list.');
+    leaveOut('Fingers', layout.fingers.filter(plainFinger).length, 'pcs', 'No finger series in the price list.');
   }
   if (layout.fingers.some((f) => f.kind === 'boom') && boomProducts.length === 0) {
     notes.push('No boom series in the price list: the booms are not priced.');

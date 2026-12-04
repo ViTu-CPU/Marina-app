@@ -460,9 +460,26 @@ export function fillPierRows(pier: PierLike, ctx: FillContext, mix: MixState, op
   return rows;
 }
 
+/** D70: the heavier of two dividers' kinds: pontoon over finger (no kind) over boom. */
+const KIND_RANK = (k: LocalRect['kind']): number => (k === 'pontoon' ? 2 : k === 'boom' ? 0 : 1);
+
 /**
- * Dividers of a run with shared ones merged: a shared divider takes the longer length and
- * the wider extent; it is a finger if either of the two is (D34).
+ * D70: which of two dividers sharing a place is built: the longer one (it serves the longer boat),
+ * on equal length the heavier kind (pontoon, finger, boom; D34: a finger if either is), then the
+ * wider. It is a whole product, so its width is that product's; it lies inside the space the two
+ * bays left for the divider (`dividerGap`), so nothing overlaps.
+ */
+function buildsOver(a: LocalRect, b: LocalRect): boolean {
+  const la = a.d1 - a.d0;
+  const lb = b.d1 - b.d0;
+  if (Math.abs(la - lb) > 1e-9) return la > lb;
+  if (KIND_RANK(a.kind) !== KIND_RANK(b.kind)) return KIND_RANK(a.kind) > KIND_RANK(b.kind);
+  return a.s1 - a.s0 > b.s1 - b.s0 + 1e-9;
+}
+
+/**
+ * Dividers of a run with shared ones merged: of two dividers in one place the one `buildsOver`
+ * picks is kept (D34, D70).
  */
 function mergedDividers(run: PlacedBay[]): LocalRect[] {
   const dividers: LocalRect[] = [];
@@ -471,9 +488,7 @@ function mergedDividers(run: PlacedBay[]): LocalRect[] {
       const last = dividers[dividers.length - 1];
       const placed = shiftRect(d, bay.s);
       if (last && placed.s0 <= last.s1 + 1e-6 && placed.s0 >= last.s0 - 1e-6) {
-        last.s1 = Math.max(last.s1, placed.s1);
-        last.d1 = Math.max(last.d1, placed.d1);
-        if (last.kind !== placed.kind) delete last.kind;
+        if (buildsOver(placed, last)) dividers[dividers.length - 1] = placed;
       } else dividers.push(placed);
     }
   }
@@ -525,7 +540,7 @@ export function rowsToElements(pierId: string, rows: FilledRow[]): PierFill {
           id: `${pierId}-${tag}F${fingerNo}`,
           pierId,
           shape: localRectToPolygon(d, frame).map(roundVec),
-          ...(d.kind === 'boom' ? { kind: 'boom' as const } : {}),
+          ...(d.kind ? { kind: d.kind } : {}),
         });
       }
     }
