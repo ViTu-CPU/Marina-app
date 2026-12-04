@@ -4,7 +4,7 @@
  * neighbouring piers, boats in their class colours, fingers by kind, fairways, site, legend, scale bar,
  * north arrow) and the anchoring plan (chains and anchors by kind). Local metres, north up.
  */
-import type { AnchorLine } from '../../engine/anchoring';
+import type { AnchorLine, FingerPile } from '../../engine/anchoring';
 import { breakwaterProductOf, breakwatersOf } from '../../engine/breakwater';
 import { distance } from '../../engine/geometry';
 import type { BoatClass, Layout, MainPier, Site, Vec2 } from '../../engine/model';
@@ -222,6 +222,8 @@ export interface AnchoringPlanInput {
   site: Site;
   layout: Pick<Layout, 'piers' | 'fingers' | 'berths'>;
   lines: readonly AnchorLine[];
+  /** D72: guide piles and finger end piles. */
+  piles?: readonly FingerPile[];
   language: Language;
   width?: number;
 }
@@ -243,11 +245,13 @@ export function anchoringPlanSvg(input: AnchoringPlanInput): string {
     const [x, y] = [f.x(l.anchor), f.y(l.anchor)];
     out.push(k === 'pile' ? `<circle cx="${n1(x)}" cy="${n1(y)}" r="2.6" fill="${col[k]}"/>` : `<rect x="${n1(x - 2.3)}" y="${n1(y - 2.3)}" width="4.6" height="4.6" fill="${col[k]}"/>`);
   }
+  // D72: guide piles holding pontoons instead of chains, and finger end piles.
+  for (const pile of input.piles ?? []) out.push(`<circle cx="${n1(f.x(pile.at))}" cy="${n1(f.y(pile.at))}" r="3.2" fill="${pile.kind === 'guide' ? COLOUR.chainPile : COLOUR.pier}" stroke="#fff" stroke-width="0.8"/>`);
   out.push(...furniture(f, language));
   const count = (k: 'block' | 'pile' | 'wall') => lines.filter((l) => kind(l) === k).length;
   const items: [string, string][] = [
     [col.block, `${t('plan.block')} (${formatCount(count('block'), language)})`],
-    [col.pile, `${t('plan.pile')} (${formatCount(count('pile'), language)})`],
+    [col.pile, `${t('plan.guidePile')} (${formatCount((input.piles ?? []).filter((x) => x.kind === 'guide').length + count('pile'), language)})`],
     [col.wall, `${t('plan.wall')} (${formatCount(count('wall'), language)})`],
   ];
   let lx = 12;

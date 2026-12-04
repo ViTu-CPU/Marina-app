@@ -81,6 +81,9 @@ export function openItems(input: SummaryInput): OpenItem[] {
     const seabed = model.anchoring.lines.filter((l) => l.fixing === 'seabed' && l.role !== 'buoy');
     const piles = seabed.filter((l) => l.status === 'PILE').length;
     if (piles > 0) items.push({ bad: true, text: fill('summary.piles', { n: n(piles), total: n(seabed.length) }) });
+    // D72: pontoons held by guide piles because no concrete anchor holds them.
+    const guide = model.anchoring.piles.filter((x) => x.kind === 'guide');
+    if (guide.length > 0) items.push({ bad: true, text: fill('summary.guidePiles', { n: n(guide.length), ids: [...new Set(guide.map((x) => x.holdsId))].join(', ') }) });
     const weak = seabed.filter((l) => l.status !== 'PILE' && (l.governing?.anchorFoS ?? Infinity) < 1).length;
     if (weak > 0) items.push({ bad: true, text: fill('summary.weakAnchors', { n: n(weak) }) });
     if (model.estimate.unpriced.length > 0) items.push({ bad: false, text: fill('summary.unpriced', { n: n(model.estimate.unpriced.length), names: model.estimate.unpriced.map((u) => localizeMessage(u.name, language)).join('; ') }) });

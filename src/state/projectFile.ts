@@ -270,6 +270,7 @@ function layout(v: unknown, i: number): Layout {
       width: num(e.width, `${q}.width`),
       locked: bool(e.locked, `${q}.locked`),
       origin: oneOf(e.origin, ['generated', 'manual'] as const, `${q}.origin`),
+      ...(e.superstructureHeight === undefined ? {} : { superstructureHeight: num(e.superstructureHeight, `${q}.superstructureHeight`) }),
     };
   });
   const fingers = arr(o.fingers, `${p}.fingers`).map((item, k): Finger => {
@@ -580,6 +581,10 @@ function anchoring(v: unknown): AnchoringParams {
     pontoonFreeboard: pick('pontoonFreeboard'),
     pontoonDraft: pick('pontoonDraft'),
     lineSpacing: pick('lineSpacing'),
+    // D72: missing in older files: the defaults (more lines before piles; piles on the sides).
+    minLineSpacing: pick('minLineSpacing'),
+    autoLineCount: o.autoLineCount === undefined ? d.autoLineCount : bool(o.autoLineCount, 'anchoring.autoLineCount'),
+    pilePlacement: o.pilePlacement === undefined ? d.pilePlacement : oneOf(o.pilePlacement, ['side', 'centre'] as const, 'anchoring.pilePlacement'),
     splayAngle: pick('splayAngle'),
     chainSafetyFactor: pick('chainSafetyFactor'),
     corrosionAllowance: pick('corrosionAllowance'),
@@ -604,6 +609,7 @@ function anchoring(v: unknown): AnchoringParams {
   };
   if (result.depth <= 0) fail('anchoring.depth must be positive');
   if (result.lineSpacing <= 0) fail('anchoring.lineSpacing must be positive');
+  if (!(result.minLineSpacing > 0)) fail('anchoring.minLineSpacing must be positive');
   if (result.splayAngle < 0 || result.splayAngle > MAX_SPLAY_ANGLE) fail(`anchoring.splayAngle must be between 0 and ${MAX_SPLAY_ANGLE}`);
   if (result.maxAnchorMass <= 0) fail('anchoring.maxAnchorMass must be positive');
   if (result.maxAnchorsPerLine !== 1 && result.maxAnchorsPerLine !== 2) fail('anchoring.maxAnchorsPerLine must be 1 or 2');
