@@ -137,6 +137,9 @@ Avoimet kysymykset omistajalle:
    kapeampi ponttonisarja (esim. 2,4 m), se pitää lisätä omaksi asetuksekseen.
 
 ## Ankkurointi: lisää linjoja, ohjauspaalut vain tarvittaessa (2026-12-03, D72)
+**Tila 2026-12-04: avoinna, ei julkaistu.** PR #11 yhdistettiin mainiin ja julkaistiin ilman D72:ta
+(revert-commit 03211fa); D72 palautettiin kehityshaaraan `claude/gracious-wozniak-vp8fzh` (627ce62).
+Se julkaistaan uudella PR:llä, kun omistaja on päättänyt alla olevat kysymykset.
 Omistaja: *"Ankkurointiratkaisuissa aina kettinki + betoniankkuri/paino oletuksena. Paaluankkurointi on
 toki tosi raskaissa tapauksissa sallittu vaihtoehto, mutta tällöin paalut tulee ponttonin kylkeen tai
 keskelle ponttonia."* Jos 5 t betoniankkuri ei riitä moduulisaumojen linjoille, ohjelma lisää
