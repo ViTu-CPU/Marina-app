@@ -3,6 +3,16 @@
 Notable changes to Marina Layout Planner. Decisions and assumptions behind each change are in
 [docs/DECISIONS.md](docs/DECISIONS.md); earlier changes are in the git history and in DECISIONS.
 
+## 2026-12-13 — Manual design, phase 1 (D73)
+
+### Added
+- **New manual alternative**: an empty alternative to draw piers in; kept when the layouts are
+  generated again and saved in the project file.
+- Drawing a pier snaps its shore end to the shoreline or an access pontoon's edge, its direction
+  square to the edge (or parallel to another pier, or in 5° steps) and its length to whole modules
+  of the pier series; the pier being drawn shows its modules, length and angle.
+- Module joints on every pier, and the modules in the pier panel.
+
 ## 2026-12-03 — Anchoring: more lines first, guide piles only when needed (D72)
 
 ### Changed

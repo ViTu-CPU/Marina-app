@@ -35,6 +35,7 @@ import { generateLayouts, type Diagnostic } from '../engine/generate';
 import { generationIsAsync, startGeneration, type GenerationRun } from './generation';
 import { boundingBox, distance, ensureCounterClockwise, type Box } from '../engine/geometry';
 import { evaluateLayout } from '../engine/layout';
+import { emptyManualLayout, isManual, nextManualId } from '../engine/manual';
 import {
   PROJECT_SCHEMA_VERSION,
   type BackgroundImage,
@@ -293,6 +294,8 @@ export interface AppState {
   setBuiltInPriceList: (list: PriceList | null, error?: string | null) => void;
 
   generate: () => void;
+  /** D73: a new alternative without piers, selected, with the pier tool on. False without a water area. */
+  newManualLayout: () => boolean;
   /** Stops a generation running in the worker (U23); the alternatives stay as they were. */
   cancelGeneration: () => void;
   /** True while the worker computes alternatives (U23). */
@@ -361,6 +364,18 @@ function makeEditContext(): (project: Project) => EditContext {
     }
     return { prepared: cache.prepared, classes: project.boatClasses, params: engineParams(project) };
   };
+}
+
+/**
+ * D73: the generated alternatives and the manual ones of `project`, these evaluated again against
+ * its current site and parameters; ranked together.
+ */
+function keepManual(generated: Layout[], project: Project): Layout[] {
+  const manual = project.layouts.filter(isManual);
+  if (manual.length === 0) return generated;
+  const prepared = prepareSite(project.site, project.params);
+  const params = engineParams(project);
+  return rankLayouts([...generated, ...manual.map((l) => ({ ...evaluateLayout(l, prepared, project.boatClasses, params), score: l.score }))], project.objective);
 }
 
 /** Recompute the derived data of the layouts in a project that was read from a file. */
@@ -523,7 +538,8 @@ export function createAppStore(initial: Project = emptyProject()): StoreApi<AppS
         const apply = (result: ReturnType<typeof generateLayouts>) => {
           get().commit((p) => ({
             ...p,
-            layouts: result.layouts,
+            // D73: the alternatives drawn by hand stay, evaluated against the current inputs.
+            layouts: keepManual(result.layouts, p),
             preferredLayoutId: null,
             generatedFrom: result.layouts.length > 0 ? fingerprint : null,
           }));
@@ -549,6 +565,17 @@ export function createAppStore(initial: Project = emptyProject()): StoreApi<AppS
             set({ generating: false, notice: `Generation failed: ${error instanceof Error ? error.message : String(error)}` });
           },
         );
+      },
+      newManualLayout: () => {
+        const { project } = get();
+        if (project.site.water.length < 3) return false;
+        const ctx = editContext(project);
+        const { id, name } = nextManualId(project.layouts);
+        const layout = emptyManualLayout(id, name, ctx.prepared, ctx.classes, ctx.params);
+        get().commit((p) => ({ ...p, layouts: scoreLayouts([...p.layouts, layout], p.objective) }));
+        set({ selectedLayoutId: id, selection: null });
+        get().setTool('pier');
+        return true;
       },
       cancelGeneration: () => {
         currentRun?.cancel();

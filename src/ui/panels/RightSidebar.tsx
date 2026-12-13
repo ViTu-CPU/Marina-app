@@ -9,7 +9,9 @@ import { pierPolygon } from '../../engine/site';
 import { appStore, useAppStore, type ResultsTab } from '../../state/store';
 import type { StringKey } from '../../i18n';
 import { comparisonRows } from '../compare';
-import { formatCount, formatLength } from '../format';
+import { formatCount, formatLength, modulesText } from '../format';
+import { pierModules } from '../../engine/modules';
+import { isManual } from '../../engine/manual';
 import { useT } from '../useT';
 import { as3962NotesFor, dbw2005NotesFor } from '../as3962Notes';
 import { useCostModel } from '../costModel';
@@ -50,6 +52,16 @@ function Alternatives() {
         </ul>
       )}
       {layouts.length === 0 && diagnostics.length === 0 && <p className="text-sm text-slate-500">{t('results.none')}</p>}
+      <div className="flex items-center gap-2">
+        <Button
+          onClick={() => {
+            if (!state().newManualLayout()) state().setNotice(t('manual.needWater'));
+          }}
+        >
+          {t('manual.new')}
+        </Button>
+        <span className="text-xs text-slate-500">{t('manual.newHint')}</span>
+      </div>
       {layouts.length > 0 && (
         <p className="text-xs text-slate-500" data-testid="feasibility-legend">
           <span className="mr-1 inline-block h-2 w-2 rounded-full bg-red-400" aria-hidden="true" />
@@ -104,7 +116,7 @@ function Alternatives() {
                     {formatCount(l.unreachableRemoved, language)} {t('results.leftOut')}
                   </span>
                 )}
-                {l.modified && <span className="rounded bg-violet-100 px-1.5 py-0.5 text-xs font-medium text-violet-800">{t('results.manuallyEdited')}</span>}
+                {l.modified && !isManual(l) && <span className="rounded bg-violet-100 px-1.5 py-0.5 text-xs font-medium text-violet-800">{t('results.manuallyEdited')}</span>}
               </div>
             </div>
           </li>
@@ -177,6 +189,7 @@ function SelectionPanel({ layout }: { layout: Layout }) {
   );
 
   let body = <p className="text-sm text-slate-500">{t('selection.none')}</p>;
+  const moduleLengths = useAppStore((s) => s.project.params.pierModuleLengths);
   const pier = selection?.kind === 'pier' ? layout.piers.find((p) => p.id === selection.id) : undefined;
   const berth = selection?.kind === 'berth' ? layout.berths.find((b) => b.id === selection.id) : undefined;
   if (pier) {
@@ -196,6 +209,14 @@ function SelectionPanel({ layout }: { layout: Layout }) {
             onChange={(length) => state().setPierLength(layout.id, pier.id, length, { coalesce: `pier-length:${pier.id}` })}
           />
         )}
+        {moduleLengths.length > 0 &&
+          (() => {
+            // D73: the modules of the pier series it is built from.
+            const modules = pierModules(pierAxis(pier).length, moduleLengths);
+            const total = modules.reduce((a, b) => a + b, 0);
+            const exact = Math.abs(total - pierAxis(pier).length) <= 0.05;
+            return row(t('selection.modules'), modules.length === 0 ? '–' : `${modulesText(modules, language)}${exact ? '' : ` (${t('selection.notModular')})`}`);
+          })()}
         {pier.locked ? (
           row(t('selection.width'), `${formatLength(pier.width, language)} m`)
         ) : (

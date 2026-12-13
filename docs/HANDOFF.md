@@ -155,6 +155,13 @@ Avoimet kysymykset omistajalle (D72):
 2. Onko 2 m sopiva tihein kiinnityskohtien väli, vai pitääkö ohjelman ennen paaluja tiivistää
    (esim. 1 m) tai sallia 2 painoa linjaa kohden?
 
+## Käsin suunnittelu, vaihe 1 (2026-12-13, D73)
+"New manual alternative" luo tyhjän vaihtoehdon (M1, M2 …), johon laiturit piirretään. Piirrossa
+alkupää tarttuu rantaan tai kulkulaiturin reunaan, suunta kohtisuoraan / toisen laiturin suuntaan /
+5°:n askelin ja pituus moduuliyhdistelmiin. Moduulisaumat näkyvät. Generointi säilyttää käsin tehdyt
+vaihtoehdot. Koodi: `engine/manual.ts`, `ui/tools/pierSnap.ts`. Seuraavaksi vaihe 3 ("Optimize
+berths" piirretyille laitureille) ja vaihe 2 (laiturikohtainen sarja/leveys).
+
 ## Jatkotoimet, ehdotettu järjestys
 1. **Yhdistä PR #2 ja kokeile oikeat haut selaimessa**: avovesimatkat (Overpass), vedenkorkeudet
    (FMI/SYKE) ja tuulidata (Open-Meteo), esim. Iisalmi ja Helsinki. Overpassia ei voitu testata

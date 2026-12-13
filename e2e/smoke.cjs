@@ -475,6 +475,51 @@ async function waitForServer() {
       await page.screenshot({ path: path.join(outDir, 'add-pier.png') });
     });
 
+    await step('manual alternative: a pier drawn from the access pontoon snaps to its edge, square to it, and to whole modules (D73)', async () => {
+      let s = await state();
+      const before = s.selectedLayoutId;
+      await page.getByRole('button', { name: 'New manual alternative', exact: true }).click();
+      s = await state();
+      assert.equal(s.selectedLayoutId, 'M1');
+      assert.equal(s.tool, 'pier');
+      const pontoon = s.project.site.accessPontoons[0];
+      const edge = Math.max(pontoon.start.y, pontoon.end.y) + pontoon.width / 2;
+      // Near the outer edge, then 37 m out and a little askew: square to the edge, 19.9 + 16.05 = 35.95 m.
+      const q0 = toScreen(s, { x: 120, y: edge + 0.4 });
+      await page.mouse.click(q0.x, q0.y);
+      const q1 = toScreen(s, { x: 121.2, y: edge + 37 });
+      await page.mouse.move(q1.x, q1.y);
+      await page.screenshot({ path: path.join(outDir, 'manual-pier-preview.png') });
+      await page.mouse.click(q1.x, q1.y);
+      s = await state();
+      const [pier] = s.project.layouts.find((l) => l.id === 'M1').piers;
+      assert.ok(pier, 'pier drawn');
+      // The pontoon was drawn by mouse and is a little askew: on its outer edge (1 cm), square to it, 35.95 m long.
+      const u = { x: pontoon.end.x - pontoon.start.x, y: pontoon.end.y - pontoon.start.y };
+      const ul = Math.hypot(u.x, u.y);
+      const off = ((pier.start.x - pontoon.start.x) * -u.y + (pier.start.y - pontoon.start.y) * u.x) / ul;
+      assert.ok(Math.abs(Math.abs(off) - pontoon.width / 2) < 0.01, `start ${off} m off the centreline`);
+      const d = { x: pier.end.x - pier.start.x, y: pier.end.y - pier.start.y };
+      const len = Math.hypot(d.x, d.y);
+      assert.ok(Math.abs((d.x * u.x + d.y * u.y) / (len * ul)) < 1e-3, 'square to the edge');
+      assert.ok(Math.abs(len - 35.95) < 0.01, `length ${len}`);
+      assert.match(await page.getByText('Modules (m)', { exact: true }).locator('xpath=following-sibling::*').first().textContent(), /^19\.9 \+ 16\.05$/);
+      await page.getByRole('button', { name: 'Fill left side', exact: true }).click();
+      s = await state();
+      assert.ok(s.project.layouts.find((l) => l.id === 'M1').berths.length > 0);
+      await page.screenshot({ path: path.join(outDir, 'manual-pier.png') });
+      // Back to the generated alternative for the next steps.
+      await page.evaluate(() => {
+        const st = window.__marina.getState();
+        st.undo();
+        st.undo();
+        st.undo();
+      });
+      s = await state();
+      assert.ok(!s.project.layouts.some((l) => l.id === 'M1'));
+      await page.evaluate((id) => window.__marina.getState().selectLayout(id), s.project.layouts.some((l) => l.id === before) ? before : s.project.layouts[0].id);
+    });
+
     await step('anchoring plan and cost estimate from the built-in price list; legend and grouped warnings; BOM and price list export (D23, D24, U21, U22)', async () => {
       await page.getByRole('combobox', { name: 'Load example' }).selectOption('rectBasin');
       await generate();
