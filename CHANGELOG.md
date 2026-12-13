@@ -3,6 +3,13 @@
 Notable changes to Marina Layout Planner. Decisions and assumptions behind each change are in
 [docs/DECISIONS.md](docs/DECISIONS.md); earlier changes are in the git history and in DECISIONS.
 
+## 2026-12-13 — Manual design, phase 3 (D74)
+
+### Added
+- **Optimize berths** (Selection panel, for a layout with piers): fills every side of the piers
+  again as new manual alternatives — the most metres of boats, and the largest boat class that fits
+  each side — ranked by the project's objective. The piers stay where they are.
+
 ## 2026-12-13 — Manual design, phase 1 (D73)
 
 ### Added

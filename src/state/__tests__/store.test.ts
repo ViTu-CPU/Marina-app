@@ -395,3 +395,31 @@ describe('manual alternative (D73)', () => {
     if (back.ok) expect(back.project.layouts.find((l) => l.id === 'M1')).toMatchObject({ strategy: 'Manual', name: 'Manual 1', piers: [{ id: 'P1' }] });
   });
 });
+
+describe('optimize berths (D74)', () => {
+  it('adds ranked manual alternatives with the piers of the selected one; one undo step', () => {
+    const store = demoStore();
+    store.getState().newManualLayout();
+    store.getState().addDraftPoint({ x: 50, y: 0 }, 0.5);
+    store.getState().addDraftPoint({ x: 50, y: 59.7 }, 0.5);
+    store.getState().newManualLayout();
+    const before = store.getState().project.layouts.length;
+    const n = store.getState().optimizeBerths('M1');
+    expect(n).toBeGreaterThan(0);
+    const s = store.getState();
+    expect(s.project.layouts).toHaveLength(before + n);
+    const added = s.project.layouts.filter((l) => l.name.startsWith('Manual 1 · '));
+    expect(added).toHaveLength(n);
+    expect(added.map((l) => l.id)).not.toContain('M2');
+    for (const l of added) {
+      expect(l.strategy).toBe('Manual');
+      expect(l.piers).toEqual(s.project.layouts.find((x) => x.id === 'M1')!.piers);
+      expect(l.stats.totalBerths).toBeGreaterThan(0);
+    }
+    expect(added.map((l) => l.id)).toContain(s.selectedLayoutId);
+    store.getState().undo();
+    expect(store.getState().project.layouts).toHaveLength(before);
+    // An alternative without piers has nothing to optimize.
+    expect(store.getState().optimizeBerths('M2')).toBe(0);
+  });
+});

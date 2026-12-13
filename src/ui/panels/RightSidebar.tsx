@@ -292,6 +292,19 @@ function SelectionPanel({ layout }: { layout: Layout }) {
         </Button>
         {tool === 'pier' && <span className="text-xs text-slate-600">{t('hint.pier')}</span>}
       </div>
+      {layout.piers.length > 0 && (
+        <div className="flex items-center gap-2">
+          <Button
+            onClick={() => {
+              const n = state().optimizeBerths(layout.id);
+              state().setNotice(t(n > 1 ? 'optimize.done' : n === 1 ? 'optimize.doneOne' : 'optimize.none').replace('{n}', formatCount(n, language)));
+            }}
+          >
+            {t('optimize.button')}
+          </Button>
+          <span className="text-xs text-slate-600">{t('optimize.hint')}</span>
+        </div>
+      )}
     </Section>
   );
 }

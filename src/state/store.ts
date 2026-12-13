@@ -36,6 +36,7 @@ import { generationIsAsync, startGeneration, type GenerationRun } from './genera
 import { boundingBox, distance, ensureCounterClockwise, type Box } from '../engine/geometry';
 import { evaluateLayout } from '../engine/layout';
 import { emptyManualLayout, isManual, nextManualId } from '../engine/manual';
+import { BERTH_RULE_NAME, BERTH_RULES, optimizeBerths } from '../engine/optimizeBerths';
 import {
   PROJECT_SCHEMA_VERSION,
   type BackgroundImage,
@@ -296,6 +297,8 @@ export interface AppState {
   generate: () => void;
   /** D73: a new alternative without piers, selected, with the pier tool on. False without a water area. */
   newManualLayout: () => boolean;
+  /** D74: new manual alternatives with the piers of `layoutId` and their berths filled by each rule; the best is selected. Their count. */
+  optimizeBerths: (layoutId: string) => number;
   /** Stops a generation running in the worker (U23); the alternatives stay as they were. */
   cancelGeneration: () => void;
   /** True while the worker computes alternatives (U23). */
@@ -576,6 +579,22 @@ export function createAppStore(initial: Project = emptyProject()): StoreApi<AppS
         set({ selectedLayoutId: id, selection: null });
         get().setTool('pier');
         return true;
+      },
+      optimizeBerths: (layoutId) => {
+        const { project } = get();
+        const layout = project.layouts.find((l) => l.id === layoutId);
+        if (!layout || layout.piers.length === 0) return 0;
+        const taken: { id: string }[] = [...project.layouts];
+        const ids = BERTH_RULES.map(() => {
+          const { id } = nextManualId(taken);
+          taken.push({ id });
+          return id;
+        });
+        const plans = optimizeBerths(layout, editContext(project), project.objective, (i) => ids[i]!, (rule) => `${layout.name} · ${BERTH_RULE_NAME[rule]}`);
+        if (plans.length === 0) return 0;
+        get().commit((p) => ({ ...p, layouts: scoreLayouts([...p.layouts, ...plans.map((x) => x.layout)], p.objective) }));
+        set({ selectedLayoutId: plans[0]!.layout.id, selection: null });
+        return plans.length;
       },
       cancelGeneration: () => {
         currentRun?.cancel();

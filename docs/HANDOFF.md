@@ -159,8 +159,14 @@ Avoimet kysymykset omistajalle (D72):
 "New manual alternative" luo tyhjän vaihtoehdon (M1, M2 …), johon laiturit piirretään. Piirrossa
 alkupää tarttuu rantaan tai kulkulaiturin reunaan, suunta kohtisuoraan / toisen laiturin suuntaan /
 5°:n askelin ja pituus moduuliyhdistelmiin. Moduulisaumat näkyvät. Generointi säilyttää käsin tehdyt
-vaihtoehdot. Koodi: `engine/manual.ts`, `ui/tools/pierSnap.ts`. Seuraavaksi vaihe 3 ("Optimize
-berths" piirretyille laitureille) ja vaihe 2 (laiturikohtainen sarja/leveys).
+vaihtoehdot. Koodi: `engine/manual.ts`, `ui/tools/pierSnap.ts`.
+
+## Käsin suunnittelu, vaihe 3 (2026-12-13, D74)
+"Optimize berths" (Selection-paneeli) täyttää laitureiden kaikki sivut uudelleen uusiksi käsin
+tehdyiksi vaihtoehdoiksi: eniten venemetrejä ja suurin mahtuva veneluokka sivua kohden; järjestys
+tavoitteen mukaan, samat paikat karsitaan. Laiturit eivät liiku. Koodi: `engine/optimizeBerths.ts`,
+`sideFill` (`engine/edit.ts`). Ahne täyttö laituri kerrallaan on heuristiikka, ei todistettu optimi.
+Seuraavaksi vaihe 2 (laiturikohtainen sarja/leveys, esim. Merin leveä lautta).
 
 ## Jatkotoimet, ehdotettu järjestys
 1. **Yhdistä PR #2 ja kokeile oikeat haut selaimessa**: avovesimatkat (Overpass), vedenkorkeudet

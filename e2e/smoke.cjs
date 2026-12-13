@@ -475,7 +475,7 @@ async function waitForServer() {
       await page.screenshot({ path: path.join(outDir, 'add-pier.png') });
     });
 
-    await step('manual alternative: a pier drawn from the access pontoon snaps to its edge, square to it, and to whole modules (D73)', async () => {
+    await step('manual alternative: a pier drawn from the access pontoon snaps to its edge, square to it, and to whole modules (D73); its berths optimized (D74)', async () => {
       let s = await state();
       const before = s.selectedLayoutId;
       await page.getByRole('button', { name: 'New manual alternative', exact: true }).click();
@@ -508,9 +508,19 @@ async function waitForServer() {
       s = await state();
       assert.ok(s.project.layouts.find((l) => l.id === 'M1').berths.length > 0);
       await page.screenshot({ path: path.join(outDir, 'manual-pier.png') });
+      // D74: optimize the berths of the drawn pier: new manual alternatives, the best selected.
+      await page.getByRole('button', { name: 'Optimize berths', exact: true }).click();
+      s = await state();
+      const optimized = s.project.layouts.filter((l) => l.name.startsWith('Manual 1 · '));
+      assert.ok(optimized.length >= 1, 'optimized alternatives');
+      assert.ok(optimized.some((l) => l.id === s.selectedLayoutId));
+      for (const l of optimized) assert.equal(l.strategy, 'Manual');
+      assert.ok(optimized.every((l) => l.berths.filter((b) => !b.removed).length >= s.project.layouts.find((x) => x.id === 'M1').berths.filter((b) => !b.removed).length));
+      await page.screenshot({ path: path.join(outDir, 'manual-optimized.png') });
       // Back to the generated alternative for the next steps.
       await page.evaluate(() => {
         const st = window.__marina.getState();
+        st.undo();
         st.undo();
         st.undo();
         st.undo();

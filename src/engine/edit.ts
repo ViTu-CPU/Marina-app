@@ -96,6 +96,8 @@ export interface FillSideOptions {
   emptyLength: number;
   /** Berth type of the new row (D34); the project's type when missing. */
   berthType?: BerthType;
+  /** D73: only boat classes up to this length (with the mix); the row is then as deep as the longest of them needs. */
+  maxBoatLength?: number;
 }
 
 /**
@@ -108,15 +110,25 @@ export interface FillSideOptions {
  * counts are not applied as limits here: the user asked for this side to be filled.
  */
 export function fillPierSide(layout: Layout, pierId: string, side: PierSide, options: FillSideOptions, ctx: EditContext): Layout {
+  const filled = sideFill(layout, pierId, side, options, ctx);
+  return filled ? reevaluate({ ...layout, ...filled }, ctx) : layout;
+}
+
+/**
+ * The berths and fingers of the layout with one side of a pier filled again (see fillPierSide),
+ * without evaluating the layout; null when nothing can be filled (no such pier or class).
+ */
+export function sideFill(layout: Pick<Layout, 'piers' | 'berths' | 'fingers'>, pierId: string, side: PierSide, options: FillSideOptions, ctx: EditContext): { berths: Berth[]; fingers: Finger[] } | null {
   const pier = layout.piers.find((p) => p.id === pierId);
-  if (!pier) return layout;
+  if (!pier) return null;
+  const limit = options.maxBoatLength ?? Infinity;
   const mixed = mixClasses(ctx.classes, ctx.params);
   const chosen = options.classId === null ? null : mixed.find((c) => c.id === options.classId);
-  if (options.classId !== null && !chosen) return layout;
-  const classes = chosen ? [{ ...chosen, share: 1 }] : mixed;
+  if (options.classId !== null && !chosen) return null;
+  const classes = chosen ? [{ ...chosen, share: 1 }] : mixed.filter((c) => c.length <= limit + 1e-9);
   const pattern = patternFor(options.berthType ?? ctx.params.berthType);
   const design = rowDesign(classes, ctx.params, pattern);
-  if (!design) return layout;
+  if (!design) return null;
 
   const berths = layout.berths.filter((b) => !(b.pierId === pierId && b.side === side));
   const fingers = layout.fingers.filter((f) => !(f.pierId === pierId && fingerOnSide(f, pier, side)));
@@ -154,7 +166,7 @@ export function fillPierSide(layout: Layout, pierId: string, side: PierSide, opt
     rowStart: Math.max(0, options.emptyLength),
   });
   const added = keepNeighbourFairways(rowsToElements(pier.id, rows), pier, side, { ...layout, berths, fingers }, ctx);
-  return reevaluate({ ...layout, berths: [...berths, ...added.berths], fingers: [...fingers, ...added.fingers] }, ctx);
+  return { berths: [...berths, ...added.berths], fingers: [...fingers, ...added.fingers] };
 }
 
 /**
@@ -166,7 +178,7 @@ function keepNeighbourFairways(
   added: { berths: Berth[]; fingers: Finger[] },
   pier: MainPier,
   side: PierSide,
-  rest: Layout,
+  rest: Pick<Layout, 'piers' | 'berths' | 'fingers'>,
   ctx: EditContext,
 ): { berths: Berth[]; fingers: Finger[] } {
   const corridors: { shape: Polygon; box: Box }[] = [];
