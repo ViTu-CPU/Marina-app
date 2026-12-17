@@ -152,7 +152,7 @@ export function buildReportHtml(input: ReportInput): string {
         values: cell((m) => {
           const seabed = m.anchoring.lines.filter((l) => l.fixing === 'seabed' && l.role !== 'buoy');
           const guide = m.anchoring.piles.filter((x) => x.kind === 'guide').length;
-          return `${formatCount(seabed.filter((l) => l.status === 'PILE').length, language)} / ${formatCount(seabed.length, language)}${guide > 0 ? ` · ${t('compare.guidePiles').replace('{n}', formatCount(guide, language))}` : ''}`;
+          return `${formatCount(seabed.filter((l) => l.status !== 'OK').length, language)} / ${formatCount(seabed.length, language)}${guide > 0 ? ` · ${t('compare.guidePiles').replace('{n}', formatCount(guide, language))}` : ''}`;
         }),
         best: [],
       },
@@ -292,7 +292,7 @@ export function buildReportHtml(input: ReportInput): string {
           : []),
         ...sum((l) => name(l.chainId), (l) => l.chainLength).map(([n, m]): [string, string] => [`${t('anchoring.chains')}: ${n}`, `${formatLength(m, language)} m`]),
         ...sum(
-          (l) => (l.status === 'PILE' && !l.anchorId ? t('anchoring.pileAnchor') : name(l.anchorId)),
+          (l) => (l.status === 'INSUFFICIENT' ? t('anchoring.insufficientAnchor') : l.status === 'PILE' && !l.anchorId ? t('anchoring.pileAnchor') : name(l.anchorId)),
           (l) => l.anchorCount,
           anchoring.lines.filter((l) => l.fixing === 'seabed'),
         ).map(([n, c]): [string, string] => [`${t('anchoring.anchors')}: ${n}`, formatCount(c, language)]),
@@ -331,7 +331,7 @@ export function buildReportHtml(input: ReportInput): string {
           const worst = own.reduce<(typeof own)[number] | null>((w, l) => (!w || (l.governing?.anchorFoS ?? Infinity) < (w.governing?.anchorFoS ?? Infinity) ? l : w), null);
           const g = worst?.governing ?? null;
           const masses = own.map((l) => l.requiredAnchorKg).filter((x) => Number.isFinite(x));
-          const piles = own.filter((l) => l.status === 'PILE').length;
+          const piles = own.filter((l) => l.status !== 'OK').length;
           const guide = anchoring.piles.filter((x) => x.kind === 'guide' && x.holdsId === pl.id).length;
           return [
             esc(pl.id),

@@ -9,7 +9,8 @@
  * applies to every pontoon and the anchor holds by friction only. The friction model asks for many
  * times the drawing's 3 200 kg, as the spec's own Appendix B note says for 10 t anchors ("the tool
  * does not hide this difference"). Since D72 the tool adds lines (blocks of at most 5 t) instead of
- * heavier anchors, and with the line count fixed holds the pontoon by guide piles.
+ * heavier anchors, and with the line count fixed holds the pontoon by guide piles. Since D75 guide piles
+ * come only when the user allows them (Anchoring system); by default the failing lines are marked insufficient.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -44,7 +45,7 @@ const plan = (over: Partial<AnchoringParams> = {}) =>
   });
 
 const seabedLines = (p: ReturnType<typeof plan>) => p.lines.filter((l) => l.fixing === 'seabed');
-const totalMass = (p: ReturnType<typeof plan>) => seabedLines(p).reduce((a, l) => a + l.requiredAnchorKg * l.anchorCount, 0);
+const totalMass = (p: ReturnType<typeof plan>) => seabedLines(p).reduce((a, l) => a + l.requiredAnchorKg, 0);
 /** The drawing: 20 anchors of 3 200 kg. */
 const DRAWING_KG = 20 * 3200;
 
@@ -73,8 +74,17 @@ describe('reference drawing, Iisalmi (I102, D64, D72)', () => {
     expect(r.issues.map((i) => i.code)).toContain('LINES_ADDED');
   });
 
-  it('with the line count fixed it is held by guide piles on its sides instead of chains (D72)', () => {
+  it('with the line count fixed and chains only (default, D75) the failing lines are marked insufficient, not replaced', () => {
     const fixed = plan({ autoLineCount: false });
+    expect(fixed.piles).toHaveLength(0);
+    expect(seabedLines(fixed)).toHaveLength(20);
+    expect(seabedLines(fixed).some((l) => l.status === 'INSUFFICIENT' && l.anchorId === null)).toBe(true);
+    expect(fixed.issues.map((i) => i.code)).toContain('CHAIN_INSUFFICIENT');
+    expect(fixed.issues.map((i) => i.code)).not.toContain('GUIDE_PILES');
+  });
+
+  it('with the line count fixed and guide piles allowed it is held by guide piles on its sides instead of chains (D72, D75)', () => {
+    const fixed = plan({ autoLineCount: false, anchorSystem: 'chainOrPiles' });
     expect(seabedLines(fixed)).toHaveLength(0);
     expect(fixed.piles.length).toBeGreaterThanOrEqual(2);
     expect(fixed.piles.every((x) => x.kind === 'guide' && x.placement === 'side' && x.holdsId === 'P1')).toBe(true);

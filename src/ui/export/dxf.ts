@@ -314,6 +314,9 @@ export function buildDxf(input: DxfInput): string {
       } else if (l.status === 'PILE') {
         // D64: a pile anchor at the end of the chain.
         e.text('ANCHORS', l.anchor, 0.8, 'PILE ANCHOR');
+      } else if (l.status === 'INSUFFICIENT') {
+        // D75: chains with concrete anchors do not hold the line.
+        e.text('ANCHORS', l.anchor, 0.8, 'ANCHOR TO BE DESIGNED');
       }
     }
   }

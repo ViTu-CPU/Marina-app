@@ -566,9 +566,17 @@ async function waitForServer() {
       await page.getByRole('button', { name: '▾ Legend', exact: true }).click();
       const bomText = await page.getByTestId('bom-lines').textContent();
       for (const name of ['Turvaporras', 'Pelastusvälinepylväs', 'Sähköpylväs RM Platinum 4×16A + vesi']) assert.ok(bomText.includes(name), name);
-      // D64, D72: the spec's required text, the status and the unpriced guide piles (no 5 t anchor holds the demo's piers on clay even every 2 m).
+      // D64, D75: the spec's required text and the status: no single 5 t anchor holds the demo's piers on clay even every 2 m, so 2 in tandem.
       assert.match(await page.getByTestId('mooring-disclaimer').textContent(), /^Preliminary sizing\. Does not replace the designer's calculation/);
-      assert.match(await page.getByTestId('anchoring-status').textContent(), /^Anchoring status\d+ lines with concrete anchors, \d+ with pile anchors; \d+ guide piles hold P\d/);
+      assert.match(await page.getByTestId('anchoring-status').textContent(), /^Anchoring status[\d,]+ lines with concrete anchors, \d+ with pile anchors$/);
+      assert.equal(await page.getByTestId('anchor-system').inputValue(), 'chain');
+      // D72, D75: guide piles (unpriced) only when the user allows them and tandem is off.
+      const anchoringParams = page.locator('summary', { hasText: /^Anchoring parameters$/ });
+      await anchoringParams.click();
+      await page.getByTestId('anchor-system').selectOption('chainOrPiles');
+      await page.getByTestId('anchors-per-line').selectOption('1');
+      await anchoringParams.click();
+      assert.match(await page.getByTestId('anchoring-status').textContent(), /^Anchoring status[\d,]+ lines with concrete anchors, \d+ with pile anchors; \d+ guide piles hold P\d/);
       assert.match(await page.getByTestId('unpriced-items').textContent(), /Guide piles with pile guides \(G\d+\) – length and section by geotechnical design/);
       // Grouped warnings (U21): one row for the guide piles of the many piers, expandable.
       const groupToggle = page.getByTestId('anchoring-issues').getByRole('button', { name: /similar – show all$/ }).first();

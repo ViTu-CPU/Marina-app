@@ -183,9 +183,19 @@ describe('app shell (SPEC §8)', () => {
     // D62: the totals say what they leave out.
     expect(screen.getByText(/^Total VAT 0 % \(excludes \d+ unpriced items?, see list\)$/)).toBeTruthy();
     expect(screen.getByText('Anchor lines')).toBeTruthy();
-    // D72: no concrete anchor holds the demo's piers on clay even with lines every 2 m: guide piles.
-    expect(screen.getByTestId('anchoring-status').textContent).toMatch(/^Anchoring status\d+ lines with concrete anchors, \d+ with pile anchors; \d+ guide piles hold P\d/);
+    // D75: one 5 t anchor does not hold the demo's piers on clay even with lines every 2 m: 2 in tandem, no guide piles.
+    expect(screen.getByTestId('anchoring-status').textContent).toMatch(/^Anchoring status[\d,]+ lines with concrete anchors, \d+ with pile anchors$/);
+    expect(screen.getByTestId('unpriced-items').textContent).toMatch(/Crane barge for [\d,]+ anchors heavier than 3 000 kg/);
+    expect((screen.getByTestId('anchor-system') as HTMLSelectElement).value).toBe('chain');
+    // Guide piles when the user allows them and turns tandem off (D72 case).
+    fireEvent.change(screen.getByTestId('anchor-system'), { target: { value: 'chainOrPiles' } });
+    expect(appStore.getState().project.anchoring.anchorSystem).toBe('chainOrPiles');
+    act(() => appStore.getState().setAnchoring({ maxAnchorsPerLine: 1 }));
+    expect(screen.getByTestId('anchoring-status').textContent).toMatch(/; \d+ guide piles hold P\d/);
     expect(screen.getByTestId('unpriced-items').textContent).toMatch(/Guide piles with pile guides \(G\d+\) – length and section by geotechnical design/);
+    act(() => appStore.getState().undo());
+    act(() => appStore.getState().undo());
+    expect(appStore.getState().project.anchoring.anchorSystem).toBe('chain');
     // D64: the spec's required text in the result view.
     expect(screen.getByTestId('mooring-disclaimer').textContent).toBe("Preliminary sizing. Does not replace the designer's calculation, a geotechnical survey or the manufacturer's (e.g. Seaflex/JFlex) design. Ice loads are not designed.");
     // Choosing another pontoon series changes the project's choice (one undo step).

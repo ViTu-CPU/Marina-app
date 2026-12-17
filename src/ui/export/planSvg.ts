@@ -237,8 +237,8 @@ export function anchoringPlanSvg(input: AnchoringPlanInput): string {
   const out: string[] = siteParts(f, site);
   for (const fi of layout.fingers) out.push(polygon(f, fi.shape, `fill="${COLOUR.finger}"`));
   for (const p of layout.piers) out.push(polygon(f, pierPolygon(p.start, p.end, p.width), `fill="${COLOUR.pier}"`));
-  const kind = (l: AnchorLine) => (l.fixing === 'wall' ? 'wall' : l.status === 'PILE' ? 'pile' : 'block');
-  const col = { block: COLOUR.chainBlock, pile: COLOUR.chainPile, wall: COLOUR.chainWall } as const;
+  const kind = (l: AnchorLine) => (l.fixing === 'wall' ? 'wall' : l.status === 'PILE' ? 'pile' : l.status === 'INSUFFICIENT' ? 'short' : 'block');
+  const col = { block: COLOUR.chainBlock, pile: COLOUR.chainPile, short: COLOUR.chainPile, wall: COLOUR.chainWall } as const;
   for (const l of lines) {
     const k = kind(l);
     out.push(`<line x1="${n1(f.x(l.fix))}" y1="${n1(f.y(l.fix))}" x2="${n1(f.x(l.anchor))}" y2="${n1(f.y(l.anchor))}" stroke="${col[k]}" stroke-width="0.9" stroke-opacity="0.8"/>`);
@@ -248,9 +248,10 @@ export function anchoringPlanSvg(input: AnchoringPlanInput): string {
   // D72: guide piles holding pontoons instead of chains, and finger end piles.
   for (const pile of input.piles ?? []) out.push(`<circle cx="${n1(f.x(pile.at))}" cy="${n1(f.y(pile.at))}" r="3.2" fill="${pile.kind === 'guide' ? COLOUR.chainPile : COLOUR.pier}" stroke="#fff" stroke-width="0.8"/>`);
   out.push(...furniture(f, language));
-  const count = (k: 'block' | 'pile' | 'wall') => lines.filter((l) => kind(l) === k).length;
+  const count = (k: 'block' | 'pile' | 'short' | 'wall') => lines.filter((l) => kind(l) === k).length;
   const items: [string, string][] = [
     [col.block, `${t('plan.block')} (${formatCount(count('block'), language)})`],
+    ...(count('short') > 0 ? [[col.short, `${t('plan.insufficient')} (${formatCount(count('short'), language)})`] as [string, string]] : []),
     [col.pile, `${t('plan.guidePile')} (${formatCount((input.piles ?? []).filter((x) => x.kind === 'guide').length + count('pile'), language)})`],
     [col.wall, `${t('plan.wall')} (${formatCount(count('wall'), language)})`],
   ];

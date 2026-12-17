@@ -74,11 +74,27 @@ const RULES: Rule[] = [
 
   // --- Anchoring (anchoring.ts, mooring.ts) -------------------------------------------------
   // D72: lines added between the module joints, and guide piles where no concrete anchor holds.
-  [/^(\S+): (\d+) anchor lines from (\d+) stations about ([\d.]+) m apart \(more than at the module joints\), so that each concrete anchor is at most ([\d  ]+) kg \(D72\)\.$/, (id, n, st, sp, max) => `${id}: ${n} ankkurilinjaa ${st} kiinnityskohdasta noin ${sp} m välein (enemmän kuin moduulisaumoissa), jotta jokainen betoniankkuri on enintään ${max} kg (D72).`],
+  [/^(\S+): (\d+) anchor lines from (\d+) stations about ([\d.]+) m apart \(more than at the module joints\), so that each concrete anchor is at most ([\d  ]+) kg( with 2 anchors in tandem on each line)? \(D72\)\.$/, (id, n, st, sp, max, tandem) => `${id}: ${n} ankkurilinjaa ${st} kiinnityskohdasta noin ${sp} m välein (enemmän kuin moduulisaumoissa), jotta jokainen betoniankkuri on enintään ${max} kg${tandem ? ', ja jokaisella linjalla on kaksi painoa peräkkäin' : ''} (D72).`],
   [
-    /^(\S+): no concrete anchor of at most ([\d  ]+) kg holds its chains( even with lines every ([\d.]+) m)? \(worst (\S+): (.+)\)\. It is held by (\d+) guide piles (in pile guides on its sides|through mooring wells along its middle) instead of chains, ([\d.]+) kN each( → pile guide (\S+))? \(ULS ([\d.]+) kN\)\. Pile length and section by geotechnical design\.$/,
-    (id, max, even, sp, w, why, n, where, kn, _g, guide, uls) =>
-      `${id}: mikään enintään ${max} kg:n betoniankkuri ei pidä sen ketjuja${even ? ` edes ${sp} m linjavälillä` : ''} (pahin ${w}: ${fiAnchorReason(why)}). Sitä pitää ketjujen sijaan ${n} ohjauspaalua ${where.startsWith('in pile guides') ? 'paaluohjaimissa sen kyljillä' : 'kiinnityskaivojen läpi sen keskilinjalla'}, ${kn} kN kukin${guide ? ` → paaluohjain ${guide}` : ''} (ULS ${uls} kN). Paalun pituus ja poikkileikkaus geoteknisestä suunnittelusta.`,
+    /^(\S+): (?:guide piles are the chosen anchor system|no concrete anchor of at most ([\d  ]+) kg holds its chains( even with lines every ([\d.]+) m)?( and (\d) in tandem)? \(worst (\S+): (.+)\))\. It is held by (\d+) guide piles (in pile guides on its sides|through mooring wells along its middle) instead of chains, ([\d.]+) kN each( → pile guide (\S+))? \(ULS ([\d.]+) kN\)\. Pile length and section by geotechnical design\.$/,
+    (id, max, even, sp, tandem, k, w, why, n, where, kn, _g, guide, uls) =>
+      `${id}: ${max ? `mikään enintään ${max} kg:n betoniankkuri ei pidä sen ketjuja${even ? ` edes ${sp} m linjavälillä` : ''}${tandem ? ` eikä ${k} peräkkäin` : ''} (pahin ${w}: ${fiAnchorReason(why ?? '')})` : 'ankkurointitavaksi on valittu ohjauspaalut'}. Sitä pitää ketjujen sijaan ${n} ohjauspaalua ${where.startsWith('in pile guides') ? 'paaluohjaimissa sen kyljillä' : 'kiinnityskaivojen läpi sen keskilinjalla'}, ${kn} kN kukin${guide ? ` → paaluohjain ${guide}` : ''} (ULS ${uls} kN). Paalun pituus ja poikkileikkaus geoteknisestä suunnittelusta.`,
+  ],
+  // D75: chain lines that concrete anchors do not hold; tandem anchors; the wave load from the screening.
+  [
+    /^(\S+): chains with concrete anchors do not hold (\d+) of its (\d+) lines by the friction model( even with lines every ([\d.]+) m)?(?: and (\d) anchors of ([\d  ]+) kg in tandem on each line| and anchors of ([\d  ]+) kg) \(worst (\S+): needs ([\d  ]+) kg at the module joints; about ([\d.]+) t of anchors per metre of pontoon; ULS ([\d.]+) kN\)\. Its anchoring needs a mooring design \(seabed survey, embedment, pull tests\) or guide piles \(Anchoring system\)\.$/,
+    (id, n, m, even, sp, k, max2, max1, w, need, tpm, uls) =>
+      `${id}: kettinki ja betoniankkuri eivät kitkamallilla pidä ${n}/${m} sen linjasta${even ? ` edes ${sp} m linjavälillä` : ''}${k ? ` ja ${k} × ${max2} kg painoilla peräkkäin` : ` ja ${max1} kg painoilla`} (pahin ${w}: tarvitsisi moduulisaumoissa ${need} kg; ankkureita noin ${tpm} t ponttonimetriä kohden; ULS ${uls} kN). Ankkurointi vaatii kiinnityssuunnitelman (pohjatutkimus, painuma, koevedot) tai ohjauspaalut (Ankkurointi).`,
+  ],
+  [
+    /^(\d+) lines have 2 anchors in tandem, joined by chain, where one anchor of at most ([\d  ]+) kg does not hold even at the minimum line spacing \(D75; (.+)\)\. Their capacity .*$/,
+    (n, max, ids) =>
+      `${n} linjalla on kaksi painoa peräkkäin ketjulla yhdistettynä, koska yksi enintään ${max} kg:n paino ei pidä tiheimmälläkään linjavälillä (D75; ${ids}). Niiden pito on laskettu kaksinkertaiseksi yhden painon pitoon nähden, mikä on yläraja: se edellyttää lyhyttä, kireää välikettinkiä vedon suunnassa ja samaa pohjaa kummankin alla; betonipainojen tandem-koetta ei löytynyt (Chalmers 2026; laivaston tandem-kokeet koskevat vetoankkureita). Järjestely vaatii kiinnityssuunnittelijan hyväksynnän.`,
+  ],
+  [
+    /^Wave line load at least ([\d.]+) kN\/m: ([\d.]+) kN\/m × min\(1, ([\d.]+) m \/ ([\d.]+) m\), from the largest 50-year wave of the screening \(D75; the linear scaling is an assumption\)\. Without a screening the full ([\d.]+) kN\/m applies\.$/,
+    (q, min, h, full, all) =>
+      `Aallon viivakuorma vähintään ${q} kN/m: ${min} kN/m × min(1, ${h} m / ${full} m) aaltoarvion suurimmasta 50 vuoden aallosta (D75; lineaarinen skaalaus on oletus). Ilman aaltoarviota käytetään täyttä ${all} kN/m.`,
   ],
   [/^Guide piles with pile guides \((.+)\) – length and section by geotechnical design$/, (g) => `Ohjauspaalut paaluohjaimineen (${g}) – pituus ja poikkileikkaus geoteknisestä suunnittelusta`],
   [/^No public prices; they hold (.+)\.$/, (ids) => `Julkisia hintoja ei ole; ne pitävät kohteita ${ids}.`],
@@ -134,6 +150,10 @@ const RULES: Rule[] = [
   [/^(\d+) pontoons × ([\d.]+) h \+ (\d+) fingers × ([\d.]+) h \+ (\d+) gangways × ([\d.]+) h \+ (\d+) small items × ([\d.]+) h$/, (a, b, c, d, e, f, g, h) => `${a} ponttonia × ${b} h + ${c} sormea × ${d} h + ${e} kulkusiltaa × ${f} h + ${g} pientä osaa × ${h} h`],
   [/^lifting: (\d+) pontoons × ([\d.]+) h; transport: (\d+) pontoons × ([\d.]+) h$/, (a, b, c, d) => `nosto: ${a} ponttonia × ${b} h; kuljetus: ${c} ponttonia × ${d} h`],
   [/^(finger|boom) ([\d.]+) m$/, (k, l) => `${k === 'boom' ? 'aisa' : 'sormi'} ${l} m`],
+  // D75: tandem lines bring anchors heavier than the work boat lifts into most estimates.
+  [/^(\d+) anchors \(up to ([\d  ]+) kg\) are heavier than the work boat lifts \(work_boat_max_lift_kg ([\d  ]+) kg\): a heavier crane barge is needed; its cost is not in the estimate\.$/, (n, m, w) => `${n} ankkuria (enintään ${m} kg) on raskaampia kuin työvene nostaa (work_boat_max_lift_kg ${w} kg): tarvitaan raskaampi nosturiproomu; sen kustannus ei ole arviossa.`],
+  [/^Crane barge for (\d+) anchors? heavier than ([\d  ]+) kg$/, (n, w) => `Nosturiproomu ${n} ankkurille, jotka ovat raskaampia kuin ${w} kg`],
+  [/^Heavier than the work boat lifts \(work_boat_max_lift_kg\); no rate for a heavier barge in the price list\.$/, () => 'Raskaampi kuin työvene nostaa (work_boat_max_lift_kg); hinnastossa ei ole raskaamman proomun hintaa.'],
 
   // --- Built-in price list: product names and notes as shipped (data the user edits stays as entered)
   [/^Marinetek (M\d+PE) concrete pontoon ([\d,]+) × ([\d,]+) m$/, (c, l, w) => `Marinetek ${c} betoniponttoni ${l} × ${w} m`],
@@ -141,6 +161,7 @@ const RULES: Rule[] = [
   [/^Installer hour \(marine service work hour used as proxy\)$/, () => 'Asentajatunti (venehuollon työtunti sijaisarvona)'],
   [/^Truck-mounted crane with operator, weekdays 07–17$/, () => 'Nosturiauto kuljettajineen, arkisin klo 07–17'],
   [/^Work boat or barge with crane, day$/, () => 'Työvene tai nosturiproomu, päivä'],
+  [/^ESTIMATE – no public price for a (\d+) t concrete anchor was found \(web search ([\d-]+)\)\. Price = Savorak's ([\d  ]+) kg block \(([\d  ]+) € incl\. VAT, read ([\d-]+)\) per kg × (\d+) kg\. Transport and lifting of heavier pieces not included\. The owner allows concrete anchors up to (\d+) t \((D\d+)\)\. Replace with a quote\.$/, (t, d, b, e, r, kg, max, dec) => `ARVIO – ${t} t:n betoniankkurille ei löytynyt julkista hintaa (verkkohaku ${d}). Hinta = Savorakin ${b} kg:n paino (${e} € sis. alv, luettu ${r}) kilolta × ${kg} kg. Raskaampien kappaleiden kuljetus ja nosto eivät sisälly. Omistaja sallii enintään ${max} t:n betoniankkurit (${dec}). Korvaa tarjouksella.`],
   [/^ESTIMATE – no public rate found\. (\d+) h × (\d+) €\/h \(truck crane\) used as a stand-in\. Replace with a quote\.$/, (h, r) => `ARVIO – julkista hintaa ei löytynyt. Sijaisarvona ${h} h × ${r} €/h (nosturiauto). Korvaa tarjouksella.`],
   [/^Published 2024 work and travel hour, incl\. VAT 25,5 %\. Assumption: comparable to a pontoon installer hour\. Replace with a contractor quote\.$/, () => 'Julkaistu 2024 työ- ja matkatunti, sis. alv 25,5 %. Oletus: vastaa ponttonien asentajatuntia. Korvaa urakoitsijan tarjouksella.'],
   [/^ESTIMATE – Marinetek publishes no prices\. Price = A-Laiturit MX12-3 \(17490 € \/ 12 m, incl\. VAT\) per metre × module length ([\d,]+) m, as a stand-in \(no 2,7 m wide MX; the next wider\)\. Module data from the Marinetek Premier brochure \(modification date 14\.11\.2014\): width with fenders 2,7 m \(concrete 2,4 m\), height 1,0 m, net capacity 5,6 kN\/m², freeboard 0,56 m, joints 2×322 kN, joint gap 35 mm; weight ([\d,]+) t\. Ask Marinetek for a quote\.$/, (l, w) => `ARVIO – Marinetek ei julkaise hintoja. Hinta = A-Laiturit MX12-3 (17 490 € / 12 m, sis. alv) metriltä × moduulin pituus ${l} m sijaisarvona (2,7 m leveää MX:ää ei ole; seuraava leveämpi). Moduulitiedot Marinetek Premier -esitteestä (muutospäivä 14.11.2014): leveys fendereineen 2,7 m (betoni 2,4 m), korkeus 1,0 m, nettokantavuus 5,6 kN/m², varalaita 0,56 m, liitokset 2×322 kN, liitosväli 35 mm; paino ${w} t. Pyydä tarjous Marinetekiltä.`],

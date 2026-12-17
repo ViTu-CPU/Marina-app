@@ -10,6 +10,9 @@
  * wind data: the full 2 kN/m wave load), alternative "C – Best orientation (10°)". Its main-pier
  * lines carry H 29.5–36.1 kN and V up to 8.7 kN on clay, as in the owner's case. The layout is
  * stored in the file; the anchoring and the estimate are computed from it.
+ *
+ * D75: the file has no anchor system, so it reads as chains only; the D72 cases run with guide piles
+ * allowed (chainOrPiles), and the last block checks the default.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -26,7 +29,9 @@ if (!parsedList.ok) throw new Error(parsedList.errors.join('\n'));
 const builtIn = parsedList.priceList;
 const parsed = parseProject(readFileSync('src/ui/__tests__/fixtures/anchoring-regression.project.json', 'utf8'));
 if (!parsed.ok) throw new Error(parsed.error);
-const project = parsed.project;
+/** The file predates D75 (no anchor system: chains only). The D72 cases below allow guide piles. */
+const stored = parsed.project;
+const project = { ...stored, anchoring: { ...stored.anchoring, anchorSystem: 'chainOrPiles' as const } };
 const layout = project.layouts[0]!;
 
 /** The built-in list with only its 3 000 kg concrete weight left as an anchor (as in the owner's export). */
@@ -142,5 +147,24 @@ describe('anchoring regression (D64, D72): a pile anchor of the price list', () 
     expect(p13).toEqual([]);
     expect(model.anchoring.lines.some((l) => l.anchorId === 'test-pile' && l.role !== 'buoy')).toBe(false);
     expect(model.anchoring.piles.filter((x) => mainPiers.includes(x.holdsId)).every((x) => x.kind === 'guide')).toBe(true);
+  });
+});
+
+describe('anchoring regression (D75): the stored file, chains only', () => {
+  it('reads as chains only, adds no guide piles and marks P1–P3 lines insufficient, priced by design', () => {
+    expect(stored.anchoring.anchorSystem).toBe('chain');
+    const model = computeCostModel(stored, layout, only3000)!;
+    const { anchoring, estimate } = model;
+    expect(anchoring.piles.filter((x) => x.kind === 'guide')).toEqual([]);
+    const p13 = anchoring.lines.filter((l) => l.fixing === 'seabed' && mainPiers.includes(l.holdsId));
+    expect(p13.length).toBeGreaterThan(0);
+    expect(p13.some((l) => l.status === 'INSUFFICIENT')).toBe(true);
+    expect(p13.filter((l) => l.status === 'INSUFFICIENT').every((l) => l.anchorId === null && l.anchorCount === 1)).toBe(true);
+    const short = anchoring.issues.filter((i) => i.code === 'CHAIN_INSUFFICIENT');
+    expect(short.map((i) => i.elementId)).toEqual(expect.arrayContaining(mainPiers));
+    expect(anchoring.issues.map((i) => i.code)).not.toContain('GUIDE_PILES');
+    // The insufficient lines get no 3 t weight in the estimate.
+    const weights = estimate.lines.find((l) => l.productId === 'anchor-laatulaituri-3000')?.orderQuantity ?? 0;
+    expect(weights).toBe(anchoring.lines.filter((l) => l.fixing === 'seabed' && l.anchorId === 'anchor-laatulaituri-3000').reduce((n, l) => n + l.anchorCount, 0));
   });
 });

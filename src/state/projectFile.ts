@@ -1,7 +1,7 @@
 /**
  * JSON project file: export and import with structural validation (SPEC §2, persistence).
  */
-import { DEFAULT_ANCHORING, MAX_SPLAY_ANGLE, type AnchoringParams, type CohesiveBlock, type FrictionSeabed, type Seabed } from '../engine/anchoring';
+import { ANCHOR_SYSTEMS, DEFAULT_ANCHORING, MAX_SPLAY_ANGLE, type AnchoringParams, type CohesiveBlock, type FrictionSeabed, type Seabed } from '../engine/anchoring';
 import { SEABED_KEYS } from '../engine/mooring';
 import { BREAKWATERS } from '../engine/breakwater';
 import type { CharacteristicLevels, WaterLevelInfo } from '../engine/waterLevels';
@@ -573,6 +573,8 @@ function anchoring(v: unknown): AnchoringParams {
     leewardFactor: pick('leewardFactor'),
     waveLineLoad: pick('waveLineLoad'),
     waveMin: pick('waveMin'),
+    // D75: missing in older files: the default (scaled by the screening's 50-year wave).
+    waveLoadFullHs: pick('waveLoadFullHs'),
     currentSpeed: pick('currentSpeed'),
     extraStatic: pick('extraStatic'),
     iceLineLoad: pick('iceLineLoad'),
@@ -584,6 +586,8 @@ function anchoring(v: unknown): AnchoringParams {
     // D72: missing in older files: the defaults (more lines before piles; piles on the sides).
     minLineSpacing: pick('minLineSpacing'),
     autoLineCount: o.autoLineCount === undefined ? d.autoLineCount : bool(o.autoLineCount, 'anchoring.autoLineCount'),
+    // D75: missing in older files: chains and concrete anchors (D72's automatic guide piles are 'chainOrPiles').
+    anchorSystem: o.anchorSystem === undefined ? d.anchorSystem : oneOf(o.anchorSystem, ANCHOR_SYSTEMS, 'anchoring.anchorSystem'),
     pilePlacement: o.pilePlacement === undefined ? d.pilePlacement : oneOf(o.pilePlacement, ['side', 'centre'] as const, 'anchoring.pilePlacement'),
     splayAngle: pick('splayAngle'),
     chainSafetyFactor: pick('chainSafetyFactor'),
@@ -592,6 +596,7 @@ function anchoring(v: unknown): AnchoringParams {
     chainLengthFactor: pick('chainLengthFactor'),
     maxAnchorMass: pick('maxAnchorMass'),
     maxAnchorsPerLine: pick('maxAnchorsPerLine'),
+    minChainDiameter: pick('minChainDiameter'),
     tipAnchorMinLength: pick('tipAnchorMinLength'),
     // D66: missing in older files: the default (a block at the foot of the wall).
     landAnchors: o.landAnchors === undefined ? d.landAnchors : oneOf(o.landAnchors, ['wall', 'blockAtWall'] as const, 'anchoring.landAnchors'),
@@ -616,6 +621,8 @@ function anchoring(v: unknown): AnchoringParams {
   if (!(result.capacityFactor > 0)) fail('anchoring.capacityFactor must be positive');
   if (!(result.windSpeed >= 0)) fail('anchoring.windSpeed must not be negative');
   if (!(result.waveMin >= 0) || !(result.waveLineLoad >= 0)) fail('anchoring wave loads must not be negative');
+  if (!(result.waveLoadFullHs >= 0)) fail('anchoring.waveLoadFullHs must not be negative');
+  if (!(result.minChainDiameter >= 0)) fail('anchoring.minChainDiameter must not be negative');
   if (!(result.unevenFactor >= 1)) fail('anchoring.unevenFactor must be at least 1');
   if (!(result.chainSafetyFactor >= 1) || !(result.slidingSafetyFactor >= 1)) fail('anchoring factors of safety must be at least 1');
   if (result.tipAnchorMinLength < 0) fail('anchoring.tipAnchorMinLength must not be negative');

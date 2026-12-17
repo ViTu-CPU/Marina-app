@@ -29,9 +29,22 @@ export interface CostModel {
  * load of the anchoring is max(wave line load, 2 kN/m) on every pontoon (spec §3.4); the screening
  * only tells where the minimum is not enough.
  */
-export function waveInput(project: Project, layout: Layout): { exceeding: string[] } {
+export function waveInput(project: Project, layout: Layout): { exceeding: string[]; hs50: number | null } {
   const assessment = waveAssessment(project.waves, project.anchoring.depth, layout.piers.map((p) => ({ id: p.id, bearing: bearingOf(pierAxis(p).along) })));
-  return { exceeding: (assessment?.bad ?? []).map((k) => WAVE_SECTORS[k]!) };
+  return { exceeding: (assessment?.bad ?? []).map((k) => WAVE_SECTORS[k]!), hs50: largestFiftyYearWave(project.waves, assessment) };
+}
+
+/**
+ * D75: the largest 50-year Hm0 of the screening, m; null unless every direction with a fetch has a
+ * 50-year estimate (a direction with open water but no wind gives no wave height, so the full minimum
+ * wave load applies).
+ */
+export function largestFiftyYearWave(settings: Project['waves'], assessment: ReturnType<typeof waveAssessment>): number | null {
+  if (!assessment) return null;
+  const withFetch = settings.sectors.filter((s) => s.fetch > 0).length;
+  const heights = assessment.sectors.map((x) => x.events.find((e) => e.event === 'fiftyYear')?.waves.hm0 ?? null);
+  if (withFetch === 0 || heights.length < withFetch || heights.some((h) => h === null)) return null;
+  return Math.max(...(heights as number[]));
 }
 
 /** D62: " (excludes 3 unpriced items, see list)" after a total's label, or "". */
@@ -44,7 +57,8 @@ export function excludesLabel(t: (key: StringKey) => string, unpriced: number): 
 export function anchoringStatusLabel(t: (key: StringKey) => string, anchoring: Pick<AnchoringResult, 'lines' | 'piles'>, language: Language): string {
   const s = anchoringStatus(anchoring.lines, anchoring.piles);
   const base = t('anchoring.statusValue').replace('{ok}', formatCount(s.ok, language)).replace('{bad}', formatCount(s.piles, language));
-  return s.guide > 0 ? `${base}${t('anchoring.statusGuide').replace('{n}', formatCount(s.guide, language)).replace('{ids}', s.guided.join(', '))}` : base;
+  const short = s.insufficient > 0 ? t('anchoring.statusInsufficient').replace('{n}', formatCount(s.insufficient, language)).replace('{ids}', s.insufficientIds.join(', ')) : '';
+  return s.guide > 0 ? `${base}${short}${t('anchoring.statusGuide').replace('{n}', formatCount(s.guide, language)).replace('{ids}', s.guided.join(', '))}` : `${base}${short}`;
 }
 
 /** The price list in use: the project's imported one, else the built-in one. */

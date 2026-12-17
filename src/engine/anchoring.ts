@@ -116,6 +116,11 @@ export interface AnchoringParams {
   waveLineLoad: number;
   /** D64: minimum wave line load, kN/m (AS 3962 4.8.2.3: 2 kN/m; less gives a warning). */
   waveMin: number;
+  /**
+   * D75: with a wave screening, the minimum wave line load scales with its largest 50-year Hm0:
+   * waveMin × min(1, Hm0 / this), m (0.6 m: the largest wave of AS 3962 Table 4.2). 0 = always waveMin.
+   */
+  waveLoadFullHs: number;
   /** D64: current speed, m/s (AS 3962: at least 1.0 m/s in a river or estuary). */
   currentSpeed: number;
   /** D64: extra static load per pontoon, kN (e.g. the equivalent static load of berthing). */
@@ -140,9 +145,12 @@ export interface AnchoringParams {
   /** D72: size the number of lines so that every concrete anchor is at most `maxAnchorMass`. */
   autoLineCount: boolean;
   /**
-   * D72: where no concrete anchor holds even at the minimum spacing, the pontoon is held by guide piles
-   * instead of chains: in pile guides on its sides, or through mooring wells along its middle.
+   * D75: how the pontoons are held (the user's choice): 'chain' = chains and concrete anchors, lines
+   * they do not hold are marked insufficient; 'chainOrPiles' = guide piles for the pontoons whose
+   * chains do not hold; 'piles' = guide piles for every pontoon.
    */
+  anchorSystem: AnchorSystem;
+  /** D72: guide piles in pile guides on the pontoon's sides, or through mooring wells along its middle. */
   pilePlacement: PilePlacement;
   /** Plan angle of the chains of a main pier from square to the pier, degrees (0–80, D25). */
   splayAngle: number;
@@ -156,8 +164,13 @@ export interface AnchoringParams {
   chainLengthFactor: number;
   /** Heaviest single concrete anchor, kg (D64: 5 000 kg); heavier needs take a pile anchor. */
   maxAnchorMass: number;
-  /** D62: at most this many anchors on one line: 1 (default) or 2 (tandem, with a warning). */
+  /**
+   * D62, D75: at most this many anchors on one line: 1 or 2 (default). The second anchor (in tandem,
+   * joined by chain) is used only where one does not hold even at the minimum line spacing.
+   */
   maxAnchorsPerLine: number;
+  /** D75: thinnest chain for the pontoons' lines, mm (owner: at least 20 mm at sea with concrete pontoons). */
+  minChainDiameter: number;
   /** Main piers at least this long get two crossed tip chains (D30), m. */
   tipAnchorMinLength: number;
   /** D66: anchors never lie on land; how a chain that would reach land is fixed instead. */
@@ -203,7 +216,9 @@ export const DEFAULT_FRICTION: Record<FrictionSeabed, number> = {
  *    slidingSafetyFactor 1.5 (anchor), capacityFactor 1: the spec's defaults.
  *  - winterInWater true: the owner's D17 (pontoons stay in the water over winter).
  *  - chainLengthFactor 5: the spec's rule "chain ≥ 5 × water depth" (FCG 2022; Top Marine).
- *  - maxAnchorMass 5 000 kg: the owner's limit (D64); maxAnchorsPerLine 1 (D62).
+ *  - maxAnchorMass 5 000 kg: the owner's limit (D64); maxAnchorsPerLine 2, the second only as a last
+ *    resort (owner, D75); minChainDiameter 20 mm (owner, D75); anchorSystem 'chain' (owner, D75);
+ *    waveLoadFullHs 0.6 m (D75).
  *  - seabed mediumClay (μ 0.30), as the earlier clay default of 0.3.
  *  - splayAngle 45° (D25), tipAnchorMinLength 10 m (D30), fingerPileMinLength 12 m (D31),
  *    lineSpacing 12 m (assumption), stern buoys after Båtunionen (D37).
@@ -226,6 +241,7 @@ export const DEFAULT_ANCHORING: AnchoringParams = {
   leewardFactor: 0.2,
   waveLineLoad: 0,
   waveMin: 2,
+  waveLoadFullHs: 0.6,
   currentSpeed: 0,
   extraStatic: 0,
   iceLineLoad: 0,
@@ -236,6 +252,7 @@ export const DEFAULT_ANCHORING: AnchoringParams = {
   lineSpacing: 12,
   minLineSpacing: 2,
   autoLineCount: true,
+  anchorSystem: 'chain',
   pilePlacement: 'side',
   splayAngle: 45,
   chainSafetyFactor: 3,
@@ -243,7 +260,8 @@ export const DEFAULT_ANCHORING: AnchoringParams = {
   slidingSafetyFactor: 1.5,
   chainLengthFactor: 5,
   maxAnchorMass: 5000,
-  maxAnchorsPerLine: 1,
+  maxAnchorsPerLine: 2,
+  minChainDiameter: 20,
   tipAnchorMinLength: 10,
   landAnchors: 'blockAtWall',
   fingerPileMinLength: 12,
@@ -290,6 +308,10 @@ export const MAX_SPLAY_ANGLE = 80;
 
 /** D72: guide piles on the pontoon's sides (pile guides) or along its middle (mooring wells). */
 export type PilePlacement = 'side' | 'centre';
+
+/** D75: chains and concrete anchors; guide piles where chains do not hold; guide piles. */
+export type AnchorSystem = 'chain' | 'chainOrPiles' | 'piles';
+export const ANCHOR_SYSTEMS: readonly AnchorSystem[] = ['chain', 'chainOrPiles', 'piles'];
 
 /** D64: the text the spec requires in the result view (in English; the Finnish in the UI translation). */
 export const MOORING_DISCLAIMER =
@@ -389,8 +411,13 @@ export interface AnchorLine {
   anchorKind: AnchorKind | null;
   /** Number of anchors: at most `maxAnchorsPerLine` blocks, or one pile; 0 for wall lines. */
   anchorCount: number;
-  /** 'OK': concrete anchors hold the line; 'PILE': no block of at most `maxAnchorMass` does, a pile anchor (D64). */
-  status: 'OK' | 'PILE';
+  /**
+   * 'OK': concrete anchors hold the line; 'PILE': a pile anchor at the end of the chain, to be sized by
+   * an expert (D64: no seabed model or no concrete anchors to choose from); 'INSUFFICIENT' (D75): a
+   * chain line that no `maxAnchorsPerLine` concrete anchors of at most `maxAnchorMass` hold even at the
+   * minimum line spacing (anchor system 'chain'): its anchor is to be designed and is not priced.
+   */
+  status: 'OK' | 'PILE' | 'INSUFFICIENT';
   /** Why the line takes a pile anchor, e.g. "block: needs 32 604 kg, max product 5 000 kg"; null otherwise. */
   pileReason: string | null;
   governing: GoverningCase | null;
@@ -601,14 +628,21 @@ export interface AnchoringInput {
   moduleLengths?: readonly number[];
   /** D49: longest gap a pier's shore gangway spans (`Params.gangwayLength`), m. */
   gangwayReach?: number;
-  /** D45: the sectors of the wave screening whose waves exceed its criteria (names, e.g. 'E'). */
-  waves?: { exceeding: readonly string[] };
+  /**
+   * D45: the sectors of the wave screening whose waves exceed its criteria (names, e.g. 'E'); D75: the
+   * largest 50-year Hm0 of the screening, m (null or missing = no complete screening).
+   */
+  waves?: { exceeding: readonly string[]; hs50?: number | null };
 }
 
 /** D64: seabed anchor lines (stern buoys included) by anchor: concrete anchors that hold, pile anchors. */
 export interface AnchoringStatus {
   ok: number;
   piles: number;
+  /** D75: chain lines that concrete anchors of at most `maxAnchorMass` do not hold. */
+  insufficient: number;
+  /** D75: the pontoons with insufficient lines. */
+  insufficientIds: string[];
   /** D72: guide piles and the pontoons they hold instead of chains. */
   guide: number;
   guided: string[];
@@ -617,13 +651,24 @@ export interface AnchoringStatus {
 export function anchoringStatus(lines: readonly AnchorLine[], fixedPiles: readonly FingerPile[] = []): AnchoringStatus {
   const seabed = lines.filter((l) => l.fixing === 'seabed');
   const piles = seabed.filter((l) => l.status === 'PILE').length;
+  const short = seabed.filter((l) => l.status === 'INSUFFICIENT');
   const guide = fixedPiles.filter((x) => x.kind === 'guide');
-  return { ok: seabed.length - piles, piles, guide: guide.length, guided: [...new Set(guide.map((x) => x.holdsId))] };
+  return {
+    ok: seabed.length - piles - short.length,
+    piles,
+    insufficient: short.length,
+    insufficientIds: [...new Set(short.map((l) => l.holdsId))],
+    guide: guide.length,
+    guided: [...new Set(guide.map((x) => x.holdsId))],
+  };
 }
 
-/** D64: "12 lines with concrete anchors, 140 lines with pile anchors"; D72: "; 6 guide piles hold P1". */
+/**
+ * D64: "12 lines with concrete anchors, 140 lines with pile anchors"; D75: "; 8 lines insufficient
+ * (P1)"; D72: "; 6 guide piles hold P1".
+ */
 export const anchoringStatusText = (s: AnchoringStatus): string =>
-  `${s.ok} lines with concrete anchors, ${s.piles} lines with pile anchors${s.guide > 0 ? `; ${s.guide} guide piles hold ${s.guided.join(', ')}` : ''}`;
+  `${s.ok} lines with concrete anchors, ${s.piles} lines with pile anchors${s.insufficient > 0 ? `; ${s.insufficient} lines insufficient (${s.insufficientIds.join(', ')})` : ''}${s.guide > 0 ? `; ${s.guide} guide piles hold ${s.guided.join(', ')}` : ''}`;
 
 /** D62: friction coefficients of the sensitivity table. */
 export const SENSITIVITY_FRICTION = [0.2, 0.3, 0.5] as const;
@@ -788,6 +833,8 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
   const hLow = Math.max(0.1, p.depth - p.lowWater);
   const theta = (Math.min(MAX_SPLAY_ANGLE, Math.max(0, p.splayAngle)) * Math.PI) / 180;
   const maxPerLine = Math.min(2, Math.max(1, Math.round(p.maxAnchorsPerLine)));
+  /** D75: anchors per line in the sizing under way: one first, two only as the last resort. */
+  let perLine = 1;
   const mu = p.seabed === 'softClayMud' ? null : p.friction[p.seabed];
   const cf = p.capacityFactor > 0 ? p.capacityFactor : 1;
   const cohesiveCap = p.cohesive ? anchorCapacityCohesive(p.cohesive) * cf : null;
@@ -802,7 +849,18 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
     extraStatic_kN: p.extraStatic,
     winterInWater: p.winterInWater,
   };
-  const loadOpts = { leewardFactor: p.leewardFactor, waveMin: p.waveMin };
+  // D75: the wave minimum in proportion to the screening's largest 50-year wave (linear in Hm0: the
+  // 2 kN/m of AS 3962 is taken as a wave-frequency force, which grows with the wave height).
+  const hs50 = input.waves?.hs50 ?? null;
+  const scaled = p.waveLoadFullHs > 0 && hs50 !== null && hs50 >= 0;
+  const waveMinUsed = scaled ? p.waveMin * Math.min(1, hs50! / p.waveLoadFullHs) : p.waveMin;
+  const loadOpts = { leewardFactor: p.leewardFactor, waveMin: waveMinUsed, waveFromScreening: scaled && waveMinUsed < p.waveMin - 1e-9 };
+  if (scaled) {
+    warn(
+      'WAVE_LOAD_FROM_SCREENING',
+      `Wave line load at least ${waveMinUsed.toFixed(2)} kN/m: ${p.waveMin.toFixed(1)} kN/m × min(1, ${hs50!.toFixed(2)} m / ${p.waveLoadFullHs.toFixed(2)} m), from the largest 50-year wave of the screening (D75; the linear scaling is an assumption). Without a screening the full ${p.waveMin.toFixed(1)} kN/m applies.`,
+    );
+  }
   const q = windPressure(p.windSpeed);
   const lines: AnchorLine[] = [];
   const loads: PontoonLoads[] = [];
@@ -1031,6 +1089,7 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
     let best: { choice: NonNullable<ReturnType<typeof evaluate>>; cost: number } | null = null;
     for (const product of priceList.products) {
       if (product.category !== 'chain' || product.breakingLoadKn === null || product.chainDiameterMm === null || product.chainDiameterMm <= p.corrosionAllowance) continue;
+      if (product.chainDiameterMm < p.minChainDiameter - 1e-9) continue; // D75
       const price = unitPriceVat0(product, vatPct);
       if (price === null) continue;
       const e = evaluate(product);
@@ -1232,13 +1291,13 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
         pileReason = 'soft clay / mud: no friction model (NAVFAC); give the cohesive parameters or have an expert size the anchor';
         heaviest = usableBlocks(priceList, p.maxAnchorMass, p.seabed).reduce((m, x) => Math.max(m, x.anchorMassKg!), 0);
       } else {
-        const choice = chooseBlock(massReq, { maxPerLine, maxBlockMassKg: p.maxAnchorMass, seabed: p.seabed }, priceList, vatPct, install);
+        const choice = chooseBlock(massReq, { maxPerLine: perLine, maxBlockMassKg: p.maxAnchorMass, seabed: p.seabed }, priceList, vatPct, install);
         heaviest = choice.heaviestKg;
         pick = choice.pick;
         pileReason = choice.reason;
       }
       // Capacity and factor of safety per case: of the chosen blocks, or of the heaviest allowed for a pile line.
-      const blockMass = pick ? pick.product.anchorMassKg! * pick.count : heaviest * maxPerLine;
+      const blockMass = pick ? pick.product.anchorMassKg! * pick.count : heaviest * perLine;
       const capacity = (r: (typeof results)[number]) =>
         cohesiveCap !== null ? (pick ? cohesiveCap : 0) : mu === null ? 0 : anchorCapacityFriction(submergedWeight_kN(blockMass, p.concreteDensity, p.waterDensity), r.Fv, mu, p.slopeDeg) * cf;
       const g = results.reduce<{ r: (typeof results)[number]; cap: number; fos: number } | null>((a, r) => {
@@ -1312,57 +1371,104 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
     }
   };
 
-  // D72: size each pontoon; where a concrete anchor of at most maxAnchorMass does not hold, add lines
-  // between the stations (down to minLineSpacing) and size again; where none holds even then, the
-  // pontoon is held by guide piles on its sides or along its middle instead of chains. Only the load
-  // leads to guide piles: without a seabed model or without concrete anchors in the price list the
-  // lines stay as they are (PILE_ANCHORS, to be sized by an expert).
+  // D72, D75: size each pontoon. Where one concrete anchor of at most maxAnchorMass does not hold a
+  // line, lines are added between the stations (down to minLineSpacing); where one does not hold even
+  // then, two anchors in tandem are tried, from the module joints up to the minimum spacing again.
+  // Where neither holds, the anchor system decides: 'chain' keeps the chains at the module joints and
+  // marks the lines that do not hold INSUFFICIENT (their anchors to be designed); 'chainOrPiles' holds
+  // the pontoon with guide piles on its sides or along its middle instead; 'piles' does so for every
+  // pontoon. Only the load leads here: without a seabed model or without concrete anchors in the price
+  // list the lines stay as they are (PILE_ANCHORS, to be sized by an expert).
   const guidePiles: FingerPile[] = [];
   const blocksPossible = (mu !== null || cohesiveCap !== null) && usableBlocks(priceList, p.maxAnchorMass, p.seabed).length > 0;
+  const insufficientOf = new Map<string, AnchorLine[]>();
   for (const item of items) {
-    let legs = legsOf.get(item.id);
-    if (!legs) continue;
+    const original = legsOf.get(item.id);
+    if (!original) continue;
     const snapshot = () => ({ lines: lines.length, issues: issues.length, loads: loads.length, seen: new Set(seen) });
-    const restore = (x: ReturnType<typeof snapshot>) => {
-      lines.length = x.lines;
-      issues.length = x.issues;
-      loads.length = x.loads;
+    const start = snapshot();
+    const restore = () => {
+      lines.length = start.lines;
+      issues.length = start.issues;
+      loads.length = start.loads;
       seen.clear();
-      for (const k of x.seen) seen.add(k);
+      for (const k of start.seen) seen.add(k);
       pileLines.delete(item.id);
     };
-    let before = snapshot();
-    sizeItem(item, legs);
-    let density = 1;
     const limit = densityLimit.get(item.id) ?? 1;
-    while (pileLines.has(item.id) && p.autoLineCount && blocksPossible && density < limit) {
-      density = Math.min(limit, density < 4 ? density + 1 : Math.ceil(density * 1.5));
-      const denser = buildLegs(item, density, false);
-      if (!denser) break;
-      restore(before);
-      before = snapshot();
-      legs = denser;
+    /** Sizes the pontoon with lines at `density` and `count` anchors per line; true when every line holds. */
+    const attempt = (density: number, count: number): boolean => {
+      restore();
+      const legs = density === 1 ? original.map((l) => ({ ...l })) : buildLegs(item, density, false);
+      if (!legs) return false;
+      perLine = count;
       sizeItem(item, legs);
+      perLine = 1;
+      return !pileLines.has(item.id);
+    };
+    /** Tries `count` anchors per line from the module joints up to the minimum spacing; the density that holds, or 0. */
+    const densify = (count: number): number => {
+      let density = 1;
+      if (attempt(density, count)) return density;
+      while (p.autoLineCount && blocksPossible && density < limit) {
+        density = Math.min(limit, density < 4 ? density + 1 : Math.ceil(density * 1.5));
+        if (attempt(density, count)) return density;
+      }
+      return 0;
+    };
+    const guide = p.anchorSystem === 'piles';
+    let held = 0;
+    let count = 1;
+    if (!guide) {
+      held = densify(1);
+      if (!held && blocksPossible && maxPerLine >= 2) {
+        count = 2;
+        held = densify(2);
+      }
     }
     const seabed = lines.filter((l) => l.holdsId === item.id && l.fixing === 'seabed');
-    if (density > 1 && !pileLines.has(item.id)) {
+    if (held > 1) {
       const length = axisOf(item).length;
       const stations = new Set(seabed.map((l) => Math.round(dot(sub(l.fix, item.start), axisOf(item).along) * 10))).size;
       warn(
         'LINES_ADDED',
-        `${item.id}: ${seabed.length} anchor lines from ${stations} stations about ${(length / Math.max(1, stations - 1)).toFixed(1)} m apart (more than at the module joints), so that each concrete anchor is at most ${groupThousands(p.maxAnchorMass)} kg (D72).`,
+        `${item.id}: ${seabed.length} anchor lines from ${stations} stations about ${(length / Math.max(1, stations - 1)).toFixed(1)} m apart (more than at the module joints), so that each concrete anchor is at most ${groupThousands(p.maxAnchorMass)} kg${count > 1 ? ' with 2 anchors in tandem on each line' : ''} (D72).`,
         item.id,
       );
     }
-    if (!pileLines.has(item.id) || !blocksPossible) continue;
+    if (held || (!guide && !blocksPossible)) continue;
+    const el = loadsOf.get(item.id)!;
+    const F = el.cases.reduce((m, c) => Math.max(m, ownLoad(item, c)), 0);
+    if (!guide && p.anchorSystem === 'chain') {
+      // D75: the chains stay at the module joints with one anchor per line; the lines that do not hold
+      // are marked, their anchors to be designed (not priced).
+      attempt(1, 1);
+      const short = pileLines.get(item.id) ?? [];
+      pileLines.delete(item.id);
+      for (const l of short) {
+        l.status = 'INSUFFICIENT';
+        l.anchorKind = 'block';
+        l.anchorId = null;
+        l.anchorCount = 1;
+      }
+      insufficientOf.set(item.id, short);
+      const worst = short.reduce((a, l) => ((l.requiredAnchorKg || 0) > (a.requiredAnchorKg || 0) ? l : a), short[0]!);
+      const total = lines.filter((l) => l.holdsId === item.id && l.fixing === 'seabed').length;
+      const length = axisOf(item).length;
+      const perMetre = short.length > 0 ? (lines.filter((l) => l.holdsId === item.id && l.fixing === 'seabed').reduce((m, l) => m + (Number.isFinite(l.requiredAnchorKg) ? l.requiredAnchorKg : 0), 0) / 1000 / length) : 0;
+      warn(
+        'CHAIN_INSUFFICIENT',
+        `${item.id}: chains with concrete anchors do not hold ${short.length} of its ${total} lines by the friction model${p.autoLineCount ? ` even with lines every ${Math.max(0.5, p.minLineSpacing).toFixed(1)} m` : ''}${maxPerLine >= 2 ? ` and ${maxPerLine} anchors of ${groupThousands(p.maxAnchorMass)} kg in tandem on each line` : ` and anchors of ${groupThousands(p.maxAnchorMass)} kg`} (worst ${worst.id}: needs ${groupThousands(worst.requiredAnchorKg)} kg at the module joints; about ${perMetre.toFixed(1)} t of anchors per metre of pontoon; ULS ${F.toFixed(1)} kN). Its anchoring needs a mooring design (seabed survey, embedment, pull tests) or guide piles (Anchoring system).`,
+        item.id,
+      );
+      continue;
+    }
     // Guide piles: the pontoon's load in its heaviest case shared by the piles; Marinetek's strongest
     // standard guide (G700, 70 kN) sets how many; at least two.
-    const worst = pileLines.get(item.id)!.reduce((a, l) => ((l.requiredAnchorKg || 0) > (a.requiredAnchorKg || 0) ? l : a));
-    const reason = worst.pileReason ?? '';
-    const el = loadsOf.get(item.id)!;
-    restore(before);
+    const failed = guide ? [] : (pileLines.get(item.id) ?? []);
+    const worst = failed.length > 0 ? failed.reduce((a, l) => ((l.requiredAnchorKg || 0) > (a.requiredAnchorKg || 0) ? l : a)) : null;
+    restore();
     loads.push({ id: item.id, kind: item.kind, q: el.q, cases: el.cases, ice: el.ice, transfers: transfersOf.get(item.id) ?? [] });
-    const F = el.cases.reduce((m, c) => Math.max(m, ownLoad(item, c)), 0);
     const strongest = PILE_GUIDES[PILE_GUIDES.length - 1]!;
     const n = Math.max(2, Math.ceil(F / strongest.loadKn));
     const perPile = F / n;
@@ -1393,9 +1499,12 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
       const lateral = side ? sign * (item.width / 2 + PILE_GUIDE_OFFSET) : 0;
       guidePiles.push({ id: `${item.id}-GP${i + 1}`, holdsId: item.id, at: add(add(item.start, scale(along, t)), scale(left, lateral)), loadKn: perPile, guide: choosePileGuide(perPile), kind: 'guide', placement: p.pilePlacement });
     }
+    const why = guide
+      ? 'guide piles are the chosen anchor system'
+      : `no concrete anchor of at most ${groupThousands(p.maxAnchorMass)} kg holds its chains${p.autoLineCount ? ` even with lines every ${Math.max(0.5, p.minLineSpacing).toFixed(1)} m` : ''}${maxPerLine >= 2 ? ` and ${maxPerLine} in tandem` : ''} (worst ${worst?.id ?? '–'}: ${worst?.pileReason ?? ''})`;
     warn(
       'GUIDE_PILES',
-      `${item.id}: no concrete anchor of at most ${groupThousands(p.maxAnchorMass)} kg holds its chains${p.autoLineCount ? ` even with lines every ${Math.max(0.5, p.minLineSpacing).toFixed(1)} m` : ''} (worst ${worst.id}: ${reason}). It is held by ${n} guide piles ${side ? 'in pile guides on its sides' : 'through mooring wells along its middle'} instead of chains, ${perPile.toFixed(1)} kN each${choosePileGuide(perPile) ? ` → pile guide ${choosePileGuide(perPile)}` : ''} (ULS ${F.toFixed(1)} kN). Pile length and section by geotechnical design.`,
+      `${item.id}: ${why}. It is held by ${n} guide piles ${side ? 'in pile guides on its sides' : 'through mooring wells along its middle'} instead of chains, ${perPile.toFixed(1)} kN each${choosePileGuide(perPile) ? ` → pile guide ${choosePileGuide(perPile)}` : ''} (ULS ${F.toFixed(1)} kN). Pile length and section by geotechnical design.`,
       item.id,
     );
   }
@@ -1419,10 +1528,10 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
   if (tandem.length > 0) {
     warn(
       'TANDEM_ANCHORS',
-      `${tandem.length} lines have 2 anchors in tandem (maxAnchorsPerLine = 2, the user's choice; ${tandem
+      `${tandem.length} lines have 2 anchors in tandem, joined by chain, where one anchor of at most ${groupThousands(p.maxAnchorMass)} kg does not hold even at the minimum line spacing (D75; ${tandem
         .slice(0, 5)
         .map((l) => l.id)
-        .join(', ')}${tandem.length > 5 ? ', …' : ''}). Several anchors on one chain do not necessarily equal one anchor of the same total mass (Chalmers 2026); the arrangement needs the mooring designer's approval.`,
+        .join(', ')}${tandem.length > 5 ? ', …' : ''}). Their capacity is taken as twice one anchor's, an upper bound: it needs a short taut chain between them in line with the pull and the same seabed under both; no test of concrete anchors in tandem was found (Chalmers 2026; Navy tandem tests are of drag anchors). The arrangement needs the mooring designer's approval.`,
     );
   }
   if (chainEstimated) warn('CHAIN_WEIGHT_ESTIMATED', 'A chain without the manufacturer’s kg/m is weighed as 0.0219·d² kg/m (studless link chain, approximate); long-link chain (DIN 763) weighs differently.');
@@ -1488,7 +1597,8 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
     };
     const chain = evaluateBuoyChain();
     const mass = p.buoySinkerMethod === 'table' ? row.sinkerKg : p.buoySinkerFactor * weight * 1000;
-    const choice = chooseBlock(mass, { maxPerLine, maxBlockMassKg: p.maxAnchorMass, seabed: p.seabed }, priceList, vatPct, install);
+    // D75: tandem anchors are for the pontoons' chains; a stern buoy keeps one sinker.
+    const choice = chooseBlock(mass, { maxPerLine: 1, maxBlockMassKg: p.maxAnchorMass, seabed: p.seabed }, priceList, vatPct, install);
     const worst = chain?.results.reduce((a, x) => (x.r.Fv > a.r.Fv ? x : a)) ?? null;
     const chainMass = chain ? (chain.product.massKgPerM ?? 0.0219 * chain.product.chainDiameterMm! ** 2) * length * (1 - p.waterDensity / p.steelDensity) : 0;
     const line: AnchorLine = {

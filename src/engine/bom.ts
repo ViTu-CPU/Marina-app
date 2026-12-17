@@ -491,7 +491,7 @@ export function costEstimate(input: CostInput): CostEstimate {
         placed.heavy += line.anchorCount;
         placed.heaviestKg = Math.max(placed.heaviestKg, mass);
       }
-    } else if (line.status === 'PILE') byDesign.push(line);
+    } else if (line.status === 'PILE' || line.status === 'INSUFFICIENT') byDesign.push(line);
     const d = chain?.chainDiameterMm ?? 0;
     if (line.buoy) {
       // A stern buoy: float, sinker and chain with its shackles, as in Top Marine's buoy

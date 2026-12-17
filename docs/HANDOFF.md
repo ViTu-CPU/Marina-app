@@ -18,7 +18,7 @@ mainista uuteen haaraan.
 ## Työtavat (CLAUDE.md + omat toiveeni)
 - Yksi vaihe kerrallaan; committaa ja pushaa, kun `npx tsc --noEmit`, `npx vitest run` ja
   tarvittaessa `npm run build && node e2e/smoke.cjs` menevät läpi.
-- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D72, I133, U44**).
+- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D76, I133, U44**).
 - Yksiköt: pituudet m 1 desimaalilla, pinta-alat m² ja lukumäärät kokonaislukuina. Poikkeus
   (vahvistettu, D54): aallonkorkeudet 2 desimaalilla.
 - Älä koskaan väitä teknistä tai turvallisuusvaatimustenmukaisuutta (RIL 201-3-2013, AS 3962).
@@ -137,7 +137,7 @@ Avoimet kysymykset omistajalle:
    kapeampi ponttonisarja (esim. 2,4 m), se pitää lisätä omaksi asetuksekseen.
 
 ## Ankkurointi: lisää linjoja, ohjauspaalut vain tarvittaessa (2026-12-03, D72)
-**Tila 2026-12-04: avoinna, ei julkaistu.** PR #11 yhdistettiin mainiin ja julkaistiin ilman D72:ta
+**Tila 2026-12-17: ratkaistu D75:llä (alla), ei julkaistu.** PR #11 yhdistettiin mainiin ja julkaistiin ilman D72:ta
 (revert-commit 03211fa); D72 palautettiin kehityshaaraan `claude/gracious-wozniak-vp8fzh` (627ce62).
 Se julkaistaan uudella PR:llä, kun omistaja on päättänyt alla olevat kysymykset.
 Omistaja: *"Ankkurointiratkaisuissa aina kettinki + betoniankkuri/paino oletuksena. Paaluankkurointi on
@@ -154,6 +154,20 @@ Avoimet kysymykset omistajalle (D72):
    45 × 5 t + 8 × 4 t todelliset ankkurit (257 t).
 2. Onko 2 m sopiva tihein kiinnityskohtien väli, vai pitääkö ohjelman ennen paaluja tiivistää
    (esim. 1 m) tai sallia 2 painoa linjaa kohden?
+
+## Ankkuroinnin uudistus (2026-12-17, D75; ratkaisee D72:n avoimet kysymykset)
+**Tila: kehityshaarassa, ei julkaistu** (D72–D75 julkaistaan yhdessä uudella PR:llä, kun omistaja pyytää).
+Oletus on kettinki + betoniankkuri. Järjestys: yksi ≤ 5 t ankkuri saumoissa → lisää linjoja 2 m:iin asti
+→ 2 ankkuria peräkkäin (tandem, varoitus, kapasiteetti 2 × yläraja) → valitun järjestelmän mukaan:
+'chain' (oletus) merkitsee pitämättömät linjat INSUFFICIENT (punainen, ei hinnoiteltu, varoitus
+CHAIN_INSUFFICIENT), 'chainOrPiles' antaa D72:n ohjauspaalut, 'piles' ohjauspaalut kaikille. Aaltominimi
+skaalautuu aaltotarkastelun 50 v Hm0:n mukaan (2 kN/m × min(1, Hs50 / 0,6 m)), jos kaikilla suunnilla on
+arvio; muuten täysi 2 kN/m. Ketju vähintään 20 mm. Tutkimusraportti: `reports/` (ei commitoitu).
+Avoimet kysymykset omistajalle (D75):
+1. Lineaarinen aaltoskaalaus antaa 0,3 m:n aallolla 1,0 kN/m, oma laskelma 1,1–1,4 kN/m: pidetäänkö
+   lineaarinen vai lisätäänkö alaraja?
+2. 5 t painojen käytännön minimiväli pohjalla (nyt 2 m:n kiinnitysväli → noin 1 m painoväli)?
+3. AS 3962:2020 -kopio (2 kN/m -lausekkeen ja taulukon 4.2 tarkistus) ja SP-2209 (tandem, saven μ).
 
 ## Käsin suunnittelu, vaihe 1 (2026-12-13, D73)
 "New manual alternative" luo tyhjän vaihtoehdon (M1, M2 …), johon laiturit piirretään. Piirrossa

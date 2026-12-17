@@ -22,6 +22,10 @@ project.name = 'Demo <script>alert(1)</script>';
 project.layouts = generateLayouts({ site: project.site, boatClasses: project.boatClasses, params: project.params, objective: project.objective }).layouts;
 const layout = project.layouts[1]!;
 const model = computeCostModel(project, layout, parsed.priceList)!;
+/** D75: the D72 case, guide piles allowed and one anchor per line. */
+const piled = computeCostModel({ ...project, anchoring: { ...project.anchoring, anchorSystem: 'chainOrPiles', maxAnchorsPerLine: 1 } }, layout, parsed.priceList)!;
+/** D75: chains only, one anchor per line: the failing lines are insufficient. */
+const short = computeCostModel({ ...project, anchoring: { ...project.anchoring, maxAnchorsPerLine: 1 } }, layout, parsed.priceList)!;
 
 describe('printable report (U24)', () => {
   const html = buildReportHtml({ project, layout, model, image: 'data:image/png;base64,AAAA', language: 'en', date: '2026-11-15' });
@@ -58,8 +62,11 @@ describe('printable report (U24)', () => {
   it('anchoring status, unpriced items, the excludes note on the totals and the friction sensitivity (D62)', () => {
     expect(html).toContain(translate('en', 'anchoring.status'));
     expect(html).toMatch(/\d+ lines with concrete anchors, \d+ with pile anchors/);
-    // D72: the demo's piers on clay at 22 m/s are held by guide piles.
-    expect(html).toMatch(/; \d+ guide piles hold P\d/);
+    // D75: one 5 t anchor does not hold the demo's piers on clay at 22 m/s even at 2 m: 2 in tandem (last resort, warned).
+    expect(html).toMatch(/\d+ lines have 2 anchors in tandem, joined by chain/);
+    expect(html).not.toMatch(/; \d+ guide piles hold P\d/);
+    // Guide piles only when the user allows them (Anchoring system) and tandem is off.
+    expect(buildReportHtml({ project, layout, model: piled, image: null, language: 'en', date: '2026-11-15' })).toMatch(/; \d+ guide piles hold P\d/);
     expect(model.estimate.unpriced.length).toBeGreaterThan(0);
     expect(html).toContain(`${translate('en', 'cost.unpriced')}: ${model.estimate.unpriced.length}`);
     expect(html).toMatch(/Total VAT 0 % \(excludes \d+ unpriced items?, see list\)/);
@@ -163,7 +170,7 @@ describe('breakwaters in the cost model (D58, I106)', () => {
 
 describe('wave screening and the anchoring plan (D45, D64)', () => {
   it('the minimum wave line load acts on every pontoon; the screening warns where its waves exceed the criteria', () => {
-    expect(waveInput(project, layout)).toEqual({ exceeding: [] });
+    expect(waveInput(project, layout)).toEqual({ exceeding: [], hs50: null });
     const withFetch = { ...project, waves: { ...project.waves, wind1: 15, wind50: 22, sectors: project.waves.sectors.map((x, k) => ({ ...x, fetch: k === 2 ? 3000 : k === 4 ? 200 : 0 })) } };
     expect(waveInput(withFetch, layout).exceeding).toContain('E');
     const m = computeCostModel(withFetch, layout, parsed.priceList)!;
@@ -251,12 +258,21 @@ describe('plan drawings (U39)', () => {
   });
 
   it('anchoring plan: chains and anchors by kind with counts', () => {
-    const svg = anchoringPlanSvg({ site: project.site, layout, lines: model.anchoring.lines, piles: model.anchoring.piles, language: 'en' });
-    const piles = model.anchoring.lines.filter((l) => l.fixing === 'seabed' && l.status === 'PILE').length + model.anchoring.piles.filter((x) => x.kind === 'guide').length;
+    const svg = anchoringPlanSvg({ site: project.site, layout, lines: piled.anchoring.lines, piles: piled.anchoring.piles, language: 'en' });
+    const piles = piled.anchoring.lines.filter((l) => l.fixing === 'seabed' && l.status === 'PILE').length + piled.anchoring.piles.filter((x) => x.kind === 'guide').length;
     expect(piles).toBeGreaterThan(0);
     expect(svg).toContain(`${translate('en', 'plan.guidePile')} (${piles})`);
-    expect((svg.match(/<line /g) ?? []).length).toBe(model.anchoring.lines.length);
-    expect((svg.match(/<circle /g) ?? []).length).toBeGreaterThanOrEqual(model.anchoring.piles.length);
+    expect((svg.match(/<line /g) ?? []).length).toBe(piled.anchoring.lines.length);
+    expect((svg.match(/<circle /g) ?? []).length).toBeGreaterThanOrEqual(piled.anchoring.piles.length);
+  });
+
+  it('anchoring plan (D75): insufficient lines in their own legend item, no guide piles', () => {
+    const n = short.anchoring.lines.filter((l) => l.status === 'INSUFFICIENT').length;
+    expect(n).toBeGreaterThan(0);
+    expect(short.anchoring.piles.filter((x) => x.kind === 'guide')).toEqual([]);
+    const svg = anchoringPlanSvg({ site: project.site, layout, lines: short.anchoring.lines, piles: short.anchoring.piles, language: 'en' });
+    expect(svg).toContain(`${translate('en', 'plan.insufficient')} (${n})`);
+    expect(svg).toContain(`${translate('en', 'plan.guidePile')} (0)`);
   });
 });
 

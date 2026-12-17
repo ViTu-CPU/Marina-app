@@ -3,6 +3,19 @@
 Notable changes to Marina Layout Planner. Decisions and assumptions behind each change are in
 [docs/DECISIONS.md](docs/DECISIONS.md); earlier changes are in the git history and in DECISIONS.
 
+## 2026-12-17 — Anchoring: tandem anchors, insufficient lines, user-chosen guide piles (D75)
+
+### Changed
+- **Anchoring system** (Anchoring panel): chains with concrete anchors (default), chains or guide
+  piles, or guide piles only. Guide piles are no longer added automatically.
+- Where one 5 t anchor does not hold even with lines every 2 m, each line gets **2 anchors in
+  tandem** joined by chain (warned; their capacity is an untested upper bound).
+- Lines that chains do not hold even then are shown as **insufficient** (red, not priced, in the
+  anchoring status and the summary) with the reason and the anchor mass per metre of pontoon.
+- The minimum wave load scales with the wave screening's 50-year wave height (full 2 kN/m from
+  0.6 m), when every direction with open water has an estimate.
+- Anchor chains are at least 20 mm (setting).
+
 ## 2026-12-13 — Manual design, phase 3 (D74)
 
 ### Added

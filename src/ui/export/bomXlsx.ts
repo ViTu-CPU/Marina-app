@@ -106,7 +106,13 @@ export function bomWorkbook(project: Project, layout: Layout, model: CostModel, 
   const target = project.anchoring.slidingSafetyFactor;
   const colour = (fos: number | null, goal: number) => (fos === null || !Number.isFinite(fos) ? '' : fos >= goal - 1e-9 ? 'green' : fos >= 1 ? 'yellow' : 'red');
   const note = (l: AnchorLine) =>
-    l.status === 'PILE' ? `pile anchor: ${l.pileReason}` : l.anchorCount > 1 ? 'TANDEM: 2 anchors on one line (user choice); several anchors on one chain do not necessarily equal one of the same total mass' : '';
+    l.status === 'PILE'
+      ? `pile anchor: ${l.pileReason}`
+      : l.status === 'INSUFFICIENT'
+        ? `INSUFFICIENT: chains with concrete anchors do not hold this line (${l.pileReason}); anchor to be designed, not priced`
+        : l.anchorCount > 1
+          ? 'TANDEM: 2 anchors joined by chain, the last resort (D75); several anchors on one chain do not necessarily equal one of the same total mass'
+          : '';
   const lines: CellValue[][] = [
     ['line', 'holds', 'role', 'fixing', 'splay', 'dir_deg', 'governing_case', 'water_level', 'th_kn', 't_fair_kn', 't_anchor_kn', 'fv_kn', 'uplift_deg', 'chain', 'chain_length_m', 'chain_fos', 'chain_colour', 'anchor_kind', 'anchor', 'anchor_count', 'anchor_capacity_kn', 'anchor_fos', 'anchor_colour', 'anchor_fos_ge_1_8', 'required_dry_mass_kg', 'status', 'status_note', 'fix_x', 'fix_y', 'anchor_x', 'anchor_y'],
     ...anchoring.lines.map((l) => {
