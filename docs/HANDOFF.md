@@ -18,7 +18,7 @@ mainista uuteen haaraan.
 ## Työtavat (CLAUDE.md + omat toiveeni)
 - Yksi vaihe kerrallaan; committaa ja pushaa, kun `npx tsc --noEmit`, `npx vitest run` ja
   tarvittaessa `npm run build && node e2e/smoke.cjs` menevät läpi.
-- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D76, I133, U44**).
+- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D77, I133, U44**).
 - Yksiköt: pituudet m 1 desimaalilla, pinta-alat m² ja lukumäärät kokonaislukuina. Poikkeus
   (vahvistettu, D54): aallonkorkeudet 2 desimaalilla.
 - Älä koskaan väitä teknistä tai turvallisuusvaatimustenmukaisuutta (RIL 201-3-2013, AS 3962).
@@ -164,10 +164,19 @@ CHAIN_INSUFFICIENT), 'chainOrPiles' antaa D72:n ohjauspaalut, 'piles' ohjauspaal
 skaalautuu aaltotarkastelun 50 v Hm0:n mukaan (2 kN/m × min(1, Hs50 / 0,6 m)), jos kaikilla suunnilla on
 arvio; muuten täysi 2 kN/m. Ketju vähintään 20 mm. Tutkimusraportti: `reports/` (ei commitoitu).
 Avoimet kysymykset omistajalle (D75):
-1. Lineaarinen aaltoskaalaus antaa 0,3 m:n aallolla 1,0 kN/m, oma laskelma 1,1–1,4 kN/m: pidetäänkö
-   lineaarinen vai lisätäänkö alaraja?
-2. 5 t painojen käytännön minimiväli pohjalla (nyt 2 m:n kiinnitysväli → noin 1 m painoväli)?
-3. AS 3962:2020 -kopio (2 kN/m -lausekkeen ja taulukon 4.2 tarkistus) ja SP-2209 (tandem, saven μ).
+Kysymykset 1–3 ratkaistu D76:lla (aaltominimi aina 2 kN/m, painojen väli 2 m, AS 3962:2020 ja
+SP-2209 luettu).
+
+## Aaltominimi ja painojen väli (2026-12-18, D76)
+Omistaja: aaltoskaalaus "realistinen, mutta turvallinen", painojen väli 2 m betonista betoniin.
+AS 3962:2020 4.8.2.3 vaatii ("shall") 2 kN/m kaikille kelluville osille, joten D75:n alaspäin
+skaalaus poistettiin: 2 kN/m on aina minimi, ja yli 0,6 m:n 50 v aallolla minimi kasvaa
+suhteessa. Painot: tandemin toinen paino 2 m päähän samalle ketjulle, tihennys ja tandem vain jos
+painot mahtuvat riviin (leveys + 2 m). Liian lähekkäiset ankkurit varoitetaan (ANCHORS_TOO_CLOSE).
+Esimerkkiprojektit päätyvät nyt oletuksilla INSUFFICIENT-tilaan (2 kN/m, savi, 5 t, 2 m).
+Lähteet luettiin omistajan PDF:istä (AS 3962:2020, SP-2209); niitä ei tallenneta repoon.
+PR #12 (`docs/KEHITYSOHJE_2026-12.md`): sen kysymys K2 on ratkaistu D76:lla (2 kN/m aina). PR #12
+muuttaa myös HANDOFFia, joten yhdistettäessä tämän haaran kanssa tulee ristiriita HANDOFFiin.
 
 ## Käsin suunnittelu, vaihe 1 (2026-12-13, D73)
 "New manual alternative" luo tyhjän vaihtoehdon (M1, M2 …), johon laiturit piirretään. Piirrossa

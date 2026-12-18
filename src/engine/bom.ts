@@ -28,6 +28,9 @@ export type BomGroup = 'pontoons' | 'fingers' | 'gangways' | 'anchoring' | 'fitt
  */
 export const PILE_BY_DESIGN_ID = 'pile-anchor-by-design';
 export const PILE_BY_DESIGN_NAME = 'Pile anchor – length and section by geotechnical design';
+/** D75, D76: lines that chains with concrete anchors of the allowed mass do not hold (anchor system 'chain'). */
+export const ANCHOR_BY_DESIGN_ID = 'anchor-by-mooring-design';
+export const ANCHOR_BY_DESIGN_NAME = 'Anchors to be designed – chains with concrete anchors do not hold';
 export const BOM_GROUPS: BomGroup[] = ['pontoons', 'fingers', 'gangways', 'anchoring', 'fittings', 'labour', 'plant'];
 
 export interface BomLine {
@@ -452,6 +455,7 @@ export function costEstimate(input: CostInput): CostEstimate {
   let missingChain = 0;
   /** D62: lines that no anchor of the price list holds (not priced: by design). */
   const byDesign: AnchorLine[] = [];
+  const toDesign: AnchorLine[] = [];
   /** D64: pile anchors of the price list priced at their supply price only (installation not priced). */
   let pilesWithoutInstallation = 0;
   /**
@@ -491,7 +495,8 @@ export function costEstimate(input: CostInput): CostEstimate {
         placed.heavy += line.anchorCount;
         placed.heaviestKg = Math.max(placed.heaviestKg, mass);
       }
-    } else if (line.status === 'PILE' || line.status === 'INSUFFICIENT') byDesign.push(line);
+    } else if (line.status === 'PILE') byDesign.push(line);
+    else if (line.status === 'INSUFFICIENT') toDesign.push(line);
     const d = chain?.chainDiameterMm ?? 0;
     if (line.buoy) {
       // A stern buoy: float, sinker and chain with its shackles, as in Top Marine's buoy
@@ -545,6 +550,24 @@ export function costEstimate(input: CostInput): CostEstimate {
     notes.push(
       `${byDesign.length} anchor lines take pile anchors (${where.join(', ')}): no concrete anchor of the allowed mass holds them; the piles are not priced (no pile anchor in the price list) and need a geotechnical design. Their chains are priced.`,
     );
+  }
+  if (toDesign.length > 0) {
+    const where = [...new Set(toDesign.map((l) => l.holdsId))];
+    extra.push({
+      group: 'anchoring',
+      productId: ANCHOR_BY_DESIGN_ID,
+      name: ANCHOR_BY_DESIGN_NAME,
+      supplier: '',
+      unit: 'pcs',
+      quantity: toDesign.length,
+      orderQuantity: toDesign.length,
+      unitPrice: null,
+      total: null,
+      basis: `${toDesign.length} anchor lines (${where.join(', ')})`,
+      sourceUrl: '',
+      sourceDate: '',
+      note: 'No arrangement of concrete anchors of the allowed mass, spacing and count holds these lines by the friction model (D75, D76): their anchors need a mooring design (seabed survey, embedment, pull tests) or guide piles. Their chains are priced.',
+    });
   }
   leaveOut('Pile driving', pilesWithoutInstallation, 'pcs', 'The pile anchors of the price list have a supply price only; driving them needs a contractor’s price.');
   if (buoyLines > 0 && !list.products.some((p) => p.category === 'buoy' && p.capacityKg !== null && priced(p, vat) !== null)) {

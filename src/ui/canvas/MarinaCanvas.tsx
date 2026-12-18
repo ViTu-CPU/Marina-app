@@ -165,7 +165,7 @@ function AnchorShapes() {
       {model.anchoring.lines.filter((l) => l.role !== 'buoy').map((l) => (
         <Line
           key={`${l.id}-chain`}
-          points={flat([l.fix, l.anchor])}
+          points={flat(l.tandem ? [l.fix, l.anchor, l.tandem] : [l.fix, l.anchor])}
           stroke={l.chainId ? COLORS.chain : COLORS.issue}
           strokeWidth={1}
           dash={[3, 2]}
@@ -184,11 +184,13 @@ function AnchorShapes() {
       {model.anchoring.lines
         // A stern buoy's sinker lies under the buoy, which is drawn with the berth (D36).
         .filter((l) => l.fixing === 'seabed' && l.role !== 'buoy')
-        .map((l) => (
+        // D76: a tandem's second anchor further out along the chain.
+        .flatMap((l) => (l.tandem ? [[l, l.anchor, 'a'], [l, l.tandem, 'b']] as const : [[l, l.anchor, 'a']] as const))
+        .map(([l, at, k]) => (
         <Rect
-          key={`${l.id}-anchor`}
-          x={l.anchor.x - 0.6}
-          y={l.anchor.y - 0.6}
+          key={`${l.id}-anchor-${k}`}
+          x={at.x - 0.6}
+          y={at.y - 0.6}
           width={1.2}
           height={1.2}
           fill={l.status !== 'OK' || l.anchorCount > 1 ? COLORS.issue : COLORS.anchor}

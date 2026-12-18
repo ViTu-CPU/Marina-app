@@ -573,8 +573,10 @@ function anchoring(v: unknown): AnchoringParams {
     leewardFactor: pick('leewardFactor'),
     waveLineLoad: pick('waveLineLoad'),
     waveMin: pick('waveMin'),
-    // D75: missing in older files: the default (scaled by the screening's 50-year wave).
+    // D75, D76: missing in older files: the default (0.6 m, AS 3962:2020 Table 4.2).
     waveLoadFullHs: pick('waveLoadFullHs'),
+    // D76: missing in older files: the owner's 2 m between concrete anchors.
+    minAnchorClearance: pick('minAnchorClearance'),
     currentSpeed: pick('currentSpeed'),
     extraStatic: pick('extraStatic'),
     iceLineLoad: pick('iceLineLoad'),
@@ -622,6 +624,7 @@ function anchoring(v: unknown): AnchoringParams {
   if (!(result.windSpeed >= 0)) fail('anchoring.windSpeed must not be negative');
   if (!(result.waveMin >= 0) || !(result.waveLineLoad >= 0)) fail('anchoring wave loads must not be negative');
   if (!(result.waveLoadFullHs >= 0)) fail('anchoring.waveLoadFullHs must not be negative');
+  if (!(result.minAnchorClearance >= 0)) fail('anchoring.minAnchorClearance must not be negative');
   if (!(result.minChainDiameter >= 0)) fail('anchoring.minChainDiameter must not be negative');
   if (!(result.unevenFactor >= 1)) fail('anchoring.unevenFactor must be at least 1');
   if (!(result.chainSafetyFactor >= 1) || !(result.slidingSafetyFactor >= 1)) fail('anchoring factors of safety must be at least 1');

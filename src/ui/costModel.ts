@@ -35,16 +35,14 @@ export function waveInput(project: Project, layout: Layout): { exceeding: string
 }
 
 /**
- * D75: the largest 50-year Hm0 of the screening, m; null unless every direction with a fetch has a
- * 50-year estimate (a direction with open water but no wind gives no wave height, so the full minimum
- * wave load applies).
+ * D75, D76: the largest 50-year Hm0 of the screening, m, over the directions that have a 50-year
+ * estimate; null when none has. It only ever raises the minimum wave load (D76), so a direction
+ * without an estimate does not hold the others back.
  */
-export function largestFiftyYearWave(settings: Project['waves'], assessment: ReturnType<typeof waveAssessment>): number | null {
+export function largestFiftyYearWave(_settings: Project['waves'], assessment: ReturnType<typeof waveAssessment>): number | null {
   if (!assessment) return null;
-  const withFetch = settings.sectors.filter((s) => s.fetch > 0).length;
-  const heights = assessment.sectors.map((x) => x.events.find((e) => e.event === 'fiftyYear')?.waves.hm0 ?? null);
-  if (withFetch === 0 || heights.length < withFetch || heights.some((h) => h === null)) return null;
-  return Math.max(...(heights as number[]));
+  const heights = assessment.sectors.flatMap((x) => x.events.filter((e) => e.event === 'fiftyYear').map((e) => e.waves.hm0));
+  return heights.length > 0 ? Math.max(...heights) : null;
 }
 
 /** D62: " (excludes 3 unpriced items, see list)" after a total's label, or "". */

@@ -397,6 +397,7 @@ export function AnchoringSection() {
         <input type="checkbox" checked={autoLines} onChange={(e) => state().setAnchoring({ autoLineCount: e.target.checked })} />
       </label>
       {autoLines && <AnchoringField name="minLineSpacing" min={0.5} max={50} step={0.5} />}
+      <AnchoringField name="minAnchorClearance" min={0} max={20} step={0.5} />
       <label className="flex items-center justify-between gap-2 text-sm text-slate-700" title={t('anchoring.anchorSystemHint')}>
         {t('anchoring.anchorSystem')}
         <select

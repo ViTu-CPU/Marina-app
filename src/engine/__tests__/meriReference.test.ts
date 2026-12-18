@@ -46,39 +46,42 @@ const seabed = (r: ReturnType<typeof plan>) => r.lines.filter((l) => l.fixing ==
 /** requiredAnchorKg is the line's total (both anchors of a tandem). */
 const mass = (r: ReturnType<typeof plan>) => seabed(r).reduce((a, l) => a + l.requiredAnchorKg, 0);
 
-describe('reference in use, Meri, Vaasa (D72, D75)', () => {
-  it('the bare raft: chains and concrete anchors of at most 5 t, 1–2 × the real count and mass', () => {
+const pieces = (r: ReturnType<typeof plan>) => seabed(r).reduce((n, l) => n + (l.anchorId ? l.anchorCount : 0), 0);
+
+describe('reference in use, Meri, Vaasa (D72, D75, D76)', () => {
+  it('the bare raft: 2 concrete anchors of at most 5 t in tandem at the module joints, 1–2 × the real count and mass', () => {
     const r = plan(0);
     expect(r.piles).toEqual([]);
-    expect(seabed(r).every((l) => l.status === 'OK' && l.anchorKind === 'block' && l.requiredAnchorKg <= 5000)).toBe(true);
-    expect(seabed(r).length).toBeGreaterThan(MERI_ANCHORS);
-    expect(seabed(r).length).toBeLessThan(2 * MERI_ANCHORS);
+    expect(seabed(r).every((l) => l.status === 'OK' && l.anchorKind === 'block' && l.anchorCount === 2 && l.requiredAnchorKg <= 2 * 5000)).toBe(true);
+    expect(pieces(r)).toBeGreaterThan(MERI_ANCHORS);
+    expect(pieces(r)).toBeLessThan(2 * MERI_ANCHORS);
     expect(mass(r)).toBeGreaterThan(MERI_KG);
     expect(mass(r)).toBeLessThan(2 * MERI_KG);
-    expect(r.issues.map((i) => i.code)).toContain('LINES_ADDED');
+    expect(r.issues.map((i) => i.code)).toContain('TANDEM_ANCHORS');
+    // D76: one 5 t anchor per line would need about 84 lines, whose anchors do not fit 2 m apart.
+    const packed = plan(0, { minAnchorClearance: 0 });
+    expect(seabed(packed).every((l) => l.anchorCount === 1)).toBe(true);
+    expect(seabed(packed).length).toBeGreaterThan(seabed(r).length);
+    expect(packed.issues.map((i) => i.code)).toContain('LINES_ADDED');
   });
 
-  it('buildings on the raft add wind: 3 m over the whole length (assumption) needs 2 anchors in tandem, stations closer than 2 m or guide piles', () => {
+  it('buildings on the raft add wind: 3 m over the whole length (assumption) is more than chains with 5 t anchors 2 m apart hold', () => {
     const across = (r: ReturnType<typeof plan>) => r.loads[0]!.cases.find((c) => c.id === 'perp+')!.wind;
     // qz = 0.0006 · 22² = 0.2904 kPa on 2.0 (spec drag) · 44 m · 3 m more.
     expect(across(plan(3)) - across(plan(0))).toBeCloseTo(0.2904 * 2 * 44 * 3, 6);
-    // D75 default: one 5 t anchor per line does not hold even at 2 m, so the last resort is 2 in tandem.
+    // Chains only (default): the lines are marked insufficient, no guide piles are added.
     const r = plan(3);
     expect(r.piles).toEqual([]);
-    expect(seabed(r).every((l) => l.status === 'OK' && l.anchorCount === 2 && l.requiredAnchorKg <= 2 * 5000)).toBe(true);
-    expect(r.issues.map((i) => i.code)).toContain('TANDEM_ANCHORS');
-    // Without tandem and with chains only the lines are marked insufficient (no guide piles are added).
-    const single = plan(3, { maxAnchorsPerLine: 1 });
-    expect(single.piles).toEqual([]);
-    expect(seabed(single).every((l) => l.status === 'INSUFFICIENT')).toBe(true);
-    expect(single.issues.map((i) => i.code)).toContain('CHAIN_INSUFFICIENT');
+    expect(seabed(r).every((l) => l.status === 'INSUFFICIENT')).toBe(true);
+    expect(r.issues.map((i) => i.code)).toContain('CHAIN_INSUFFICIENT');
     // Guide piles only where the user allows them.
-    const piled = plan(3, { maxAnchorsPerLine: 1, anchorSystem: 'chainOrPiles' });
+    const piled = plan(3, { anchorSystem: 'chainOrPiles' });
     expect(seabed(piled)).toEqual([]);
     expect(piled.piles.length).toBeGreaterThan(0);
     expect(piled.piles.every((x) => x.kind === 'guide' && x.placement === 'side')).toBe(true);
-    const closer = plan(3, { minLineSpacing: 1 });
+    // Packed without the clearance (D72), chains at 1 m stations would hold.
+    const closer = plan(3, { minLineSpacing: 1, minAnchorClearance: 0, maxAnchorsPerLine: 1 });
     expect(closer.piles).toEqual([]);
-    expect(seabed(closer).every((l) => l.requiredAnchorKg <= 5000)).toBe(true);
+    expect(seabed(closer).every((l) => l.status === 'OK' && l.requiredAnchorKg <= 5000)).toBe(true);
   });
 });

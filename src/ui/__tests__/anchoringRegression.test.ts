@@ -50,7 +50,7 @@ describe('anchoring regression (D62): never several weights per line', () => {
     expect(project.anchoring.autoLineCount).toBe(true);
     const guide = anchoring.issues.filter((i) => i.code === 'GUIDE_PILES' && mainPiers.includes(i.elementId ?? ''));
     expect(guide.map((i) => i.elementId).sort()).toEqual(mainPiers);
-    for (const i of guide) expect(i.message).toMatch(/no concrete anchor of at most 3 000 kg holds its chains even with lines every 2\.0 m \(worst P\d-A\d+: block: needs \d{1,3}( \d{3})* kg, max product 3 000 kg\)/);
+    for (const i of guide) expect(i.message).toMatch(/no concrete anchor of at most 3 000 kg holds its chains even with more stations \(at least 2\.0 m apart, 2\.0 m between concrete anchors\) \(worst P\d-A\d+: block: needs \d{1,3}( \d{3})* kg, max product 3 000 kg\)/);
   });
 
   it('no line has more anchors than maxAnchorsPerLine (1)', () => {
@@ -96,7 +96,8 @@ describe('anchoring regression (D62): never several weights per line', () => {
   });
 
   it('with a wave analysis of 0.5 kN/m the chains hold: the friction sensitivity table and the anchor lines sheet', () => {
-    const analysed = { ...project, anchoring: { ...project.anchoring, waveMin: 0.5 } };
+    // Packed as in D72 (no clearance between the anchors): the 3 t weights of this case then fit.
+    const analysed = { ...project, anchoring: { ...project.anchoring, waveMin: 0.5, minAnchorClearance: 0 } };
     const m = computeCostModel(analysed, layout, only3000)!;
     expect(m.anchoring.piles.filter((x) => x.kind === 'guide')).toEqual([]);
     expect(m.anchoring.issues.map((i) => i.code)).toEqual(expect.arrayContaining(['LINES_ADDED', 'WAVE_MIN_BELOW_AS3962']));

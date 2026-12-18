@@ -183,9 +183,10 @@ describe('app shell (SPEC §8)', () => {
     // D62: the totals say what they leave out.
     expect(screen.getByText(/^Total VAT 0 % \(excludes \d+ unpriced items?, see list\)$/)).toBeTruthy();
     expect(screen.getByText('Anchor lines')).toBeTruthy();
-    // D75: one 5 t anchor does not hold the demo's piers on clay even with lines every 2 m: 2 in tandem, no guide piles.
-    expect(screen.getByTestId('anchoring-status').textContent).toMatch(/^Anchoring status[\d,]+ lines with concrete anchors, \d+ with pile anchors$/);
-    expect(screen.getByTestId('unpriced-items').textContent).toMatch(/Crane barge for [\d,]+ anchors heavier than 3 000 kg/);
+    // D75, D76: 5 t anchors 2 m apart (also 2 in tandem) do not hold the demo's piers on clay with the
+    // 2 kN/m minimum: the lines are insufficient, to be designed; no guide piles.
+    expect(screen.getByTestId('anchoring-status').textContent).toMatch(/^Anchoring status\d+ lines with concrete anchors, \d+ with pile anchors; [\d,]+ lines insufficient \(P\d/);
+    expect(screen.getByTestId('unpriced-items').textContent).toMatch(/Anchors to be designed – chains with concrete anchors do not hold/);
     expect((screen.getByTestId('anchor-system') as HTMLSelectElement).value).toBe('chain');
     // Guide piles when the user allows them and turns tandem off (D72 case).
     fireEvent.change(screen.getByTestId('anchor-system'), { target: { value: 'chainOrPiles' } });

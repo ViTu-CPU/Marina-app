@@ -304,13 +304,15 @@ export function buildDxf(input: DxfInput): string {
     });
     const byId = new Map(list.products.map((p) => [p.id, p]));
     for (const l of plan.lines) {
-      e.line('CHAINS', l.fix, l.anchor);
+      e.line('CHAINS', l.fix, l.tandem ?? l.anchor);
       const anchor = l.anchorId ? byId.get(l.anchorId) : undefined;
       const name = anchor ? productBlock(anchor) : null;
       if (name && l.fixing === 'seabed' && l.role !== 'buoy') {
         const side = blocks.find((b) => b.name === name)!.length;
         // The symbol centred on the anchor point.
         e.insert('ANCHORS', name, add(l.anchor, { x: -side / 2, y: 0 }), 0);
+        // D76: a tandem's second anchor further out along the chain.
+        if (l.tandem) e.insert('ANCHORS', name, add(l.tandem, { x: -side / 2, y: 0 }), 0);
       } else if (l.status === 'PILE') {
         // D64: a pile anchor at the end of the chain.
         e.text('ANCHORS', l.anchor, 0.8, 'PILE ANCHOR');

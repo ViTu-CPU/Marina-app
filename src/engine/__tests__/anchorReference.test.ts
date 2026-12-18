@@ -49,7 +49,7 @@ const totalMass = (p: ReturnType<typeof plan>) => seabedLines(p).reduce((a, l) =
 /** The drawing: 20 anchors of 3 200 kg. */
 const DRAWING_KG = 20 * 3200;
 
-describe('reference drawing, Iisalmi (I102, D64, D72)', () => {
+describe('reference drawing, Iisalmi (I102, D64, D72, D76)', () => {
   const r = plan();
 
   it('has as many chains as the drawing where 2 t blocks hold (fixed line count)', () => {
@@ -67,11 +67,16 @@ describe('reference drawing, Iisalmi (I102, D64, D72)', () => {
     expect(across.F_uls).toBeCloseTo(across.wind + 1.5 * across.wave, 6);
   });
 
-  it('by friction alone on medium clay no 5 t block holds the drawing’s 20 chains: lines are added (D72), many times the drawing’s anchor mass', () => {
-    expect(seabedLines(r).length).toBeGreaterThan(5 * 20);
-    expect(seabedLines(r).every((l) => l.status === 'OK' && l.requiredAnchorKg <= 5000)).toBe(true);
-    expect(totalMass(r)).toBeGreaterThan(10 * DRAWING_KG);
-    expect(r.issues.map((i) => i.code)).toContain('LINES_ADDED');
+  it('by friction alone on medium clay no 5 t block holds the drawing’s 20 chains, and the 5 t anchors it would need do not fit 2 m apart: insufficient (D72, D76)', () => {
+    expect(seabedLines(r)).toHaveLength(20);
+    expect(seabedLines(r).every((l) => l.status === 'INSUFFICIENT')).toBe(true);
+    expect(r.issues.find((i) => i.code === 'CHAIN_INSUFFICIENT')!.message).toMatch(/even with more stations \(at least 2\.0 m apart, 2\.0 m between concrete anchors\) and 2 anchors of 5 000 kg in tandem/);
+    // Without the clearance (D72): many times the drawing’s anchor mass in lines of at most 5 t.
+    const packed = plan({ minAnchorClearance: 0 });
+    expect(seabedLines(packed).length).toBeGreaterThan(5 * 20);
+    expect(seabedLines(packed).every((l) => l.status === 'OK' && l.requiredAnchorKg <= 5000)).toBe(true);
+    expect(totalMass(packed)).toBeGreaterThan(10 * DRAWING_KG);
+    expect(packed.issues.map((i) => i.code)).toContain('LINES_ADDED');
   });
 
   it('with the line count fixed and chains only (default, D75) the failing lines are marked insufficient, not replaced', () => {
@@ -91,11 +96,20 @@ describe('reference drawing, Iisalmi (I102, D64, D72)', () => {
     expect(fixed.issues.map((i) => i.code)).toContain('GUIDE_PILES');
   });
 
+  it('crossed chains of neighbouring joints end close together: reported, not moved (D76)', () => {
+    // Wind only (an analysed wave of 0): the drawing’s 20 chains hold; the 45° chains of neighbouring
+    // joints, 19.9 m apart, reach nearly the same place on the seabed.
+    const wind = plan({ waveMin: 0 });
+    expect(seabedLines(wind).every((l) => l.status === 'OK')).toBe(true);
+    expect(wind.issues.find((i) => i.code === 'ANCHORS_TOO_CLOSE')!.message).toMatch(/^\d+ pairs of concrete anchors lie closer than 2\.0 m to each other, concrete to concrete \(closest P1-A\d+ and P1-A\d+: [\d.]+ m;/);
+    expect(plan({ waveMin: 0, minAnchorClearance: 0 }).issues.map((i) => i.code)).not.toContain('ANCHORS_TOO_CLOSE');
+  });
+
   it('only a documented capacity factor or a wave analysis brings them down', () => {
     // A wave analysis giving less than 2 kN/m (with its warning) and a measured embedment (capacity factor with a source).
     const analysed = plan({ waveMin: 0.3, capacityFactor: 2, capacityFactorSource: 'example: measured embedment' });
-    expect(totalMass(analysed)).toBeLessThan(totalMass(r) / 3);
-    expect(seabedLines(analysed).length).toBeLessThan(seabedLines(r).length / 3);
+    expect(seabedLines(analysed).every((l) => l.status === 'OK')).toBe(true);
+    expect(totalMass(analysed)).toBeLessThan(3 * DRAWING_KG);
     expect(analysed.issues.map((i) => i.code)).toContain('WAVE_MIN_BELOW_AS3962');
     expect(analysed.issues.map((i) => i.code)).not.toContain('CAPACITY_FACTOR_WITHOUT_SOURCE');
   });

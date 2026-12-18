@@ -62,8 +62,8 @@ describe('printable report (U24)', () => {
   it('anchoring status, unpriced items, the excludes note on the totals and the friction sensitivity (D62)', () => {
     expect(html).toContain(translate('en', 'anchoring.status'));
     expect(html).toMatch(/\d+ lines with concrete anchors, \d+ with pile anchors/);
-    // D75: one 5 t anchor does not hold the demo's piers on clay at 22 m/s even at 2 m: 2 in tandem (last resort, warned).
-    expect(html).toMatch(/\d+ lines have 2 anchors in tandem, joined by chain/);
+    // D75, D76: 5 t anchors 2 m apart (also 2 in tandem) do not hold the demo's piers on clay at 22 m/s with 2 kN/m: insufficient.
+    expect(html).toMatch(/; [\d,]+ lines insufficient \(P\d/);
     expect(html).not.toMatch(/; \d+ guide piles hold P\d/);
     // Guide piles only when the user allows them (Anchoring system) and tandem is off.
     expect(buildReportHtml({ project, layout, model: piled, image: null, language: 'en', date: '2026-11-15' })).toMatch(/; \d+ guide piles hold P\d/);
@@ -296,11 +296,11 @@ describe('the report in Finnish (U42)', () => {
     );
     expect(
       localizeMessage(
-        'P2: no concrete anchor of at most 5 000 kg holds its chains even with lines every 2.0 m (worst P2-A3: block: needs 6 252 kg, max product 5 000 kg). It is held by 6 guide piles in pile guides on its sides instead of chains, 62.5 kN each → pile guide G700 (ULS 375.2 kN). Pile length and section by geotechnical design.',
+        'P2: no concrete anchor of at most 5 000 kg holds its chains even with more stations (at least 2.0 m apart, 2.0 m between concrete anchors) (worst P2-A3: block: needs 6 252 kg, max product 5 000 kg). It is held by 6 guide piles in pile guides on its sides instead of chains, 62.5 kN each → pile guide G700 (ULS 375.2 kN). Pile length and section by geotechnical design.',
         'fi',
       ),
     ).toBe(
-      'P2: mikään enintään 5 000 kg:n betoniankkuri ei pidä sen ketjuja edes 2.0 m linjavälillä (pahin P2-A3: painoankkuri tarvitsisi 6 252 kg, suurin tuote 5 000 kg). Sitä pitää ketjujen sijaan 6 ohjauspaalua paaluohjaimissa sen kyljillä, 62.5 kN kukin → paaluohjain G700 (ULS 375.2 kN). Paalun pituus ja poikkileikkaus geoteknisestä suunnittelusta.',
+      'P2: mikään enintään 5 000 kg:n betoniankkuri ei pidä sen ketjuja edes lisäämällä kiinnityskohtia (vähintään 2.0 m välein, 2.0 m betoniankkureiden välissä) (pahin P2-A3: painoankkuri tarvitsisi 6 252 kg, suurin tuote 5 000 kg). Sitä pitää ketjujen sijaan 6 ohjauspaalua paaluohjaimissa sen kyljillä, 62.5 kN kukin → paaluohjain G700 (ULS 375.2 kN). Paalun pituus ja poikkileikkaus geoteknisestä suunnittelusta.',
     );
     expect(
       localizeMessage(

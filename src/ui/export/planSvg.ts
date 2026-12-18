@@ -233,7 +233,7 @@ export function anchoringPlanSvg(input: AnchoringPlanInput): string {
   const { site, layout, lines, language } = input;
   const t = (key: StringKey) => translate(language, key);
   const width = input.width ?? 1000;
-  const f = frameFor(extent(site, layout, lines.flatMap((l) => [l.fix, l.anchor])), width, { left: 14, right: 40, top: 34, bottom: 32 }, 900);
+  const f = frameFor(extent(site, layout, lines.flatMap((l) => (l.tandem ? [l.fix, l.anchor, l.tandem] : [l.fix, l.anchor]))), width, { left: 14, right: 40, top: 34, bottom: 32 }, 900);
   const out: string[] = siteParts(f, site);
   for (const fi of layout.fingers) out.push(polygon(f, fi.shape, `fill="${COLOUR.finger}"`));
   for (const p of layout.piers) out.push(polygon(f, pierPolygon(p.start, p.end, p.width), `fill="${COLOUR.pier}"`));
@@ -241,9 +241,13 @@ export function anchoringPlanSvg(input: AnchoringPlanInput): string {
   const col = { block: COLOUR.chainBlock, pile: COLOUR.chainPile, short: COLOUR.chainPile, wall: COLOUR.chainWall } as const;
   for (const l of lines) {
     const k = kind(l);
-    out.push(`<line x1="${n1(f.x(l.fix))}" y1="${n1(f.y(l.fix))}" x2="${n1(f.x(l.anchor))}" y2="${n1(f.y(l.anchor))}" stroke="${col[k]}" stroke-width="0.9" stroke-opacity="0.8"/>`);
-    const [x, y] = [f.x(l.anchor), f.y(l.anchor)];
-    out.push(k === 'pile' ? `<circle cx="${n1(x)}" cy="${n1(y)}" r="2.6" fill="${col[k]}"/>` : `<rect x="${n1(x - 2.3)}" y="${n1(y - 2.3)}" width="4.6" height="4.6" fill="${col[k]}"/>`);
+    const end = l.tandem ?? l.anchor;
+    out.push(`<line x1="${n1(f.x(l.fix))}" y1="${n1(f.y(l.fix))}" x2="${n1(f.x(end))}" y2="${n1(f.y(end))}" stroke="${col[k]}" stroke-width="0.9" stroke-opacity="0.8"/>`);
+    // D76: a tandem's second anchor further out along the chain.
+    for (const at of l.tandem ? [l.anchor, l.tandem] : [l.anchor]) {
+      const [x, y] = [f.x(at), f.y(at)];
+      out.push(k === 'pile' ? `<circle cx="${n1(x)}" cy="${n1(y)}" r="2.6" fill="${col[k]}"/>` : `<rect x="${n1(x - 2.3)}" y="${n1(y - 2.3)}" width="4.6" height="4.6" fill="${col[k]}"/>`);
+    }
   }
   // D72: guide piles holding pontoons instead of chains, and finger end piles.
   for (const pile of input.piles ?? []) out.push(`<circle cx="${n1(f.x(pile.at))}" cy="${n1(f.y(pile.at))}" r="3.2" fill="${pile.kind === 'guide' ? COLOUR.chainPile : COLOUR.pier}" stroke="#fff" stroke-width="0.8"/>`);

@@ -3,6 +3,17 @@
 Notable changes to Marina Layout Planner. Decisions and assumptions behind each change are in
 [docs/DECISIONS.md](docs/DECISIONS.md); earlier changes are in the git history and in DECISIONS.
 
+## 2026-12-18 — Anchoring: AS 3962:2020 wave minimum, 2 m between concrete anchors (D76)
+
+### Changed
+- The minimum wave load is never below 2 kN/m (AS 3962:2020 4.8.2.3); where the wave screening's
+  50-year wave is above 0.6 m it is raised in proportion. A lower value only from your own analysis.
+- Concrete anchors stay **2 m apart** concrete to concrete (setting): tandem anchors lie 2 m apart on
+  their chain, and lines are added or tandems used only where the anchors fit. Anchors that still
+  come too close are warned about.
+- Lines that chains do not hold are listed in the bill of materials as anchors to be designed (no
+  longer as pile anchors).
+
 ## 2026-12-17 — Anchoring: tandem anchors, insufficient lines, user-chosen guide piles (D75)
 
 ### Changed

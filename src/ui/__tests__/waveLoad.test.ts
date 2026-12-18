@@ -1,7 +1,7 @@
 /**
- * D75: the wave line load of the anchoring scales with the screening's largest 50-year wave,
- * q = waveMin · min(1, Hs50 / waveLoadFullHs). largestFiftyYearWave gives Hs50, or null when a
- * direction with open water has no 50-year estimate (then the full minimum applies).
+ * D75, D76: the screening's largest 50-year wave, which raises the minimum wave line load where it is
+ * above 0.6 m (waveMin × Hs50 / waveLoadFullHs; never below waveMin). largestFiftyYearWave gives the
+ * largest over the directions with a 50-year estimate, or null when none has one.
  */
 import { describe, expect, it } from 'vitest';
 import { DEMO_PROJECTS } from '../../engine/demos';

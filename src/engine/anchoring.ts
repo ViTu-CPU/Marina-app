@@ -27,7 +27,7 @@
  * Stern buoys (D36, D37) keep their selection table for the sinker; the chain is checked with the
  * catenary of the spec. Fingers longer than `fingerPileMinLength` get an end pile (D31).
  */
-import { chooseBlock, groupThousands, installParams, pileProduct, usableBlocks } from './anchorChoice';
+import { blockPlanSizeM, chooseBlock, groupThousands, installParams, pileProduct, usableBlocks } from './anchorChoice';
 import { unitPriceVat0, type AnchorKind, type PriceList, type Product } from './catalog';
 import { breakwaterJoints, breakwaterProductOf, breakwatersOf } from './breakwater';
 import { add, distance, distancePointToPolyline, dot, pointInRing, scale, segmentIntersectionParam, sub } from './geometry';
@@ -117,10 +117,17 @@ export interface AnchoringParams {
   /** D64: minimum wave line load, kN/m (AS 3962 4.8.2.3: 2 kN/m; less gives a warning). */
   waveMin: number;
   /**
-   * D75: with a wave screening, the minimum wave line load scales with its largest 50-year Hm0:
-   * waveMin × min(1, Hm0 / this), m (0.6 m: the largest wave of AS 3962 Table 4.2). 0 = always waveMin.
+   * D76: the 50-year Hs that the minimum wave line load covers, m (0.6 m: the largest wave of AS 3962:2020
+   * Table 4.2, "good" climate). Where the screening's largest 50-year Hm0 is above it, the minimum grows
+   * to waveMin × Hm0 / this; it never falls below waveMin. 0 = always waveMin.
    */
   waveLoadFullHs: number;
+  /**
+   * D76: smallest clear distance between two concrete anchors on the seabed, concrete to concrete, m
+   * (owner: 2 m). Tandem anchors are set this far apart along their chain; added stations and tandem
+   * anchors are not used where they would bring anchors closer.
+   */
+  minAnchorClearance: number;
   /** D64: current speed, m/s (AS 3962: at least 1.0 m/s in a river or estuary). */
   currentSpeed: number;
   /** D64: extra static load per pontoon, kN (e.g. the equivalent static load of berthing). */
@@ -218,7 +225,7 @@ export const DEFAULT_FRICTION: Record<FrictionSeabed, number> = {
  *  - chainLengthFactor 5: the spec's rule "chain ≥ 5 × water depth" (FCG 2022; Top Marine).
  *  - maxAnchorMass 5 000 kg: the owner's limit (D64); maxAnchorsPerLine 2, the second only as a last
  *    resort (owner, D75); minChainDiameter 20 mm (owner, D75); anchorSystem 'chain' (owner, D75);
- *    waveLoadFullHs 0.6 m (D75).
+ *    waveLoadFullHs 0.6 m (AS 3962:2020 Table 4.2, D75, D76); minAnchorClearance 2 m (owner, D76).
  *  - seabed mediumClay (μ 0.30), as the earlier clay default of 0.3.
  *  - splayAngle 45° (D25), tipAnchorMinLength 10 m (D30), fingerPileMinLength 12 m (D31),
  *    lineSpacing 12 m (assumption), stern buoys after Båtunionen (D37).
@@ -242,6 +249,7 @@ export const DEFAULT_ANCHORING: AnchoringParams = {
   waveLineLoad: 0,
   waveMin: 2,
   waveLoadFullHs: 0.6,
+  minAnchorClearance: 2,
   currentSpeed: 0,
   extraStatic: 0,
   iceLineLoad: 0,
@@ -324,6 +332,10 @@ export const MOORING_NOTES: readonly { code: string; text: string }[] = [
     text: '"The friction model is a lower-bound estimate: embedment and suction add capacity, but embedment is not usually measured." Chalmers 2026: SF Marina estimates the embedment at about 1/3 of the anchor height; in its example the factor of safety of a 3 t anchor rose from 1.00 to 2.00 when the embedment grew from 0.17 m to 0.40 m.',
   },
   { code: 'CAPACITY_MAY_BE_HIGHER', text: '"The calculated holding may be larger than the real one." In US Navy pull tests the real holding of concrete anchors was 20–30 % of the prediction (OTC 6033).' },
+  {
+    code: 'SP2209_CLAY_FS',
+    text: 'US Navy, Handbook for Marine Geotechnical Engineering (SP-2209, 2012) §4.3.3.1: a deadweight anchor without shear keys on clay holds by the lower of Su·A and μ·N, "µ ≈ 0.2 for cohesive soil"; embedded, its sides add 2·Su·Hs·L (Eq. 4-32), and "the holding capacity is unaffected, or is sometimes increased by such embedment" (§4.3.6). The clay value 0.3 in use is the equivalent of a block settled into soft clay (I102), not of a block resting on stiff clay (then 0.2, the sensitivity row). Table 4.2-1: factor of safety 1.5 for short-term and rapid cyclic loading where the soil properties are known by field and laboratory tests, × 1.5 where they are not.',
+  },
   { code: 'SEVERAL_SMALL_ANCHORS', text: 'Chalmers: several small anchors on one chain do not necessarily equal one large anchor of the same total mass.' },
   { code: 'TEN_TONNE_NOTE', text: 'With 10 t anchors the anchor factor of safety stays below 1 by friction alone with the AS 3962 minimum wave load (2 kN/m). Real projects (e.g. Parainen) use 10 t anchors relying on embedment and local experience. The tool does not hide this difference: a capacity factor above 1 needs a documented basis.' },
   { code: 'WIND_30S_TODO', text: 'V is the 30 s steady ULS design wind of AS 3962 4.8.3.2–3. Converting the Eurocode (SFS-EN 1991-1-4 and its national annex) or FMI wind to a 30 s mean is not implemented (TODO): enter V yourself.' },
@@ -388,6 +400,11 @@ export interface AnchorLine {
   fix: Vec2;
   /** Position of the anchor on the seabed, or of the wall fixing (plan view). */
   anchor: Vec2;
+  /**
+   * D76: position of the second anchor of a tandem (further out along the chain, `minAnchorClearance`
+   * concrete to concrete from the first); absent with one anchor.
+   */
+  tandem?: Vec2;
   /** D64: direction of the leg towards its anchor in the pontoon's frame, degrees (0 = towards its end, 90 = its left side). */
   dirDeg: number;
   /** Largest horizontal tension of the leg, kN. */
@@ -849,16 +866,19 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
     extraStatic_kN: p.extraStatic,
     winterInWater: p.winterInWater,
   };
-  // D75: the wave minimum in proportion to the screening's largest 50-year wave (linear in Hm0: the
-  // 2 kN/m of AS 3962 is taken as a wave-frequency force, which grows with the wave height).
+  // D76: AS 3962:2020 4.8.2.3: "all floating elements of a marina shall be designed for a minimum
+  // horizontal force of 2 kN/m for the wave criteria given in Table 4.2" (50-year head seas below 0.6 m).
+  // The minimum is never lowered from the screening; where the screening's largest 50-year wave is above
+  // the criteria, it grows in proportion to the wave height (first-order wave force ∝ H: assumption).
+  // A waveMin below 2 kN/m is a more specific analysis entered by the user and is used as given.
   const hs50 = input.waves?.hs50 ?? null;
-  const scaled = p.waveLoadFullHs > 0 && hs50 !== null && hs50 >= 0;
-  const waveMinUsed = scaled ? p.waveMin * Math.min(1, hs50! / p.waveLoadFullHs) : p.waveMin;
-  const loadOpts = { leewardFactor: p.leewardFactor, waveMin: waveMinUsed, waveFromScreening: scaled && waveMinUsed < p.waveMin - 1e-9 };
+  const scaled = p.waveLoadFullHs > 0 && hs50 !== null && hs50 > p.waveLoadFullHs + 1e-9 && p.waveMin >= 2 - 1e-9;
+  const waveMinUsed = scaled ? (p.waveMin * hs50!) / p.waveLoadFullHs : p.waveMin;
+  const loadOpts = { leewardFactor: p.leewardFactor, waveMin: waveMinUsed };
   if (scaled) {
     warn(
       'WAVE_LOAD_FROM_SCREENING',
-      `Wave line load at least ${waveMinUsed.toFixed(2)} kN/m: ${p.waveMin.toFixed(1)} kN/m × min(1, ${hs50!.toFixed(2)} m / ${p.waveLoadFullHs.toFixed(2)} m), from the largest 50-year wave of the screening (D75; the linear scaling is an assumption). Without a screening the full ${p.waveMin.toFixed(1)} kN/m applies.`,
+      `Wave line load at least ${waveMinUsed.toFixed(2)} kN/m: ${p.waveMin.toFixed(1)} kN/m × ${hs50!.toFixed(2)} m / ${p.waveLoadFullHs.toFixed(2)} m. The screening's largest 50-year wave is above the ${p.waveLoadFullHs.toFixed(2)} m of AS 3962:2020 Table 4.2, for which the 2 kN/m minimum is given; the minimum is raised in proportion to the wave height (D76, an assumption). A wave analysis should set the wave load.`,
     );
   }
   const q = windPressure(p.windSpeed);
@@ -1319,6 +1339,17 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
         pileReason: pick ? null : pileReason,
         governing: g ? { case: g.r.case, waterLevel: g.r.waterLevel, Th: g.r.Th, Tfair: g.r.Tfair, Tanchor: g.r.Tanchor, Fv: g.r.Fv, upliftDeg: g.r.upliftDeg, chainFoS: g.r.chainFoS, anchorCapacity: g.cap, anchorFoS: g.fos } : null,
       };
+      // D76: the second anchor of a tandem lies further out along the chain, `minAnchorClearance`
+      // concrete to concrete from the first; the chain between them is ordered with the line.
+      if (pick && pick.count > 1) {
+        const step = blockPlanSizeM(pick.product).length + p.minAnchorClearance;
+        const out = sub(line.anchor, line.fix);
+        const len = Math.hypot(out.x, out.y);
+        if (len > 1e-9) {
+          line.tandem = add(line.anchor, scale(out, step / len));
+          line.chainLength = Math.round((line.chainLength + step * (pick.count - 1)) * 10) / 10;
+        }
+      }
       lines.push(line);
       if (!pick) pileLines.set(item.id, [...(pileLines.get(item.id) ?? []), line]);
     };
@@ -1379,6 +1410,60 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
   // the pontoon with guide piles on its sides or along its middle instead; 'piles' does so for every
   // pontoon. Only the load leads here: without a seabed model or without concrete anchors in the price
   // list the lines stay as they are (PILE_ANCHORS, to be sized by an expert).
+  // D76: concrete anchors on the seabed with their width (the shorter plan side: blocks are laid along
+  // their chains), and the closest pair, concrete to concrete.
+  const blockSize = new Map(priceList.products.filter((x) => x.category === 'anchor').map((x) => [x.id, blockPlanSizeM(x).width] as const));
+  const blocksOf = (ls: readonly AnchorLine[]) =>
+    ls
+      .filter((l) => l.fixing === 'seabed' && l.role !== 'buoy' && l.anchorKind === 'block' && l.anchorId !== null)
+      .flatMap((l) => {
+        const d = blockSize.get(l.anchorId!) ?? 0;
+        return [{ id: l.id, at: l.anchor, d }, ...(l.tandem ? [{ id: l.id, at: l.tandem, d }] : [])];
+      });
+  const closestAnchors = (ls: readonly AnchorLine[]): { clear: number; a: string; b: string; pairs: number } | null => {
+    const b = blocksOf(ls).sort((x, y) => x.at.x - y.at.x);
+    let best: { clear: number; a: string; b: string; pairs: number } | null = null;
+    let pairs = 0;
+    const reach = b.reduce((m, x) => Math.max(m, x.d), 0) + Math.max(0, p.minAnchorClearance);
+    for (let i = 0; i < b.length; i++) {
+      for (let j = i + 1; j < b.length && b[j]!.at.x - b[i]!.at.x < reach + 1e-9; j++) {
+        if (b[i]!.id === b[j]!.id) continue;
+        const clear = distance(b[i]!.at, b[j]!.at) - (b[i]!.d + b[j]!.d) / 2;
+        if (clear < p.minAnchorClearance - 1e-6) pairs++;
+        if (!best || clear < best.clear) best = { clear, a: b[i]!.id, b: b[j]!.id, pairs: 0 };
+      }
+    }
+    return best ? { ...best, pairs } : null;
+  };
+  /**
+   * D76: whether the concrete anchors of a pontoon fit in their rows: on each side of it, the anchors
+   * nearest to it (and, for tandems, the second anchors) side by side along the extent they spread
+   * over, each its plan size plus `minAnchorClearance` to the next. The exact places are left to the
+   * mooring design (crossed chains of neighbouring stations can meet at one place); closer pairs are
+   * reported by ANCHORS_TOO_CLOSE.
+   */
+  const rowsFit = (item: Held, ls: readonly AnchorLine[]): boolean => {
+    if (!(p.minAnchorClearance > 0)) return true;
+    const { along, left } = axisOf(item);
+    const rows = new Map<string, { t: number; d: number }[]>();
+    for (const l of ls) {
+      if (l.holdsId !== item.id || l.fixing !== 'seabed' || l.role === 'buoy' || l.anchorKind !== 'block' || l.anchorId === null) continue;
+      const d = blockSize.get(l.anchorId) ?? 0;
+      for (const [k, at] of (l.tandem ? [['1', l.anchor], ['2', l.tandem]] : [['1', l.anchor]]) as [string, Vec2][]) {
+        const rel = sub(at, item.start);
+        const key = `${dot(rel, left) >= 0 ? 'L' : 'R'}${k}`;
+        rows.set(key, [...(rows.get(key) ?? []), { t: dot(rel, along), d }]);
+      }
+    }
+    for (const row of rows.values()) {
+      if (row.length < 2) continue;
+      const ts = row.map((x) => x.t);
+      const room = Math.max(...ts) - Math.min(...ts) + Math.max(...row.map((x) => x.d));
+      const need = row.reduce((a, x) => a + x.d + p.minAnchorClearance, 0) - p.minAnchorClearance;
+      if (need > room + 1e-6) return false;
+    }
+    return true;
+  };
   const guidePiles: FingerPile[] = [];
   const blocksPossible = (mu !== null || cohesiveCap !== null) && usableBlocks(priceList, p.maxAnchorMass, p.seabed).length > 0;
   const insufficientOf = new Map<string, AnchorLine[]>();
@@ -1396,7 +1481,10 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
       pileLines.delete(item.id);
     };
     const limit = densityLimit.get(item.id) ?? 1;
-    /** Sizes the pontoon with lines at `density` and `count` anchors per line; true when every line holds. */
+    /**
+     * Sizes the pontoon with lines at `density` and `count` anchors per line; true when every line holds
+     * and, beyond the module-joint pattern with one anchor per line, its anchors fit in their rows (D76).
+     */
     const attempt = (density: number, count: number): boolean => {
       restore();
       const legs = density === 1 ? original.map((l) => ({ ...l })) : buildLegs(item, density, false);
@@ -1404,7 +1492,8 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
       perLine = count;
       sizeItem(item, legs);
       perLine = 1;
-      return !pileLines.has(item.id);
+      if (pileLines.has(item.id)) return false;
+      return (density === 1 && count === 1) || rowsFit(item, lines.slice(start.lines));
     };
     /** Tries `count` anchors per line from the module joints up to the minimum spacing; the density that holds, or 0. */
     const densify = (count: number): number => {
@@ -1458,7 +1547,7 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
       const perMetre = short.length > 0 ? (lines.filter((l) => l.holdsId === item.id && l.fixing === 'seabed').reduce((m, l) => m + (Number.isFinite(l.requiredAnchorKg) ? l.requiredAnchorKg : 0), 0) / 1000 / length) : 0;
       warn(
         'CHAIN_INSUFFICIENT',
-        `${item.id}: chains with concrete anchors do not hold ${short.length} of its ${total} lines by the friction model${p.autoLineCount ? ` even with lines every ${Math.max(0.5, p.minLineSpacing).toFixed(1)} m` : ''}${maxPerLine >= 2 ? ` and ${maxPerLine} anchors of ${groupThousands(p.maxAnchorMass)} kg in tandem on each line` : ` and anchors of ${groupThousands(p.maxAnchorMass)} kg`} (worst ${worst.id}: needs ${groupThousands(worst.requiredAnchorKg)} kg at the module joints; about ${perMetre.toFixed(1)} t of anchors per metre of pontoon; ULS ${F.toFixed(1)} kN). Its anchoring needs a mooring design (seabed survey, embedment, pull tests) or guide piles (Anchoring system).`,
+        `${item.id}: chains with concrete anchors do not hold ${short.length} of its ${total} lines by the friction model${p.autoLineCount ? ` even with more stations (at least ${Math.max(0.5, p.minLineSpacing).toFixed(1)} m apart, ${p.minAnchorClearance.toFixed(1)} m between concrete anchors)` : ''}${maxPerLine >= 2 ? ` and ${maxPerLine} anchors of ${groupThousands(p.maxAnchorMass)} kg in tandem on each line` : ` and anchors of ${groupThousands(p.maxAnchorMass)} kg`} (worst ${worst.id}: needs ${groupThousands(worst.requiredAnchorKg)} kg at the module joints; about ${perMetre.toFixed(1)} t of anchors per metre of pontoon; ULS ${F.toFixed(1)} kN). Its anchoring needs a mooring design (seabed survey, embedment, pull tests) or guide piles (Anchoring system).`,
         item.id,
       );
       continue;
@@ -1501,7 +1590,7 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
     }
     const why = guide
       ? 'guide piles are the chosen anchor system'
-      : `no concrete anchor of at most ${groupThousands(p.maxAnchorMass)} kg holds its chains${p.autoLineCount ? ` even with lines every ${Math.max(0.5, p.minLineSpacing).toFixed(1)} m` : ''}${maxPerLine >= 2 ? ` and ${maxPerLine} in tandem` : ''} (worst ${worst?.id ?? '–'}: ${worst?.pileReason ?? ''})`;
+      : `no concrete anchor of at most ${groupThousands(p.maxAnchorMass)} kg holds its chains${p.autoLineCount ? ` even with more stations (at least ${Math.max(0.5, p.minLineSpacing).toFixed(1)} m apart, ${p.minAnchorClearance.toFixed(1)} m between concrete anchors)` : ''}${maxPerLine >= 2 ? ` and ${maxPerLine} in tandem` : ''} (worst ${worst?.id ?? '–'}: ${worst?.pileReason ?? ''})`;
     warn(
       'GUIDE_PILES',
       `${item.id}: ${why}. It is held by ${n} guide piles ${side ? 'in pile guides on its sides' : 'through mooring wells along its middle'} instead of chains, ${perPile.toFixed(1)} kN each${choosePileGuide(perPile) ? ` → pile guide ${choosePileGuide(perPile)}` : ''} (ULS ${F.toFixed(1)} kN). Pile length and section by geotechnical design.`,
@@ -1531,8 +1620,18 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
       `${tandem.length} lines have 2 anchors in tandem, joined by chain, where one anchor of at most ${groupThousands(p.maxAnchorMass)} kg does not hold even at the minimum line spacing (D75; ${tandem
         .slice(0, 5)
         .map((l) => l.id)
-        .join(', ')}${tandem.length > 5 ? ', …' : ''}). Their capacity is taken as twice one anchor's, an upper bound: it needs a short taut chain between them in line with the pull and the same seabed under both; no test of concrete anchors in tandem was found (Chalmers 2026; Navy tandem tests are of drag anchors). The arrangement needs the mooring designer's approval.`,
+        .join(', ')}${tandem.length > 5 ? ', …' : ''}). They lie ${p.minAnchorClearance.toFixed(1)} m apart concrete to concrete along the chain (owner, D76). Their capacity is taken as twice one anchor's, an upper bound: it needs a short taut chain between them in line with the pull and the same seabed under both. For drag anchors the US Navy handbook (SP-2209, 2012, §7.7) reports tandem capacities equal to the sum of the two only where the second does not turn or break out the first; no test of concrete anchors in tandem was found (Chalmers 2026). The arrangement needs the mooring designer's approval.`,
     );
+  }
+  // D76: concrete anchors closer than the owner's minimum (anywhere, also between pontoons).
+  if (p.minAnchorClearance > 0) {
+    const near = closestAnchors(lines);
+    if (near && near.pairs > 0) {
+      warn(
+        'ANCHORS_TOO_CLOSE',
+        `${near.pairs} pairs of concrete anchors lie closer than ${p.minAnchorClearance.toFixed(1)} m to each other, concrete to concrete (closest ${near.a} and ${near.b}: ${Math.max(0, near.clear).toFixed(1)} m; plan sizes from the price list or a 3 t block's shape scaled by mass). The tool does not move them: their places, or other chain directions, are to be set in the mooring design.`,
+      );
+    }
   }
   if (chainEstimated) warn('CHAIN_WEIGHT_ESTIMATED', 'A chain without the manufacturer’s kg/m is weighed as 0.0219·d² kg/m (studless link chain, approximate); long-link chain (DIN 763) weighs differently.');
   if (mu === null && cohesiveCap === null) warn('NO_FRICTION_MODEL', 'Soft clay / mud: no friction model (NAVFAC DM-7.02). Give the cohesive parameters (spec 5.3) or have an expert size the anchors; until then the lines take pile anchors.');

@@ -566,9 +566,9 @@ async function waitForServer() {
       await page.getByRole('button', { name: '▾ Legend', exact: true }).click();
       const bomText = await page.getByTestId('bom-lines').textContent();
       for (const name of ['Turvaporras', 'Pelastusvälinepylväs', 'Sähköpylväs RM Platinum 4×16A + vesi']) assert.ok(bomText.includes(name), name);
-      // D64, D75: the spec's required text and the status: no single 5 t anchor holds the demo's piers on clay even every 2 m, so 2 in tandem.
+      // D64, D75, D76: the spec's required text and the status: 5 t anchors 2 m apart (also in tandem) do not hold the demo's piers on clay with 2 kN/m.
       assert.match(await page.getByTestId('mooring-disclaimer').textContent(), /^Preliminary sizing\. Does not replace the designer's calculation/);
-      assert.match(await page.getByTestId('anchoring-status').textContent(), /^Anchoring status[\d,]+ lines with concrete anchors, \d+ with pile anchors$/);
+      assert.match(await page.getByTestId('anchoring-status').textContent(), /^Anchoring status\d+ lines with concrete anchors, \d+ with pile anchors; [\d,]+ lines insufficient \(P\d/);
       assert.equal(await page.getByTestId('anchor-system').inputValue(), 'chain');
       // D72, D75: guide piles (unpriced) only when the user allows them and tandem is off.
       const anchoringParams = page.locator('summary', { hasText: /^Anchoring parameters$/ });
