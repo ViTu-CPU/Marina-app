@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ANCHORING } from '../anchoring';
-import { as3962Checks, gangwayClearWidth, walkwayMinWidth, yachtDraught, type As3962Input } from '../as3962';
+import { as3962Checks, gangwayClearWidth, monohullBeam, walkwayMinWidth, yachtDraught, type As3962Input } from '../as3962';
 import { DEFAULT_BOAT_CLASSES, DEFAULT_PARAMS } from '../defaults';
 import type { Berth, MainPier, Site } from '../model';
 
@@ -43,6 +43,22 @@ describe('AS 3962-2001 advisory checks (D52)', () => {
     expect(yachtDraught(12, 'average')).toBe(1.8);
     expect(yachtDraught(30, 'average')).toBe(3.4);
     expect(yachtDraught(60, 'average')).toBe(4.2);
+  });
+
+  it('monohull beams of AS 3962:2020 Table 3.2 and the note on narrower boat classes (D78)', () => {
+    expect(monohullBeam(5)).toBe(3.0); // below the table: the 6 m value
+    expect(monohullBeam(6)).toBe(3.0);
+    expect(monohullBeam(9)).toBe(3.7);
+    expect(monohullBeam(12)).toBe(4.3);
+    expect(monohullBeam(12.5)).toBeCloseTo(4.4, 9); // between 12 m 4.3 and 13 m 4.5
+    expect(monohullBeam(27.5)).toBe(7.5);
+    expect(monohullBeam(60)).toBe(10.0); // above the table: the 50 m value
+    // The defaults have the table's beams: no note.
+    expect(codes(input())).not.toContain('info:AS_BOAT_BEAM');
+    // A 9 m class of 3.0 m is narrower than 3.7 m.
+    const narrow = as3962Checks(input({ classes: DEFAULT_BOAT_CLASSES.map((c) => (c.id === 'c9' ? { ...c, beam: 3.0 } : c)) })).find((n) => n.code === 'AS_BOAT_BEAM')!;
+    expect(narrow.severity).toBe('info');
+    expect(narrow.message).toContain('9 m 3.0 m < 3.7 m');
   });
 
   it('depth at the berths names the draught column, and the average asks for less (D77)', () => {

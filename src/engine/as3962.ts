@@ -68,6 +68,30 @@ export function yachtDraught(length: number, column: DraughtColumn = 'p95'): num
   return YACHT_DRAUGHT[YACHT_DRAUGHT.length - 1]![k];
 }
 
+/**
+ * AS 3962:2020 Table 3.2 "Minimum berth dimensions for vessels", vessel beam B of monohulls: boat length,
+ * beam, m. 3.3.2: *"Based on the widest beams of monohull vessels currently being manufactured"*; the
+ * table's note: *"prepared on the basis that 95 % of vessels do not exceed the above beams"*. The default
+ * boat classes take these beams (owner, K6, D78). Shorter than 6 m takes the 6 m value (as I100);
+ * longer than 50 m the 50 m value; linear between rows.
+ */
+const MONOHULL_BEAM: readonly (readonly [number, number])[] = [
+  [6, 3.0], [7, 3.2], [8, 3.4], [9, 3.7], [10, 3.9], [11, 4.1], [12, 4.3], [13, 4.5], [14, 4.7], [15, 4.9],
+  [16, 5.2], [17, 5.3], [18, 5.5], [19, 5.7], [20, 5.9], [21, 6.2], [22, 6.3], [23, 6.5], [24, 6.7], [25, 7.0],
+  [27.5, 7.5], [30, 7.6], [35, 8.2], [40, 8.8], [45, 9.4], [50, 10.0],
+];
+
+export function monohullBeam(length: number): number {
+  const first = MONOHULL_BEAM[0]!;
+  if (length <= first[0]) return first[1];
+  for (let i = 1; i < MONOHULL_BEAM.length; i++) {
+    const [l1, b1] = MONOHULL_BEAM[i]!;
+    const [l0, b0] = MONOHULL_BEAM[i - 1]!;
+    if (length <= l1) return b0 + ((b1 - b0) * (length - l0)) / (l1 - l0);
+  }
+  return MONOHULL_BEAM[MONOHULL_BEAM.length - 1]![1];
+}
+
 /** D77: how a message names the draught column. */
 export const draughtColumnText = (column: DraughtColumn): string => (column === 'average' ? 'average' : '95th percentile');
 
@@ -135,6 +159,12 @@ export function as3962Checks(input: As3962Input): As3962Note[] {
   }
   if (!single && params.boatsPerBay === 2 && 2 * params.beamClearance < singleNeed - 1e-9) {
     notes.push({ severity: 'warning', code: 'AS_BERTH_WIDTH', clause: '3.3.2', message: `Double berths are 2 × beam + ${m(2 * params.beamClearance)} m wide; AS 3962 gives 2 × beam + ${m(singleNeed)} m.` });
+  }
+
+  // D78: boat classes narrower than the monohull beams of AS 3962:2020 Table 3.2.
+  const narrowClasses = active.filter((c) => c.beam < Math.round(monohullBeam(c.length) * 10) / 10 - 1e-9);
+  if (narrowClasses.length > 0) {
+    notes.push({ severity: 'info', code: 'AS_BOAT_BEAM', clause: '3.3.2', message: `Boat classes narrower than the monohull beams of AS 3962:2020 Table 3.2 (95 % of boats are not wider): ${narrowClasses.map((c) => `${c.name} ${m(c.beam)} m < ${m(monohullBeam(c.length))} m`).join(', ')}. Narrower berths suit the boats of the class only.` });
   }
 
   // 3.1.2 Fairways: minimum 1.5 L, preferred 1.75 L.

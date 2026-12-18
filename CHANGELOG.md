@@ -3,6 +3,14 @@
 Notable changes to Marina Layout Planner. Decisions and assumptions behind each change are in
 [docs/DECISIONS.md](docs/DECISIONS.md); earlier changes are in the git history and in DECISIONS.
 
+## 2026-12-18 — Boat beams from AS 3962:2020 (D78)
+
+### Changed
+- The default boat classes take the monohull beams of AS 3962:2020 Table 3.2 (7 m 3.2 m, 9 m 3.7 m,
+  12 m 4.3 m; 5 m 3.0 m, the table's 6 m value). Fewer berths fit: the demo projects' best
+  alternatives drop from 373 to 299 and from 351 to 306 berths. Saved projects keep their beams.
+- A new boat class starts with the table's beam, and the AS 3962 panel notes classes narrower than it.
+
 ## 2026-12-18 — Depth checks: yacht draughts from AS 3962:2020, 95th percentile (D77)
 
 ### Changed

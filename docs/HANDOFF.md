@@ -18,7 +18,7 @@ mainista uuteen haaraan.
 ## Työtavat (CLAUDE.md + omat toiveeni)
 - Yksi vaihe kerrallaan; committaa ja pushaa, kun `npx tsc --noEmit`, `npx vitest run` ja
   tarvittaessa `npm run build && node e2e/smoke.cjs` menevät läpi.
-- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D78, I134, U44**).
+- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D79, I134, U44**).
 - Yksiköt: pituudet m 1 desimaalilla, pinta-alat m² ja lukumäärät kokonaislukuina. Poikkeus
   (vahvistettu, D54): aallonkorkeudet 2 desimaalilla.
 - Älä koskaan väitä teknistä tai turvallisuusvaatimustenmukaisuutta (RIL 201-3-2013, AS 3962).
@@ -186,7 +186,15 @@ syvyystarkistuksia. Muut AS 3962 -tarkistukset ovat yhä 2001-version mukaiset.
 K3 (varusteet, Merenkulkulaitos 3/2007) ohitettiin toistaiseksi (omistaja 2026-12-18): Doria
 (doria.fi) estää automaattiset haut Cloudflare-tarkistuksella, joten ohjeen lukuja ei ole
 vahvistettu. Top Marinen 40 m / 80 m pysyvät (D65). Palataan, kun omistaja liittää `mkl330.pdf`:n.
-K4: D17 pysyy oletuksena (omistaja 2026-12-18), talvinostoa ei lisätä. Seuraavaksi K5 (esteettömyys).
+K4: D17 pysyy oletuksena (omistaja 2026-12-18), talvinostoa ei lisätä.
+K5: esteettömiä venepaikkoja ei mallinneta nyt (omistaja 2026-12-18). Lähteet tarkistettu: AS 3962:2020
+3.5.2 (200 m maihinnoususta), taulukko 3.3 (1,8 m), 3.5.6, taulukko 3.5 (1:14 / 1:8); DBW taulukko B-9.
+
+## Veneiden leveydet AS 3962:2020 (2026-12-18, D78)
+K6: oletusveneluokkien leveydet AS 3962:2020 -taulukon 3.2 yksirunkoisista (7 m 3,2; 9 m 3,7; 12 m 4,3;
+5 m saa 6 m:n arvon 3,0). Paikan lisäleveys pysyy 0,5 m (D43). Demoissa paras vaihtoehto: rectBasin
+373 → 299 paikkaa, irregularBay 351 → 306. Käsin lasketut testit käyttävät SPEC §9 -leveyksiä
+(`__tests__/specBoatClasses.ts`). Seuraavaksi K7 (laiturityypit).
 
 ## Käsin suunnittelu, vaihe 1 (2026-12-13, D73)
 "New manual alternative" luo tyhjän vaihtoehdon (M1, M2 …), johon laiturit piirretään. Piirrossa

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BOAT_CLASSES, DEFAULT_OBJECTIVE, DEFAULT_PARAMS } from '../defaults';
+import { DEFAULT_OBJECTIVE, DEFAULT_PARAMS } from '../defaults';
+import { SPEC_BOAT_CLASSES } from './specBoatClasses';
 import { RECT_BASIN_SITE } from '../demos';
 import { fillPier, newMixState, rowDesign } from '../fill';
 import { evaluateLayout } from '../layout';
@@ -29,7 +30,7 @@ function singlePierLayout(classes: BoatClass[], x: number, length: number, site:
   );
 }
 
-const FIVE_M_ONLY: BoatClass[] = DEFAULT_BOAT_CLASSES.map((c) => ({ ...c, share: c.id === 'c5' ? 1 : 0 }));
+const FIVE_M_ONLY: BoatClass[] = SPEC_BOAT_CLASSES.map((c) => ({ ...c, share: c.id === 'c5' ? 1 : 0 }));
 
 describe('computeStats, hand-calculated (SPEC §7)', () => {
   /**
@@ -96,7 +97,7 @@ describe('computeStats, hand-calculated (SPEC §7)', () => {
   it('mix deviation: half the sum of absolute share differences', () => {
     // Target 30/35/25/10 %, actual 100 % of one class at 30 % → (0.7 + 0.35 + 0.25 + 0.1) / 2 = 0.7.
     const prepared = prepareSite(OPEN_BASIN, params);
-    const again = evaluateLayout({ ...layout }, prepared, DEFAULT_BOAT_CLASSES, params);
+    const again = evaluateLayout({ ...layout }, prepared, SPEC_BOAT_CLASSES, params);
     expect(again.stats.mixDeviation).toBeCloseTo(0.7, 9);
   });
 });

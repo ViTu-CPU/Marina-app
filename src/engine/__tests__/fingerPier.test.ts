@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BOAT_CLASSES, DEFAULT_PARAMS } from '../defaults';
+import { DEFAULT_PARAMS } from '../defaults';
+import { SPEC_BOAT_CLASSES } from './specBoatClasses';
 import { polygonArea } from '../geometry';
 import type { BoatClass, Params } from '../model';
 import { fingerPierPattern, localRectToPolygon, type LocalRect } from '../patterns';
 import { standardFinger, standardFingerLength } from '../patterns/fingerPier';
 
-const boat = (id: string): BoatClass => DEFAULT_BOAT_CLASSES.find((c) => c.id === id)!;
+const boat = (id: string): BoatClass => SPEC_BOAT_CLASSES.find((c) => c.id === id)!;
 const width = (r: LocalRect) => r.s1 - r.s0;
 const depth = (r: LocalRect) => r.d1 - r.d0;
 

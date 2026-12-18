@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BOAT_CLASSES, DEFAULT_OBJECTIVE, DEFAULT_PARAMS } from '../defaults';
+import { DEFAULT_OBJECTIVE, DEFAULT_PARAMS } from '../defaults';
+import { SPEC_BOAT_CLASSES } from './specBoatClasses';
 import { generateLayouts } from '../generate';
 import { evaluateLayout } from '../layout';
 import type { AccessPontoon, BoatClass, Site } from '../model';
@@ -11,7 +12,7 @@ import { IssueCode } from '../validate';
  * and exact finger lengths, 0.8 × boat length (no standard lengths, D29).
  */
 const PARAMS: typeof DEFAULT_PARAMS = { ...DEFAULT_PARAMS, fairwayFactor: 1.5, fingerProducts: [], mainPierWidth: 3, pierModuleLengths: [], shoreGap: 0, berthType: 'finger' };
-const FIVE_M_ONLY: BoatClass[] = DEFAULT_BOAT_CLASSES.map((c) => ({ ...c, share: c.id === 'c5' ? 1 : 0 }));
+const FIVE_M_ONLY: BoatClass[] = SPEC_BOAT_CLASSES.map((c) => ({ ...c, share: c.id === 'c5' ? 1 : 0 }));
 
 /** The 60 m × 80 m basin of the hand-calculated generator test, with an access pontoon. */
 const basin = (pontoons: AccessPontoon[]): Site => ({

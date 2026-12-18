@@ -65,12 +65,15 @@ export const DEFAULT_PARAMS: Params = {
   berthTarget: 'share',
 };
 
-/** Default boat mix (SPEC §9). */
+/**
+ * Default boat mix (SPEC §9). Beams from the monohulls of AS 3962:2020 Table 3.2 (owner, K6, D78;
+ * `monohullBeam`): 5 m is below the table and takes its 6 m beam (as I100). Before D78: 2.0, 2.5, 3.0, 3.5 m.
+ */
 export const DEFAULT_BOAT_CLASSES: BoatClass[] = [
-  { id: 'c5', name: '5 m', length: 5.0, beam: 2.0, color: '#38bdf8', share: 0.3, count: 30 },
-  { id: 'c7', name: '7 m', length: 7.0, beam: 2.5, color: '#34d399', share: 0.35, count: 35 },
-  { id: 'c9', name: '9 m', length: 9.0, beam: 3.0, color: '#fbbf24', share: 0.25, count: 25 },
-  { id: 'c12', name: '12 m', length: 12.0, beam: 3.5, color: '#f87171', share: 0.1, count: 10 },
+  { id: 'c5', name: '5 m', length: 5.0, beam: 3.0, color: '#38bdf8', share: 0.3, count: 30 },
+  { id: 'c7', name: '7 m', length: 7.0, beam: 3.2, color: '#34d399', share: 0.35, count: 35 },
+  { id: 'c9', name: '9 m', length: 9.0, beam: 3.7, color: '#fbbf24', share: 0.25, count: 25 },
+  { id: 'c12', name: '12 m', length: 12.0, beam: 4.3, color: '#f87171', share: 0.1, count: 10 },
 ];
 
 export const DEFAULT_OBJECTIVE: ObjectiveSettings = {
