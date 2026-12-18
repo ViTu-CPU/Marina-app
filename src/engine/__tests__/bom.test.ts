@@ -248,30 +248,31 @@ describe('cost estimate, hand-calculated', () => {
       }).lines.find((l) => l.productId === 'g8')!;
     expect(withAccess().orderQuantity).toBe(2);
     expect(withAccess([5, 25]).orderQuantity).toBe(3);
-    expect(withAccess([5, 25]).basis).toBe('P1: 4 berths → at least 0.9 m clear (AS 3962 Table 3.3); access-1: 0 berths → at least 0.7 m clear (AS 3962 Table 3.3); access-1: 0 berths → at least 0.7 m clear (AS 3962 Table 3.3)');
+    expect(withAccess([5, 25]).basis).toBe('P1: 4 berths → at least 1.0 m clear (AS 3962:2020 Table 3.4); access-1: 0 berths → at least 1.0 m clear (AS 3962:2020 Table 3.4); access-1: 0 berths → at least 1.0 m clear (AS 3962:2020 Table 3.4)');
   });
 
-  it('gangway widths by AS 3962 Table 3.3 (I109): the selected series if wide enough, else the cheapest wide enough one', () => {
-    const wide = { ...LIST, products: [...LIST.products, product({ id: 'w15', category: 'gangway', series: 'W', price: 2000, lengthM: 8, widthM: 1.5 })].map((p) => (p.category === 'gangway' && p.widthM === null ? { ...p, widthM: 0.8 } : p)) };
+  it('gangway widths by AS 3962:2020 Table 3.4 (I109, D80): the selected series if wide enough, else the cheapest wide enough one', () => {
+    const wide = { ...LIST, products: [...LIST.products, product({ id: 'w15', category: 'gangway', series: 'W', price: 2000, lengthM: 8, widthM: 1.5 })].map((p) => (p.category === 'gangway' && p.widthM === null ? { ...p, widthM: 1.2 } : p)) };
     const run = (served: number) => {
       const many = Array.from({ length: served }, (_, i) => ({ ...berths[0]!, id: `b${i}` }));
       return costEstimate({ layout: { piers: [pier], fingers, berths: many }, site, priceList: wide, choices, anchoring });
     };
-    // 4 berths: 0.9 m → the 0.8 m series is too narrow, the 1.5 m gangway is used.
-    const four = run(4);
-    expect(four.lines.find((l) => l.productId === 'w15')?.orderQuantity).toBe(1);
-    expect(four.lines.find((l) => l.productId === 'g8')).toBeUndefined();
-    expect(four.notes.some((n) => n.startsWith('Gangway widths: the product width is taken as the clear width'))).toBe(true);
-    // 2 berths: 0.7 m → the selected 0.8 m series is enough.
-    expect(run(2).lines.find((l) => l.productId === 'g8')?.orderQuantity).toBe(1);
+    // 61 berths: 1.5 m → the 1.2 m series is too narrow, the 1.5 m gangway is used.
+    const busy = run(61);
+    expect(busy.lines.find((l) => l.productId === 'w15')?.orderQuantity).toBe(1);
+    expect(busy.lines.find((l) => l.productId === 'g8')).toBeUndefined();
+    expect(busy.notes.some((n) => n.startsWith('Gangway widths: the product width is taken as the clear width'))).toBe(true);
+    // 4 and 60 berths: 1.0 m and 1.2 m → the selected 1.2 m series is enough.
+    expect(run(4).lines.find((l) => l.productId === 'g8')?.orderQuantity).toBe(1);
+    expect(run(60).lines.find((l) => l.productId === 'g8')?.orderQuantity).toBe(1);
     // 130 berths: 1.8 m → none is wide enough: not priced with a narrower one (D62), listed as unpriced.
     const many = run(130);
     expect(many.lines.some((l) => l.group === 'gangways')).toBe(false);
     expect(many.notes.find((n) => n.startsWith('No gangway in the price list is as wide'))).toBe(
-      'No gangway in the price list is as wide as AS 3962 Table 3.3 asks for P1 (130 berths, 1.8 m); it is not priced (see the unpriced items).',
+      'No gangway in the price list is as wide as AS 3962:2020 Table 3.4 asks for P1 (130 berths, 1.8 m); it is not priced (see the unpriced items).',
     );
     expect(many.unpriced).toContainEqual({
-      name: 'Gangway for P1, at least 1.8 m clear (AS 3962 Table 3.3, 130 berths)',
+      name: 'Gangway for P1, at least 1.8 m clear (AS 3962:2020 Table 3.4, 130 berths)',
       quantity: 1,
       unit: 'pcs',
       reason: 'No gangway in the price list is 1.8 m wide or wider (widest 1.5 m); not priced with a narrower one.',

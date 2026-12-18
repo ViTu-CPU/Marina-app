@@ -26,9 +26,9 @@ const input = (patch: Partial<As3962Input> = {}): As3962Input => ({
 });
 const codes = (x: As3962Input) => as3962Checks(x).map((n) => `${n.severity}:${n.code}`);
 
-describe('AS 3962-2001 advisory checks (D52)', () => {
-  it('tables: gangway clear width (Table 3.3), walkway width (3.5), yacht draught (AS 3962:2020 Table 3.1, D77)', () => {
-    expect([2, 10, 60, 120, 121].map(gangwayClearWidth)).toEqual([0.7, 0.9, 1.2, 1.5, 1.8]);
+describe('AS 3962:2020 advisory checks (D52, D80)', () => {
+  it('tables of AS 3962:2020: gangway clear width (Table 3.4, D80), walkway width (Table 3.3, D79), yacht draught (Table 3.1, D77)', () => {
+    expect([2, 10, 11, 60, 61, 120, 121].map(gangwayClearWidth)).toEqual([1.0, 1.0, 1.2, 1.2, 1.5, 1.5, 1.8]);
     // AS 3962:2020 Table 3.3, general berths (D79): primary 1.5 / 2.4 m, secondary 1.5 / 1.8 m over 200 m.
     expect([100, 150, 200, 201].map((l) => walkwayMinWidth(l))).toEqual([1.5, 1.5, 1.5, 2.4]);
     expect([100, 200, 201].map((l) => walkwayMinWidth(l, 'secondary'))).toEqual([1.5, 1.5, 1.8]);
@@ -120,13 +120,16 @@ describe('AS 3962-2001 advisory checks (D52)', () => {
     // Without a quay level: a note asking for it.
     expect(codes(input())).toContain('info:AS_GANGWAY_SLOPE');
     // Quay 1.0 m above the design level: at the low water (0.9 m) the deck is 0.9 − 0.56 = 0.34 m
-    // below the quay level's water… rise 1.0 + 0.9 − 0.56 = 1.34 m on 6 m → 1:4.4, within 1:3.5.
+    // below the quay level's water… rise 1.0 + 0.9 − 0.56 = 1.34 m on 6 m → 1:4.4, within 1:4 (AS 3962:2020 Table 3.5, D80).
     expect(codes(input({ anchoring: { ...DEFAULT_ANCHORING, quayLevel: 1.0 } }))).not.toContain('warning:AS_GANGWAY_SLOPE');
-    // Quay 2.0 m: rise 2.34 m → 1:2.4, too steep; a gangway of 2.34 · √(1 + 3.5²) = 8.5 m is needed.
+    // Quay 1.2 m: rise 1.54 m → 1:3.8: within the 2001 edition's 1:3.5, too steep for 1:4.
+    expect(as3962Checks(input({ anchoring: { ...DEFAULT_ANCHORING, quayLevel: 1.2 } })).find((n) => n.code === 'AS_GANGWAY_SLOPE')!.message).toContain('slope 1:3.8');
+    // Quay 2.0 m: rise 2.34 m → 1:2.4, too steep; a gangway of 2.34 · √(1 + 4²) = 9.6 m is needed.
     const steep = as3962Checks(input({ anchoring: { ...DEFAULT_ANCHORING, quayLevel: 2.0 } })).find((n) => n.code === 'AS_GANGWAY_SLOPE')!;
     expect(steep.severity).toBe('warning');
     expect(steep.message).toContain('slope 1:2.4');
-    expect(steep.message).toContain('at least 8.5 m');
+    expect(steep.message).toContain('at most 1:4 for general berths');
+    expect(steep.message).toContain('at least 9.6 m');
   });
 
   it('depth at the berths: yacht draught + under-keel clearance + ½ Hs at the lowest water', () => {
@@ -144,11 +147,26 @@ describe('AS 3962-2001 advisory checks (D52)', () => {
     // Two boats per bay at + 0.5 m each: the AS double berth; single berths get a note.
     expect(codes(input())).not.toContain('info:AS_BERTH_WIDTH');
     expect(codes(input({ params: { ...DEFAULT_PARAMS, boatsPerBay: 1 } }))).toContain('info:AS_BERTH_WIDTH');
-    // Entrance 40 m ≥ max(20, 9 + 2, 5 · 3) = 20 m; 15 m is too narrow.
+    // Entrance 40 m ≥ max(20, 9 + 2, 5 · 3.7) = 20 m; 15 m is too narrow. Preferred the greater of 30 m and
+    // 6 B = 22.2 m (AS 3962:2020 3.1.1.3, D80); a short narrowed section the greater of 15 m and 3 B = 11.1 m.
     expect(codes(input())).not.toContain('warning:AS_ENTRANCE');
-    expect(codes(input({ site: { ...site, entrance: { a: { x: 200, y: 285 }, b: { x: 200, y: 300 } } } }))).toContain('warning:AS_ENTRANCE');
+    const entrance = as3962Checks(input({ site: { ...site, entrance: { a: { x: 200, y: 285 }, b: { x: 200, y: 300 } } } })).find((n) => n.code === 'AS_ENTRANCE')!;
+    expect(entrance.severity).toBe('warning');
+    expect(entrance.message).toContain('at least 20.0 m');
+    expect(entrance.message).toContain('whichever is the greater (30.0 m)');
+    expect(entrance.message).toContain('may be 15.0 m (the greater of 15 m and 3 B)');
     expect(codes(input({ params: { ...DEFAULT_PARAMS, fairwayFactor: 1.4 } }))).toContain('warning:AS_FAIRWAY');
     expect(codes(input())).toContain('info:AS_LADDERS');
     expect(codes(input({ freeboard: 0.46 }))).not.toContain('info:AS_LADDERS');
+  });
+
+  it('double berths: 2 × beam + 1.0 m up to 20 m, + 1.5 m to 30 m, + 2.0 m to 50 m (AS 3962:2020 3.3.2, D80)', () => {
+    const big = (length: number) => {
+      const c = { id: 'cx', name: `${length} m`, length, beam: monohullBeam(length), color: '#000', share: 1, count: 4 };
+      return as3962Checks(input({ classes: [c], layout: { piers: [pier(80)], berths: berths(4, 'cx'), fingers: [] } })).find((n) => n.code === 'AS_BERTH_WIDTH');
+    };
+    expect(big(20)).toBeUndefined(); // two boats at + 0.5 m each = + 1.0 m
+    expect(big(25)!.message).toBe('Double berths are 2 × beam + 1.0 m wide; AS 3962 gives 2 × beam + 1.5 m.');
+    expect(big(35)!.message).toBe('Double berths are 2 × beam + 1.0 m wide; AS 3962 gives 2 × beam + 2.0 m.');
   });
 });

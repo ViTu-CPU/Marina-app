@@ -88,8 +88,8 @@ describe('California DBW 2005 advisory checks (I132)', () => {
 
   it('a pier reached by its own gangway is a section with one gangway (F2.1); gangway width (F2.4)', () => {
     expect(note(input(), 'DBW_GANGWAYS')!.message).toContain('1 of 1 separately reached sections have one gangway (P1)');
-    // AS 3962 Table 3.3 allows 0.7 m for up to 2 berths; DBW recommends 36 in (0.9 m).
-    expect(note(input({ layout: { piers: [pier(80)], berths: berths(2), fingers: [] } }), 'DBW_GANGWAY_WIDTH')!.message).toContain('allows 0.7 m');
+    // F2.4 (36 in = 0.9 m) is no longer noted (D80): AS 3962:2020 Table 3.4 gives at least 1.0 m.
+    expect(codes(input({ layout: { piers: [pier(80)], berths: berths(2), fingers: [] } }))).not.toContain('info:DBW_GANGWAY_WIDTH');
     expect(codes(input())).not.toContain('info:DBW_GANGWAY_WIDTH');
   });
 

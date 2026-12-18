@@ -1,4 +1,4 @@
-/** D52: the AS 3962-2001 advisory checks of a layout, with the inputs taken from the project. */
+/** D52, D80: the AS 3962:2020 advisory checks of a layout, with the inputs taken from the project. */
 import { as3962Checks, type As3962Note } from '../engine/as3962';
 import { dbw2005Checks, type Dbw2005Note } from '../engine/dbw2005';
 import type { Layout, Project } from '../engine/model';

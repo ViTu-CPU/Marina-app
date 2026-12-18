@@ -256,7 +256,7 @@ export function buildReportHtml(input: ReportInput): string {
   // D40, D41, D47: wave screening, when a fetch and a wind are entered.
   parts.push(...waveScreeningParts(project, layout.piers, language));
 
-  // D52: AS 3962-2001 advisory checks, notes of one kind grouped (U38).
+  // D52, D80: AS 3962:2020 advisory checks, notes of one kind grouped (U38).
   parts.push(`<h2>${esc(t('as3962.title'))}</h2>`);
   parts.push(asNotes.length === 0 ? `<p>${esc(t('as3962.none'))}</p>` : notesList(asNotes, language));
   parts.push(`<p class="small">${esc(t('as3962.note'))}</p>`);

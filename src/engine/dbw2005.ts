@@ -6,7 +6,7 @@
  */
 import type { AnchoringParams } from './anchoring';
 import type { As3962Note } from './as3962';
-import { draughtColumnText, gangwayClearWidth, yachtDraught } from './as3962';
+import { draughtColumnText, yachtDraught } from './as3962';
 import { distance, distancePointToPolyline } from './geometry';
 import type { BoatClass, Layout, Params, Site } from './model';
 import { WIND_CD, windPressure } from './mooring';
@@ -196,14 +196,7 @@ export function dbw2005Checks(input: Dbw2005Input): Dbw2005Note[] {
     }
   }
 
-  // F2.4: recommended minimum clear gangway width 36 in, wider than AS 3962 Table 3.3 for up to 2 berths.
-  for (const pier of layout.piers) {
-    const link = pierShoreLink(pier, site, params.gangwayLength);
-    if (link?.kind !== 'gangway') continue;
-    const served = layout.berths.filter((b) => b.pierId === pier.id && !b.removed).length;
-    if (gangwayClearWidth(served) < 0.0254 * 36 - 1e-6) {
-      notes.push({ severity: 'info', code: 'DBW_GANGWAY_WIDTH', clause: 'F2.4', elementId: pier.id, message: `${pier.id}: its gangway serves ${served} berths, for which AS 3962 Table 3.3 allows ${m(gangwayClearWidth(served))} m; DBW: "Recommended minimum clear gangway width is 36 inches" (${m(0.0254 * 36)} m).` });
-    }
-  }
+  // F2.4 (36 in clear gangway width) is not checked since D80: AS 3962:2020 Table 3.4 gives at least
+  // 1.0 m, wider than 36 in (0.91 m), and the bill of materials takes that width.
   return notes;
 }

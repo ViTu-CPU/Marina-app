@@ -3,6 +3,19 @@
 Notable changes to Marina Layout Planner. Decisions and assumptions behind each change are in
 [docs/DECISIONS.md](docs/DECISIONS.md); earlier changes are in the git history and in DECISIONS.
 
+## 2026-12-18 — AS 3962 checks on the 2020 edition (D80)
+
+### Changed
+- Gangway widths follow AS 3962:2020 Table 3.4 (at least 1.0 m up to 10 berths) in the check and the
+  bill of materials; gangway slope at most 1:4 (Table 3.5); double berths 2 × beam + 1.5 m from 20 m and
+  + 2.0 m from 30 m.
+- The entrance note says the preferred width is the greater of 30 m and 6 B, and gives the narrowed
+  section allowed at breakwaters (15 m or 3 B).
+- The AS 3962 panel is titled AS 3962:2020 and says the checks cover the geometry only.
+
+### Removed
+- The DBW note on 36-inch gangways (AS 3962:2020 already asks for 1.0 m).
+
 ## 2026-12-18 — Walkway widths from AS 3962:2020, primary and secondary (D79)
 
 ### Changed

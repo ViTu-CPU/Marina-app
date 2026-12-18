@@ -542,15 +542,15 @@ async function waitForServer() {
         assert.equal(pier.width, 2.7);
         assert.ok(Math.min(pier.start.y, pier.end.y) >= 3.9, `pier ${pier.id} starts ${Math.min(pier.start.y, pier.end.y)} m from the shore`);
       }
-      // D52: AS 3962-2001 advisory checks, e.g. the gangway width by the berths it serves.
-      await page.getByText(/^AS 3962-2001 checks \(advisory\)/).click();
-      assert.match(await page.getByTestId('as3962').textContent(), /Table 3\.3/);
+      // D52, D80: AS 3962:2020 advisory checks, e.g. the gangway width by the berths it serves.
+      await page.getByText(/^AS 3962:2020 checks \(advisory\)/).click();
+      assert.match(await page.getByTestId('as3962').textContent(), /AS 3962:2020 Table 3\.4/);
       // D77: the yacht draughts of AS 3962:2020 Table 3.1, 95th percentile by default; the average can be chosen.
       assert.equal(await page.getByTestId('draught-column').inputValue(), 'p95');
       await page.getByTestId('draught-column').selectOption('average');
       assert.equal((await state()).project.anchoring.draughtColumn, 'average');
       await page.getByTestId('draught-column').selectOption('p95');
-      await page.getByText(/^AS 3962-2001 checks \(advisory\)/).click();
+      await page.getByText(/^AS 3962:2020 checks \(advisory\)/).click();
       // I132: California DBW 2005 advisory checks, e.g. the finger widths by length (Table C-1).
       await page.getByText(/^California DBW 2005 checks \(advisory\)/).click();
       assert.match(await page.getByTestId('dbw2005').textContent(), /Table C-1/);

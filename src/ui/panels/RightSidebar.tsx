@@ -390,7 +390,7 @@ function Issues({ layout }: { layout: Layout }) {
   );
 }
 
-/** D52: advisory checks against AS 3962-2001 (they do not change the status). */
+/** D52, D80: advisory checks against AS 3962:2020 (they do not change the status). */
 function As3962Panel({ layout }: { layout: Layout }) {
   const t = useT();
   const project = useAppStore((s) => s.project);

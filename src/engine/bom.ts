@@ -213,7 +213,7 @@ export function pickByLength(products: Product[], length: number, vat: number): 
 }
 
 /**
- * I109: the gangway for `served` berths: of the selected series when wide (AS 3962 Table 3.3) and long
+ * I109: the gangway for `served` berths: of the selected series when wide (AS 3962:2020 Table 3.4) and long
  * enough, else the cheapest wide enough gangway of the price list, else the selected series. A price
  * list without gangway widths is not judged (`wideEnough` true).
  */
@@ -399,7 +399,7 @@ export function costEstimate(input: CostInput): CostEstimate {
   const accessGangways = accessPontoonsOf(site).reduce((n, a) => n + gangwayPositions(a).length, 0);
   const gangways = fromShore + accessGangways;
   const wantedGangway = choices.gangwayLength ?? par('gangway_length_m', 6);
-  // I109: each gangway at least the clear width of AS 3962-2001 Table 3.3 for the berths it serves:
+  // I109: each gangway at least the clear width of AS 3962:2020 Table 3.4 (D80) for the berths it serves:
   // a pier's own berths, or an access pontoon's attached piers shared by its gangways. The selected
   // series first, else the cheapest wide enough gangway of the price list (product width taken as
   // the clear width: assumption).
@@ -420,6 +420,8 @@ export function costEstimate(input: CostInput): CostEstimate {
   const widest = list.products.filter((p) => p.category === 'gangway' && p.widthM !== null).reduce((m, p) => Math.max(m, p.widthM!), 0);
   const narrow: string[] = [];
   let short = false;
+  // Gangway widths with one decimal (CLAUDE.md), e.g. 1.0 m of AS 3962:2020 Table 3.4.
+  const w1 = (x: number) => x.toFixed(1);
   for (const need of needs) {
     const width = gangwayClearWidth(need.served);
     const pick = chooseGangway(list, gangwayProducts, need.served, wantedGangway, vat);
@@ -427,21 +429,21 @@ export function costEstimate(input: CostInput): CostEstimate {
     const chosen = pick;
     if (!pick.wideEnough) {
       // D62: not priced with a narrower gangway; listed as unpriced with the width it needs.
-      narrow.push(`${need.what} (${need.served} berths, ${fmt(width)} m)`);
+      narrow.push(`${need.what} (${need.served} berths, ${w1(width)} m)`);
       leaveOut(
-        `Gangway for ${need.what}, at least ${fmt(width)} m clear (AS 3962 Table 3.3, ${need.served} berths)`,
+        `Gangway for ${need.what}, at least ${w1(width)} m clear (AS 3962:2020 Table 3.4, ${need.served} berths)`,
         1,
         'pcs',
-        `No gangway in the price list is ${fmt(width)} m wide or wider (widest ${fmt(widest)} m); not priced with a narrower one.`,
+        `No gangway in the price list is ${w1(width)} m wide or wider (widest ${w1(widest)} m); not priced with a narrower one.`,
       );
       continue;
     }
     if (!chosen.longEnough) short = true;
-    addQty('gangways', chosen.product, 1, `${need.what}: ${need.served} berths → at least ${fmt(width)} m clear (AS 3962 Table 3.3)`);
+    addQty('gangways', chosen.product, 1, `${need.what}: ${need.served} berths → at least ${w1(width)} m clear (AS 3962:2020 Table 3.4)`);
   }
-  if (narrow.length > 0) notes.push(`No gangway in the price list is as wide as AS 3962 Table 3.3 asks for ${narrow.join(', ')}; ${narrow.length === 1 ? 'it is' : 'they are'} not priced (see the unpriced items).`);
+  if (narrow.length > 0) notes.push(`No gangway in the price list is as wide as AS 3962:2020 Table 3.4 asks for ${narrow.join(', ')}; ${narrow.length === 1 ? 'it is' : 'they are'} not priced (see the unpriced items).`);
   if (short) notes.push(`No gangway wide enough is ${fmt(wantedGangway)} m long; the longest is used.`);
-  if (needs.length > 0 && hasWidths) notes.push('Gangway widths: the product width is taken as the clear width between the handrails (assumption); AS 3962 Table 3.3 gives the clear width.');
+  if (needs.length > 0 && hasWidths) notes.push('Gangway widths: the product width is taken as the clear width between the handrails (assumption); AS 3962:2020 Table 3.4 gives the clear width.');
 
   // --- Anchoring -----------------------------------------------------------------------
   const lineCount = anchoring.lines.length;

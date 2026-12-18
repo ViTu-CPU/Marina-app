@@ -91,7 +91,7 @@ describe('printable report (U24)', () => {
     expect(fi).toContain('Alustava mitoitus. Ei korvaa suunnittelijan laskelmaa, pohjatutkimusta eikä valmistajan (esim. Seaflex/JFlex) mitoitusta. Jääkuormia ei mitoiteta.');
   });
 
-  it('has the AS 3962-2001 advisory checks (D52)', () => {
+  it('has the AS 3962:2020 advisory checks (D52, D80)', () => {
     expect(html).toContain(translate('en', 'as3962.title'));
     expect(html).toContain('3.6.1');
   });
@@ -339,6 +339,25 @@ describe('the report in Finnish (U42)', () => {
     for (const what of ['primary walkway (its own gangway to the shore)', 'secondary walkway (berths)']) {
       expect(localizeMessage(`P2: ${what} 1.4 m wide on 50.0 m; AS 3962:2020 asks for at least 1.5 m (Table 3.3: 1.5 m; over 200 m 2.4 m for primary and 1.8 m for secondary walkways)${tail}`, 'fi')).toMatch(/^P2: (pääkulkutie|toissijainen kulkutie) /);
     }
+  });
+
+  it('translates the AS 3962:2020 messages changed by D80 (entrance, gangway width and slope, berth width)', () => {
+    const messages = [
+      'Entrance 15.0 m wide; AS 3962: at least 20.0 m (the greatest of 20 m, L + 2 m and 5 × the widest beam), preferably 30 m or 6 B, whichever is the greater (30.0 m). Only a short section narrowed at the breakwaters may be 15.0 m (the greater of 15 m and 3 B); a narrower channel needs "Narrow Channel" signs at its entrances.',
+      'P1: its gangway serves 20 berths → clear width at least 1.2 m (AS 3962:2020 Table 3.4; the bill of materials takes a gangway at least this wide when the price list has one); handrails on both sides for unrestricted access.',
+      'P1: the 6.0 m gangway rises 2.3 m at the extreme water level, slope 1:2.4; AS 3962:2020 Table 3.5: at most 1:4 for general berths, taken at the lowest water (accessible berths 1:14 / 1:8, not checked). A longer gangway is needed (at least 9.6 m).',
+      'Enter the quay level above the design water level (anchoring parameters) to check the gangway slope: AS 3962:2020 allows at most 1:4 at the lowest water for general berths.',
+      "Single berths (booms, stern buoys or one boat per bay) are beam + 0.5 m wide; AS 3962 gives beam + 1.0 m for a single berth (2 × beam + 1.0 m for a double one, which two boats per bay at + 0.5 m each meet). The project keeps 0.5 m (owner's choice D43).",
+      "Single berths (booms, stern buoys or one boat per bay) are beam + 0.5 m wide; AS 3962 gives beam + 1.5 m for a single berth (2 × beam + 2.0 m for a double one). The project keeps 0.5 m (owner's choice D43).",
+      'Double berths are 2 × beam + 1.0 m wide; AS 3962 gives 2 × beam + 1.5 m.',
+      'Gangway for P1, at least 1.8 m clear (AS 3962:2020 Table 3.4, 130 berths)',
+    ];
+    for (const text of messages) {
+      const out = localizeMessage(text, 'fi');
+      expect(out, text).not.toBe(text);
+      expect(out).not.toMatch(/\b(Table|whichever|at most|berths|gangway)\b/);
+    }
+    expect(localizeMessage(messages[5]!, 'fi')).not.toContain('täyttää');
   });
 
   /** Text of the tool's own in English: common English words outside quotations and proper names. */

@@ -930,7 +930,7 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
   if (breakwaterItems.length > 0) {
     warn(
       'BREAKWATER_ANCHORING',
-      `Breakwaters ${breakwaterItems.map((b) => b.id).join(', ')}: anchored like piers from their module joints, sized as wave attenuators with the FCG 2022 minimum rules. A breakwater reflects and dissipates waves, so its real wave loads can be well above the minimum; its length, layout and mooring need the supplier's design (AS 3962-2001 5.1.1).`,
+      `Breakwaters ${breakwaterItems.map((b) => b.id).join(', ')}: anchored like piers from their module joints, sized as wave attenuators with the FCG 2022 minimum rules. A breakwater reflects and dissipates waves, so its real wave loads can be well above the minimum; its length, layout and mooring need the supplier's design and a site-specific wave analysis (AS 3962:2020 4.8.2.2, 5.1.1).`,
     );
   }
 

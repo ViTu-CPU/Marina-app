@@ -1,7 +1,7 @@
 /**
  * Wave screening window (D40, D47): estimates wind waves at the site for eight direction sectors
  * from the fetch of each (0 = no open water), the depth and extreme winds, compares them with the
- * wave climate criteria (AS 3962-2001 Table 4.2 or UFC 4-152-07) and tells which directions
+ * wave climate criteria (AS 3962:2020 Table 4.2, the same values as 2001, or UFC 4-152-07) and tells which directions
  * exceed them and whether the berths look to need a wave attenuator or a breakwater.
  * Preliminary only.
  */

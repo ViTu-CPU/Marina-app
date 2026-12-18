@@ -18,7 +18,7 @@ mainista uuteen haaraan.
 ## Työtavat (CLAUDE.md + omat toiveeni)
 - Yksi vaihe kerrallaan; committaa ja pushaa, kun `npx tsc --noEmit`, `npx vitest run` ja
   tarvittaessa `npm run build && node e2e/smoke.cjs` menevät läpi.
-- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D80, I134, U44**).
+- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D81, I134, U44**).
 - Yksiköt: pituudet m 1 desimaalilla, pinta-alat m² ja lukumäärät kokonaislukuina. Poikkeus
   (vahvistettu, D54): aallonkorkeudet 2 desimaalilla.
 - Älä koskaan väitä teknistä tai turvallisuusvaatimustenmukaisuutta (RIL 201-3-2013, AS 3962).
@@ -200,8 +200,14 @@ K6: oletusveneluokkien leveydet AS 3962:2020 -taulukon 3.2 yksirunkoisista (7 m 
 K7: venepaikkalaiturit, joihin kuljetaan kulkulaiturilta, ovat toissijaisia kulkuteitä; kulkulaiturit
 ja laiturit, joilla on oma kulkusilta, pääkulkuteitä (taulukko 3.3: alle 200 m 1,5 m, yli 200 m 2,4 /
 1,8 m). Pääkulkutie vähintään kulkusillan levyinen (3.5.2). KEHITYSOHJEen K1–K7 on käsitelty; K3
-odottaa ohjeen 3/2007 PDF:ää. Seuraavaksi KEHITYSOHJEen 2001 → 2020 -päivitykset (`as3962.ts`) ja
-backlog (B2 jäätiedot; B1 vasta K3:n jälkeen).
+odottaa ohjeen 3/2007 PDF:ää.
+
+## AS 3962 -tarkistukset 2020-versioon (2026-12-18, D80)
+Kulkusillan leveys taulukko 3.4 (≤ 10 paikkaa 1,0 m), kaltevuus 1:4 (taulukko 3.5), tuplapaikan
+lisäleveys pituuden mukaan, sisääntulon viesti korjattu ("greater"), aallonmurtajan kavennus 15 m / 3B,
+2020-kohtanumerot, paneelin huomautus (2020 on standardi, ei ohje; ei suomalainen vaatimus). DBW:n
+36 tuuman huomautus poistui. Tekemättä: Hmax-huomautus, sisäväylät erikseen, kylkipaikkojen 0,2L,
+välipaalut tuplapaikoissa, esteettömyys. Seuraavaksi backlog B2 (jäätiedot; Väylävirasto 86/2023).
 
 ## Käsin suunnittelu, vaihe 1 (2026-12-13, D73)
 "New manual alternative" luo tyhjän vaihtoehdon (M1, M2 …), johon laiturit piirretään. Piirrossa

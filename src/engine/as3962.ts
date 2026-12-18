@@ -1,8 +1,8 @@
 /**
- * Advisory checks against AS 3962-2001 *Guidelines for design of marinas* (DECISIONS D42, D52;
- * docs/RESEARCH.md §11). They do not change a layout's status and are not a compliance check:
- * the standard is a guideline (1.1 Note 1) and has been superseded by AS 3962:2020. The yacht
- * draughts already come from AS 3962:2020 Table 3.1 (owner, K1, D77).
+ * Advisory checks against AS 3962:2020 *Marina design* (DECISIONS D42, D52, D77–D80; before D80 the
+ * 2001 edition, *Guidelines for design of marinas*). They do not change a layout's status and are not
+ * a compliance check: they cover the geometry only, and the Australian Standard is not a Finnish
+ * requirement.
  */
 import type { AnchoringParams } from './anchoring';
 import { distance, distancePointToPolyline } from './geometry';
@@ -19,10 +19,12 @@ export interface As3962Note {
   elementId?: string;
 }
 
-/** AS 3962-2001 Table 3.3: clear gangway width by the number of berths served. */
+/**
+ * AS 3962:2020 Table 3.4 "Clear gangway widths", general marina berths: clear width by the number of
+ * berths accessed from the gangway (D80; the 2001 table gave 0.7 m up to 2 and 0.9 m up to 10 berths).
+ */
 export function gangwayClearWidth(berths: number): number {
-  if (berths <= 2) return 0.7;
-  if (berths <= 10) return 0.9;
+  if (berths <= 10) return 1.0;
   if (berths <= 60) return 1.2;
   if (berths <= 120) return 1.5;
   return 1.8;
@@ -104,8 +106,12 @@ export function monohullBeam(length: number): number {
 /** D77: how a message names the draught column. */
 export const draughtColumnText = (column: DraughtColumn): string => (column === 'average' ? 'average' : '95th percentile');
 
-/** Gangway slope limits, rise over run (3.6.2): 1:3.5 for marinas, 1:3 for private pontoons. */
-export const GANGWAY_MAX_SLOPE = 1 / 3.5;
+/**
+ * AS 3962:2020 Table 3.5, general marina berths: gangway slope at most 1:4, *"the slope that would occur
+ * at a water level of CD"* (D80; 2001: 1:3.5, private pontoons 1:3). Accessible berths (1:14 / 1:8) are
+ * not modelled (K5).
+ */
+export const GANGWAY_MAX_SLOPE = 1 / 4;
 
 export interface As3962Input {
   layout: Pick<Layout, 'piers' | 'berths' | 'fingers'>;
@@ -159,28 +165,29 @@ export function as3962Checks(input: As3962Input): As3962Note[] {
 
   // 3.5 Fingers: length at least 0.8 L unless piled; width 900 mm uniform or tapered to 600 mm.
   if (params.fingerLengthRatio < 0.8 - 1e-9) {
-    notes.push({ severity: 'warning', code: 'AS_FINGER_LENGTH', clause: '3.5', message: `Finger length ${params.fingerLengthRatio.toFixed(2)} × boat length; AS 3962 asks for at least 0.8 × the longest boat unless a mooring pile stands at the end of the finger.` });
+    notes.push({ severity: 'warning', code: 'AS_FINGER_LENGTH', clause: '3.5.4', message: `Finger length ${params.fingerLengthRatio.toFixed(2)} × boat length; AS 3962 asks for at least 0.8 × the longest boat unless a mooring pile stands at the end of the finger.` });
   }
   // D70: the widths of the fingers in the layout (products differ in width); booms are not walkable.
   const walkable = layout.fingers.filter((f) => f.kind !== 'boom').flatMap((f) => fingerSize(f, layout.piers) ?? []);
   const narrowest = walkable.reduce((x, f) => Math.min(x, f.width), Infinity);
   const under = (w: number) => walkable.filter((f) => f.width < w - 1e-6).length;
   if (under(0.6) > 0) {
-    notes.push({ severity: 'warning', code: 'AS_FINGER_WIDTH', clause: '3.5', message: `${under(0.6)} fingers are narrower than 0.6 m (narrowest ${narrowest.toFixed(2)} m); AS 3962: fingers 900 mm wide, or tapered to at least 600 mm.` });
+    notes.push({ severity: 'warning', code: 'AS_FINGER_WIDTH', clause: '3.5.4', message: `${under(0.6)} fingers are narrower than 0.6 m (narrowest ${narrowest.toFixed(2)} m); AS 3962: fingers 900 mm wide, or tapered to at least 600 mm.` });
   } else if (under(0.9) > 0) {
-    notes.push({ severity: 'info', code: 'AS_FINGER_WIDTH', clause: '3.5', message: `${under(0.9)} fingers are narrower than 0.9 m (narrowest ${narrowest.toFixed(2)} m): AS 3962 gives 900 mm for uniform fingers (tapered ones at least 600 mm). Booms are not walkable fingers; boats at booms are boarded from the walkway.` });
+    notes.push({ severity: 'info', code: 'AS_FINGER_WIDTH', clause: '3.5.4', message: `${under(0.9)} fingers are narrower than 0.9 m (narrowest ${narrowest.toFixed(2)} m): AS 3962 gives 900 mm for uniform fingers (tapered ones at least 600 mm). Booms are not walkable fingers; boats at booms are boarded from the walkway.` });
   }
 
-  // 3.3.2 Berth width: single berth beam + 1.0 m, double berth 2 × beam + 1.0 m (boats up to 20 m).
+  // 3.3.2 Berth width: single berth beam + 1.0 m (up to 20 m), + 1.5 m above; double berth
+  // 2 × beam + 1.0 m (up to 20 m), + 1.5 m (20.1–30 m), + 2.0 m (30.1–50 m) (AS 3962:2020, D80).
   const single = layout.berths.some((b) => !b.removed && (b.type === 'yBoom' || b.type === 'sternBuoy' || b.type === 'mixed' || params.boatsPerBay === 1));
-  const allowance = (length: number) => (length > 20 ? 1.5 : 1.0);
   const longest = active.reduce((x, c) => Math.max(x, c.length), 0);
-  const singleNeed = allowance(longest);
+  const singleNeed = longest > 20 ? 1.5 : 1.0;
+  const doubleNeed = longest > 30 ? 2.0 : longest > 20 ? 1.5 : 1.0;
   if (single && params.beamClearance < singleNeed - 1e-9) {
-    notes.push({ severity: 'info', code: 'AS_BERTH_WIDTH', clause: '3.3.2', message: `Single berths (booms, stern buoys or one boat per bay) are beam + ${m(params.beamClearance)} m wide; AS 3962 gives beam + ${m(singleNeed)} m for a single berth (2 × beam + ${m(singleNeed)} m for a double one, which two boats per bay at + 0.5 m each meet). The project keeps 0.5 m (owner's choice D43).` });
+    notes.push({ severity: 'info', code: 'AS_BERTH_WIDTH', clause: '3.3.2', message: `Single berths (booms, stern buoys or one boat per bay) are beam + ${m(params.beamClearance)} m wide; AS 3962 gives beam + ${m(singleNeed)} m for a single berth (2 × beam + ${m(doubleNeed)} m for a double one${doubleNeed <= 1 + 1e-9 ? ', which two boats per bay at + 0.5 m each meet' : ''}). The project keeps 0.5 m (owner's choice D43).` });
   }
-  if (!single && params.boatsPerBay === 2 && 2 * params.beamClearance < singleNeed - 1e-9) {
-    notes.push({ severity: 'warning', code: 'AS_BERTH_WIDTH', clause: '3.3.2', message: `Double berths are 2 × beam + ${m(2 * params.beamClearance)} m wide; AS 3962 gives 2 × beam + ${m(singleNeed)} m.` });
+  if (!single && params.boatsPerBay === 2 && 2 * params.beamClearance < doubleNeed - 1e-9) {
+    notes.push({ severity: 'warning', code: 'AS_BERTH_WIDTH', clause: '3.3.2', message: `Double berths are 2 × beam + ${m(2 * params.beamClearance)} m wide; AS 3962 gives 2 × beam + ${m(doubleNeed)} m.` });
   }
 
   // D78: boat classes narrower than the monohull beams of AS 3962:2020 Table 3.2.
@@ -194,20 +201,21 @@ export function as3962Checks(input: As3962Input): As3962Note[] {
     notes.push({ severity: 'warning', code: 'AS_FAIRWAY', clause: '3.1.2', message: `Fairway ${params.fairwayFactor.toFixed(2)} × boat length; AS 3962: at least 1.5 × the longest boat using it (1.75 preferred).` });
   }
 
-  // 3.1.1 Entrance channel: the greatest of 20 m, L + 2 m and 5 B.
+  // 3.1.1.2 Entrance channel: the greatest of 20 m, L + 2 m and 5 B; a short narrowed section at the
+  // breakwaters at least the greater of 15 m and 3 B; 3.1.1.3 preferably the greater of 30 m and 6 B (D80).
   const entrance = distance(site.entrance.a, site.entrance.b);
   const widestBeam = active.reduce((x, c) => Math.max(x, c.beam), 0);
   const entranceMin = Math.max(20, longest + 2, 5 * widestBeam);
   if (entrance > 0 && active.length > 0 && entrance < entranceMin - 1e-9) {
-    notes.push({ severity: 'warning', code: 'AS_ENTRANCE', clause: '3.1.1', message: `Entrance ${m(entrance)} m wide; AS 3962: at least ${m(entranceMin)} m (the greatest of 20 m, L + 2 m and 5 × the widest beam), preferably 30 m or 6 B, whichever is the minimum.` });
+    notes.push({ severity: 'warning', code: 'AS_ENTRANCE', clause: '3.1.1.2', message: `Entrance ${m(entrance)} m wide; AS 3962: at least ${m(entranceMin)} m (the greatest of 20 m, L + 2 m and 5 × the widest beam), preferably 30 m or 6 B, whichever is the greater (${m(Math.max(30, 6 * widestBeam))} m). Only a short section narrowed at the breakwaters may be ${m(Math.max(15, 3 * widestBeam))} m (the greater of 15 m and 3 B); a narrower channel needs "Narrow Channel" signs at its entrances.` });
   }
 
-  // 3.6 Gangways: clear width by berths served (Table 3.3); slope at most 1:3.5 at the lowest water.
+  // 3.6 Gangways: clear width by berths served (Table 3.4); slope at most 1:4 at the lowest water (Table 3.5).
   for (const pier of layout.piers) {
     const link = pierShoreLink(pier, site, params.gangwayLength);
     if (!link || link.kind !== 'gangway') continue;
     const served = layout.berths.filter((b) => b.pierId === pier.id && !b.removed).length;
-    notes.push({ severity: 'info', code: 'AS_GANGWAY_WIDTH', clause: '3.6.1', elementId: pier.id, message: `${pier.id}: its gangway serves ${served} berths → clear width at least ${m(gangwayClearWidth(served))} m (AS 3962 Table 3.3; the bill of materials takes a gangway at least this wide when the price list has one); handrails on both sides for unrestricted access.` });
+    notes.push({ severity: 'info', code: 'AS_GANGWAY_WIDTH', clause: '3.6.1', elementId: pier.id, message: `${pier.id}: its gangway serves ${served} berths → clear width at least ${m(gangwayClearWidth(served))} m (AS 3962:2020 Table 3.4; the bill of materials takes a gangway at least this wide when the price list has one); handrails on both sides for unrestricted access.` });
     if (link.gap > params.gangwayLength - 0.5 + 1e-9) {
       notes.push({ severity: 'warning', code: 'AS_GANGWAY_REACH', clause: '3.6', elementId: pier.id, message: `${pier.id}: ${m(link.gap)} m from the shore with a ${m(params.gangwayLength)} m gangway: too little left to land on the pontoon.` });
     }
@@ -217,12 +225,12 @@ export function as3962Checks(input: As3962Input): As3962Note[] {
       const worst = Math.max(...rises.map(Math.abs));
       const slope = worst < params.gangwayLength ? worst / Math.sqrt(params.gangwayLength ** 2 - worst ** 2) : Infinity;
       if (slope > GANGWAY_MAX_SLOPE + 1e-9) {
-        notes.push({ severity: 'warning', code: 'AS_GANGWAY_SLOPE', clause: '3.6.2', elementId: pier.id, message: `${pier.id}: the ${m(params.gangwayLength)} m gangway rises ${m(worst)} m at the extreme water level, slope 1:${slope === Infinity ? '0' : (1 / slope).toFixed(1)}; AS 3962: at most 1:3.5 (1:3 for private pontoons; 1:8 with assisted wheelchair access), taken at the lowest water. A longer gangway is needed (at least ${m(worst * Math.sqrt(1 + 3.5 ** 2))} m).` });
+        notes.push({ severity: 'warning', code: 'AS_GANGWAY_SLOPE', clause: '3.6.2.2', elementId: pier.id, message: `${pier.id}: the ${m(params.gangwayLength)} m gangway rises ${m(worst)} m at the extreme water level, slope 1:${slope === Infinity ? '0' : (1 / slope).toFixed(1)}; AS 3962:2020 Table 3.5: at most 1:4 for general berths, taken at the lowest water (accessible berths 1:14 / 1:8, not checked). A longer gangway is needed (at least ${m(worst * Math.sqrt(1 + 4 ** 2))} m).` });
       }
     }
   }
   if (a.quayLevel === null && layout.piers.some((p) => pierShoreLink(p, site, params.gangwayLength)?.kind === 'gangway')) {
-    notes.push({ severity: 'info', code: 'AS_GANGWAY_SLOPE', clause: '3.6.2', message: 'Enter the quay level above the design water level (anchoring parameters) to check the gangway slope: AS 3962 allows at most 1:3.5 at the lowest water.' });
+    notes.push({ severity: 'info', code: 'AS_GANGWAY_SLOPE', clause: '3.6.2.2', message: 'Enter the quay level above the design water level (anchoring parameters) to check the gangway slope: AS 3962:2020 allows at most 1:4 at the lowest water for general berths.' });
   }
 
   // 3.2.3 Depth at the berths: draught + ½ Hs + under-keel clearance at the lowest water.
