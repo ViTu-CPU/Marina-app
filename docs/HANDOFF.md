@@ -18,7 +18,7 @@ mainista uuteen haaraan.
 ## Työtavat (CLAUDE.md + omat toiveeni)
 - Yksi vaihe kerrallaan; committaa ja pushaa, kun `npx tsc --noEmit`, `npx vitest run` ja
   tarvittaessa `npm run build && node e2e/smoke.cjs` menevät läpi.
-- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D77, I134, U44**).
+- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D78, I134, U44**).
 - Yksiköt: pituudet m 1 desimaalilla, pinta-alat m² ja lukumäärät kokonaislukuina. Poikkeus
   (vahvistettu, D54): aallonkorkeudet 2 desimaalilla.
 - Älä koskaan väitä teknistä tai turvallisuusvaatimustenmukaisuutta (RIL 201-3-2013, AS 3962).
@@ -176,7 +176,14 @@ painot mahtuvat riviin (leveys + 2 m). Liian lähekkäiset ankkurit varoitetaan 
 Esimerkkiprojektit päätyvät nyt oletuksilla INSUFFICIENT-tilaan (2 kN/m, savi, 5 t, 2 m).
 Lähteet luettiin omistajan PDF:istä (AS 3962:2020, SP-2209); niitä ei tallenneta repoon.
 PR #12 (`docs/KEHITYSOHJE_2026-12.md`): sen kysymys K2 on ratkaistu D76:lla (2 kN/m aina). PR #12
-muuttaa myös HANDOFFia, joten yhdistettäessä tämän haaran kanssa tulee ristiriita HANDOFFiin.
+muuttaa myös HANDOFFia, mutta koeyhdistys tämän haaran kanssa onnistui ilman ristiriitaa (2026-12-18).
+
+## Syväystaulukko AS 3962:2020 (2026-12-18, D77)
+Omistaja vastasi KEHITYSOHJEen kysymykseen K1: purjeveneiden syväys AS 3962:2020 -taulukon 3.1
+95. persentiilin mukaan (esim. 12 m 2,4 m, aiemmin 2001-taulukosta 2,0 m). Keskiarvon voi valita
+AS 3962 -paneelista (`anchoring.draughtColumn`). Koskee paikkojen (AS 3.2) ja väylien (DBW B-1)
+syvyystarkistuksia. Muut AS 3962 -tarkistukset ovat yhä 2001-version mukaiset. Seuraavaksi
+KEHITYSOHJEen K3 (varusteiden oletus).
 
 ## Käsin suunnittelu, vaihe 1 (2026-12-13, D73)
 "New manual alternative" luo tyhjän vaihtoehdon (M1, M2 …), johon laiturit piirretään. Piirrossa

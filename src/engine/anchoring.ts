@@ -32,6 +32,7 @@ import { unitPriceVat0, type AnchorKind, type PriceList, type Product } from './
 import { breakwaterJoints, breakwaterProductOf, breakwatersOf } from './breakwater';
 import { add, distance, distancePointToPolyline, dot, pointInRing, scale, segmentIntersectionParam, sub } from './geometry';
 import type { BoatClass, Finger, Issue, Layout, Site, Vec2 } from './model';
+import type { DraughtColumn } from './as3962';
 import { jointPositions } from './modules';
 import {
   anchorCapacityCohesive,
@@ -157,6 +158,11 @@ export interface AnchoringParams {
    * chains do not hold; 'piles' = guide piles for every pontoon.
    */
   anchorSystem: AnchorSystem;
+  /**
+   * D77: the yacht draughts of the AS 3962 and DBW depth checks, AS 3962:2020 Table 3.1: the 95th
+   * percentile (owner, K1) or the average. Does not change the anchoring.
+   */
+  draughtColumn: DraughtColumn;
   /** D72: guide piles in pile guides on the pontoon's sides, or through mooring wells along its middle. */
   pilePlacement: PilePlacement;
   /** Plan angle of the chains of a main pier from square to the pier, degrees (0–80, D25). */
@@ -261,6 +267,7 @@ export const DEFAULT_ANCHORING: AnchoringParams = {
   minLineSpacing: 2,
   autoLineCount: true,
   anchorSystem: 'chain',
+  draughtColumn: 'p95',
   pilePlacement: 'side',
   splayAngle: 45,
   chainSafetyFactor: 3,

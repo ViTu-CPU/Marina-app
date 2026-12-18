@@ -6,7 +6,7 @@
  */
 import type { AnchoringParams } from './anchoring';
 import type { As3962Note } from './as3962';
-import { gangwayClearWidth, yachtDraught } from './as3962';
+import { draughtColumnText, gangwayClearWidth, yachtDraught } from './as3962';
 import { distance, distancePointToPolyline } from './geometry';
 import type { BoatClass, Layout, Params, Site } from './model';
 import { WIND_CD, windPressure } from './mooring';
@@ -57,7 +57,7 @@ export interface Dbw2005Input {
   site: Site;
   params: Params;
   classes: BoatClass[];
-  anchoring: Pick<AnchoringParams, 'depth' | 'lowWater' | 'windSpeed'>;
+  anchoring: Pick<AnchoringParams, 'depth' | 'lowWater' | 'windSpeed' | 'draughtColumn'>;
 }
 
 export function dbw2005Checks(input: Dbw2005Input): Dbw2005Note[] {
@@ -80,14 +80,14 @@ export function dbw2005Checks(input: Dbw2005Input): Dbw2005Note[] {
   // B2, B4.1, Tables B-1 and B-3: depths below design low water (one design depth for the site, D16).
   if (active.length > 0) {
     const available = a.depth - a.lowWater;
-    const draught = yachtDraught(longest);
+    const draught = yachtDraught(longest, a.draughtColumn);
     const fairwayNeed = Math.max(draught + ft(2), ft(4));
     const walkable = layout.fingers.filter((f) => f.kind !== 'boom').flatMap((f) => fingerSize(f, layout.piers) ?? []);
     const berthLength = walkable.reduce((x, f) => Math.max(x, f.length), 0);
     const berthNeed = berthLength > 0 ? dbwBerthDepth(berthLength) : null;
     const short: string[] = [];
     if (berthNeed !== null && available < berthNeed - 1e-9) short.push(`berths with ${m(berthLength)} m fingers ${m(berthNeed)} m (Table B-3)`);
-    if (available < fairwayNeed - 1e-9) short.push(`fairways ${m(fairwayNeed)} m (Table B-1: 2 ft below the deepest draught, ${m(draught)} m for ${m(longest)} m yachts after AS 3962 Table 3.1, at least 4 ft)`);
+    if (available < fairwayNeed - 1e-9) short.push(`fairways ${m(fairwayNeed)} m (Table B-1: 2 ft below the deepest draught, ${m(draught)} m for ${m(longest)} m yachts after AS 3962:2020 Table 3.1, ${draughtColumnText(a.draughtColumn)}, at least 4 ft)`);
     if (short.length > 0) {
       notes.push({ severity: 'warning', code: 'DBW_DEPTH', clause: 'B2, B4.1', message: `At design low water the site has ${m(available)} m (design depth ${m(a.depth)} − low water ${m(a.lowWater)} m); DBW asks for ${short.join('; ')}, plus any silt allowance (B1.1).` });
     }

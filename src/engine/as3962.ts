@@ -1,7 +1,8 @@
 /**
  * Advisory checks against AS 3962-2001 *Guidelines for design of marinas* (DECISIONS D42, D52;
  * docs/RESEARCH.md §11). They do not change a layout's status and are not a compliance check:
- * the standard is a guideline (1.1 Note 1) and has been superseded by AS 3962:2020.
+ * the standard is a guideline (1.1 Note 1) and has been superseded by AS 3962:2020. The yacht
+ * draughts already come from AS 3962:2020 Table 3.1 (owner, K1, D77).
  */
 import type { AnchoringParams } from './anchoring';
 import { distance } from './geometry';
@@ -30,34 +31,45 @@ export function gangwayClearWidth(berths: number): number {
 /** AS 3962-2001 3.5: minimum walkway width by its length. */
 export const walkwayMinWidth = (length: number): number => (length > 200 ? 2.4 : length > 100 ? 1.8 : 1.5);
 
+/** D77: the yacht column of AS 3962:2020 Table 3.1 that gives the draught (owner, K1: 95th percentile). */
+export type DraughtColumn = 'p95' | 'average';
+export const DRAUGHT_COLUMNS: readonly DraughtColumn[] = ['p95', 'average'];
+
 /**
- * AS 3962-2001 Table 3.1, yachts (the deepest column for boats up to 20 m; *"it is recommended that
- * the minimum water depth is based on requirements for yachts"*, 3.2.3): boat length → draught, m.
- * Shorter than 8 m takes the 8 m value (assumption, I100); longer than 50 m the 50 m value.
+ * AS 3962:2020 Table 3.1 "Typical vessel drafts", yachts: boat length, average draught, 95th
+ * percentile draught, m. 3.2.3 recommends basing the depth on yachts where no bridge limits the boats,
+ * and asks that the deepest-draught vessel likely to use a berth does not touch bottom at low tide,
+ * so the 95th percentile is the default (owner, K1, D77). Shorter than 8 m takes the 8 m value
+ * (assumption, I100); longer than 50 m the 50 m value.
  */
-const YACHT_DRAUGHT: readonly (readonly [number, number])[] = [
-  [8, 1.5],
-  [10, 1.8],
-  [12, 2.0],
-  [15, 2.5],
-  [20, 2.9],
-  [25, 3.0],
-  [30, 3.4],
-  [35, 3.8],
-  [40, 4.2],
-  [50, 4.2],
+const YACHT_DRAUGHT: readonly (readonly [number, number, number])[] = [
+  [8, 1.3, 1.5],
+  [10, 1.6, 1.8],
+  [12, 1.8, 2.4],
+  [15, 2.2, 2.8],
+  [20, 2.6, 3.5],
+  [25, 2.8, 3.9],
+  [30, 3.4, 4.3],
+  [35, 3.8, 5.0],
+  [40, 4.2, 5.8],
+  [45, 4.2, 5.8],
+  [50, 4.2, 5.8],
 ];
 
-export function yachtDraught(length: number): number {
+export function yachtDraught(length: number, column: DraughtColumn = 'p95'): number {
+  const k = column === 'average' ? 1 : 2;
   const first = YACHT_DRAUGHT[0]!;
-  if (length <= first[0]) return first[1];
+  if (length <= first[0]) return first[k];
   for (let i = 1; i < YACHT_DRAUGHT.length; i++) {
-    const [l1, d1] = YACHT_DRAUGHT[i]!;
-    const [l0, d0] = YACHT_DRAUGHT[i - 1]!;
-    if (length <= l1) return d0 + ((d1 - d0) * (length - l0)) / (l1 - l0);
+    const r1 = YACHT_DRAUGHT[i]!;
+    const r0 = YACHT_DRAUGHT[i - 1]!;
+    if (length <= r1[0]) return r0[k] + ((r1[k] - r0[k]) * (length - r0[0])) / (r1[0] - r0[0]);
   }
-  return YACHT_DRAUGHT[YACHT_DRAUGHT.length - 1]![1];
+  return YACHT_DRAUGHT[YACHT_DRAUGHT.length - 1]![k];
 }
+
+/** D77: how a message names the draught column. */
+export const draughtColumnText = (column: DraughtColumn): string => (column === 'average' ? 'average' : '95th percentile');
 
 /** Gangway slope limits, rise over run (3.6.2): 1:3.5 for marinas, 1:3 for private pontoons. */
 export const GANGWAY_MAX_SLOPE = 1 / 3.5;
@@ -67,7 +79,7 @@ export interface As3962Input {
   site: Site;
   params: Params;
   classes: BoatClass[];
-  anchoring: Pick<AnchoringParams, 'depth' | 'lowWater' | 'highWater' | 'seabed' | 'quayLevel'>;
+  anchoring: Pick<AnchoringParams, 'depth' | 'lowWater' | 'highWater' | 'seabed' | 'quayLevel' | 'draughtColumn'>;
   /** Freeboard of the pontoons, m (product, else the anchoring parameter). */
   freeboard: number;
   /** Largest once-a-year significant wave height of the wave screening, m (0 = none). */
@@ -165,10 +177,11 @@ export function as3962Checks(input: As3962Input): As3962Note[] {
   const available = a.depth - a.lowWater;
   const ukc = (draught: number) => (a.seabed === 'rock' ? 0.5 : Math.max(0.3, 0.1 * draught));
   const shallow = active
-    .map((c) => ({ c, need: yachtDraught(c.length) + ukc(yachtDraught(c.length)) + input.waveHeight / 2 }))
+    .map((c) => ({ c, d: yachtDraught(c.length, a.draughtColumn) }))
+    .map(({ c, d }) => ({ c, need: d + ukc(d) + input.waveHeight / 2 }))
     .filter((x) => x.need > available + 1e-9);
   if (shallow.length > 0) {
-    notes.push({ severity: 'warning', code: 'AS_BERTH_DEPTH', clause: '3.2', message: `At the lowest water the berths have ${m(available)} m (design depth ${m(a.depth)} − low water ${m(a.lowWater)} m); AS 3962 needs the yacht draught of Table 3.1 + under-keel clearance (${a.seabed === 'rock' ? '0.5 m on hard bed' : 'max(0.3 m, 10 % of the draught) on soft bed'}) + ½ Hs: ${shallow.map((x) => `${x.c.name} ${m(x.need)} m`).join(', ')}. Shallower berths can be signed for shallow-draught boats (3.2.3).` });
+    notes.push({ severity: 'warning', code: 'AS_BERTH_DEPTH', clause: '3.2', message: `At the lowest water the berths have ${m(available)} m (design depth ${m(a.depth)} − low water ${m(a.lowWater)} m); AS 3962 needs the yacht draught of AS 3962:2020 Table 3.1 (${draughtColumnText(a.draughtColumn)}) + under-keel clearance (${a.seabed === 'rock' ? '0.5 m on hard bed' : 'max(0.3 m, 10 % of the draught) on soft bed'}) + ½ Hs: ${shallow.map((x) => `${x.c.name} ${m(x.need)} m`).join(', ')}. Shallower berths can be signed for shallow-draught boats (3.2.3).` });
   }
 
   // 5.1.2 Access from the water when the freeboard is over 500 mm.

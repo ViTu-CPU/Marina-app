@@ -11,6 +11,7 @@ import { mooringPackage } from './mooringPackage';
 import { buildReportHtml } from './report';
 import { groupNotes, notesList } from './reportSummary';
 import { localizeMessage } from '../fiMessages';
+import { as3962NotesFor, dbw2005NotesFor } from '../as3962Notes';
 import { parseProject, serializeProject } from '../../state/projectFile';
 import { createAppStore } from '../../state/store';
 import { anchoringPlanSvg, layoutPlanSvg, pierSpacings } from './planSvg';
@@ -308,6 +309,23 @@ describe('the report in Finnish (U42)', () => {
         'fi',
       ),
     ).toMatch(/^P3: mikään enintään 5 000 kg:n betoniankkuri ei pidä sen ketjuja \(pahin P3-A1: .*\)\. Sitä pitää ketjujen sijaan 2 ohjauspaalua kiinnityskaivojen läpi sen keskilinjalla, 80\.0 kN kukin \(ULS 160\.0 kN\)\./);
+  });
+
+  it('translates the depth checks with the draught column of AS 3962:2020 Table 3.1 (D77)', () => {
+    const p = DEMO_PROJECTS[0]!.create();
+    const l = generateLayouts({ site: p.site, boatClasses: p.boatClasses, params: p.params, objective: p.objective }).layouts[0]!;
+    for (const [draughtColumn, fi] of [['p95', '95. persentiili'], ['average', 'keskiarvo']] as const) {
+      p.anchoring = { ...p.anchoring, depth: 1.5, draughtColumn };
+      const as = as3962NotesFor(p, l, null).find((n) => n.code === 'AS_BERTH_DEPTH')!;
+      const dbw = dbw2005NotesFor(p, l).find((n) => n.code === 'DBW_DEPTH' && n.severity === 'warning')!;
+      for (const text of [as.message, dbw.message]) {
+        const out = localizeMessage(text, 'fi');
+        expect(out).not.toBe(text);
+        expect(out).toContain('AS 3962:2020 -taulukon 3.1');
+        expect(out).toContain(fi);
+        expect(out).not.toMatch(/Table 3\.1|percentile|average|yachts/);
+      }
+    }
   });
 
   /** Text of the tool's own in English: common English words outside quotations and proper names. */

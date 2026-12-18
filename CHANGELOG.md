@@ -3,6 +3,13 @@
 Notable changes to Marina Layout Planner. Decisions and assumptions behind each change are in
 [docs/DECISIONS.md](docs/DECISIONS.md); earlier changes are in the git history and in DECISIONS.
 
+## 2026-12-18 — Depth checks: yacht draughts from AS 3962:2020, 95th percentile (D77)
+
+### Changed
+- The depth checks at the berths and in the fairways take the yacht draughts of AS 3962:2020
+  Table 3.1, 95th percentile column (12 m yacht 2.4 m, before 2.0 m from the 2001 edition). The
+  average column can be chosen in the AS 3962 panel.
+
 ## 2026-12-18 — Test: demo timing measured without the parallel load (I133)
 
 ### Fixed

@@ -14,6 +14,7 @@ import { pierModules } from '../../engine/modules';
 import { isManual } from '../../engine/manual';
 import { useT } from '../useT';
 import { as3962NotesFor, dbw2005NotesFor } from '../as3962Notes';
+import { DRAUGHT_COLUMNS, type DraughtColumn } from '../../engine/as3962';
 import { useCostModel } from '../costModel';
 import { AnchoringAndCost } from './CostPanels';
 import { Button, NumberField, Section } from './fields';
@@ -409,6 +410,22 @@ function As3962Panel({ layout }: { layout: Layout }) {
           ))}
         </ul>
       )}
+      {/* D77: the yacht column of AS 3962:2020 Table 3.1 for the depth checks (owner, K1: 95th percentile). */}
+      <label className="flex items-center justify-between gap-2 text-sm text-slate-700" title={t('as3962.draughtColumnHint')}>
+        {t('as3962.draughtColumn')}
+        <select
+          className="rounded border border-slate-300 px-1 py-0.5 text-sm"
+          data-testid="draught-column"
+          value={project.anchoring.draughtColumn}
+          onChange={(e) => state().setAnchoring({ draughtColumn: e.target.value as DraughtColumn })}
+        >
+          {DRAUGHT_COLUMNS.map((x) => (
+            <option key={x} value={x}>
+              {t(`draughtColumn.${x}`)}
+            </option>
+          ))}
+        </select>
+      </label>
       <p className="text-xs text-slate-500">{t('as3962.note')}</p>
     </Section>
   );

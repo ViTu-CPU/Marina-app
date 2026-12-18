@@ -2,6 +2,7 @@
  * JSON project file: export and import with structural validation (SPEC §2, persistence).
  */
 import { ANCHOR_SYSTEMS, DEFAULT_ANCHORING, MAX_SPLAY_ANGLE, type AnchoringParams, type CohesiveBlock, type FrictionSeabed, type Seabed } from '../engine/anchoring';
+import { DRAUGHT_COLUMNS } from '../engine/as3962';
 import { SEABED_KEYS } from '../engine/mooring';
 import { BREAKWATERS } from '../engine/breakwater';
 import type { CharacteristicLevels, WaterLevelInfo } from '../engine/waterLevels';
@@ -590,6 +591,8 @@ function anchoring(v: unknown): AnchoringParams {
     autoLineCount: o.autoLineCount === undefined ? d.autoLineCount : bool(o.autoLineCount, 'anchoring.autoLineCount'),
     // D75: missing in older files: chains and concrete anchors (D72's automatic guide piles are 'chainOrPiles').
     anchorSystem: o.anchorSystem === undefined ? d.anchorSystem : oneOf(o.anchorSystem, ANCHOR_SYSTEMS, 'anchoring.anchorSystem'),
+    // D77: missing in older files: the 95th percentile of AS 3962:2020 Table 3.1 (owner, K1).
+    draughtColumn: o.draughtColumn === undefined ? d.draughtColumn : oneOf(o.draughtColumn, DRAUGHT_COLUMNS, 'anchoring.draughtColumn'),
     pilePlacement: o.pilePlacement === undefined ? d.pilePlacement : oneOf(o.pilePlacement, ['side', 'centre'] as const, 'anchoring.pilePlacement'),
     splayAngle: pick('splayAngle'),
     chainSafetyFactor: pick('chainSafetyFactor'),

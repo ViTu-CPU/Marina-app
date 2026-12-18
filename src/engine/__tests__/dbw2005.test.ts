@@ -105,14 +105,20 @@ describe('California DBW 2005 advisory checks (I132)', () => {
 
   it('depths below design low water: berths by finger length (Table B-3), fairways 2 ft below the deepest draught (Table B-1)', () => {
     const fingers = [finger('F1', 0, 10, 0.9)];
-    // Depth 4 − 0.9 = 3.1 m; 10 m fingers need 1.8 m; 12 m yachts draw 2.0 m → fairways 2.0 + 0.61 = 2.6 m. Met.
+    // Depth 4 − 0.9 = 3.1 m; 10 m fingers need 1.8 m; 12 m yachts draw 2.4 m (AS 3962:2020 Table 3.1,
+    // 95th percentile, D77) → fairways 2.4 + 0.61 = 3.0 m. Met.
     expect(codes(input({ layout: { piers: [pier(80)], berths: berths(10, 'c12'), fingers } }))).not.toContain('warning:DBW_DEPTH');
-    // Depth 3.0 − 0.9 = 2.1 m < 2.6 m.
+    // Depth 3.0 − 0.9 = 2.1 m < 3.0 m.
     const shallow = note(input({ layout: { piers: [pier(80)], berths: berths(10, 'c12'), fingers }, anchoring: { ...DEFAULT_ANCHORING, depth: 3 } }), 'DBW_DEPTH')!;
     expect(shallow.severity).toBe('warning');
     expect(shallow.message).toContain('the site has 2.1 m');
-    expect(shallow.message).toContain('fairways 2.6 m');
+    expect(shallow.message).toContain('fairways 3.0 m');
+    expect(shallow.message).toContain('2.4 m for 12.0 m yachts after AS 3962:2020 Table 3.1, 95th percentile');
     expect(shallow.message).not.toContain('berths with');
+    // Average column: 1.8 + 0.61 = 2.4 m, still more than 2.1 m.
+    const avg = note(input({ layout: { piers: [pier(80)], berths: berths(10, 'c12'), fingers }, anchoring: { ...DEFAULT_ANCHORING, depth: 3, draughtColumn: 'average' } }), 'DBW_DEPTH')!;
+    expect(avg.message).toContain('fairways 2.4 m');
+    expect(avg.message).toContain('1.8 m for 12.0 m yachts after AS 3962:2020 Table 3.1, average');
   });
 
   it('entrance width, fairway factor, berth width and mooring piles', () => {

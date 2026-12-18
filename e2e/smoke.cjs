@@ -545,6 +545,11 @@ async function waitForServer() {
       // D52: AS 3962-2001 advisory checks, e.g. the gangway width by the berths it serves.
       await page.getByText(/^AS 3962-2001 checks \(advisory\)/).click();
       assert.match(await page.getByTestId('as3962').textContent(), /Table 3\.3/);
+      // D77: the yacht draughts of AS 3962:2020 Table 3.1, 95th percentile by default; the average can be chosen.
+      assert.equal(await page.getByTestId('draught-column').inputValue(), 'p95');
+      await page.getByTestId('draught-column').selectOption('average');
+      assert.equal((await state()).project.anchoring.draughtColumn, 'average');
+      await page.getByTestId('draught-column').selectOption('p95');
       await page.getByText(/^AS 3962-2001 checks \(advisory\)/).click();
       // I132: California DBW 2005 advisory checks, e.g. the finger widths by length (Table C-1).
       await page.getByText(/^California DBW 2005 checks \(advisory\)/).click();

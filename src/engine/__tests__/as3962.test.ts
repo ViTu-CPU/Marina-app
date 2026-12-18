@@ -27,12 +27,34 @@ const input = (patch: Partial<As3962Input> = {}): As3962Input => ({
 const codes = (x: As3962Input) => as3962Checks(x).map((n) => `${n.severity}:${n.code}`);
 
 describe('AS 3962-2001 advisory checks (D52)', () => {
-  it('tables: gangway clear width (Table 3.3), walkway width (3.5), yacht draught (Table 3.1)', () => {
+  it('tables: gangway clear width (Table 3.3), walkway width (3.5), yacht draught (AS 3962:2020 Table 3.1, D77)', () => {
     expect([2, 10, 60, 120, 121].map(gangwayClearWidth)).toEqual([0.7, 0.9, 1.2, 1.5, 1.8]);
     expect([100, 101, 200, 201].map(walkwayMinWidth)).toEqual([1.5, 1.8, 1.8, 2.4]);
+    // 95th percentile by default (owner, K1).
     expect(yachtDraught(5)).toBe(1.5); // below the table: the 8 m value (I100)
-    expect(yachtDraught(11)).toBeCloseTo(1.9, 9);
-    expect(yachtDraught(12)).toBe(2.0);
+    expect(yachtDraught(11)).toBeCloseTo(2.1, 9); // between 10 m 1.8 and 12 m 2.4
+    expect(yachtDraught(12)).toBe(2.4);
+    expect(yachtDraught(20)).toBe(3.5);
+    expect(yachtDraught(45)).toBe(5.8);
+    expect(yachtDraught(60)).toBe(5.8); // above the table: the 50 m value
+    // Average column.
+    expect(yachtDraught(5, 'average')).toBe(1.3);
+    expect(yachtDraught(11, 'average')).toBeCloseTo(1.7, 9);
+    expect(yachtDraught(12, 'average')).toBe(1.8);
+    expect(yachtDraught(30, 'average')).toBe(3.4);
+    expect(yachtDraught(60, 'average')).toBe(4.2);
+  });
+
+  it('depth at the berths names the draught column, and the average asks for less (D77)', () => {
+    // 3.3 m − 0.9 m = 2.4 m available for 12 m yachts: 95th percentile 2.4 + 0.3 = 2.7 m (short);
+    // average 1.8 + 0.3 = 2.1 m (enough).
+    const at = (draughtColumn: 'p95' | 'average') =>
+      as3962Checks(input({ layout: { piers: [pier(80)], berths: berths(10, 'c12'), fingers: [] }, anchoring: { ...DEFAULT_ANCHORING, depth: 3.3, draughtColumn } })).find((n) => n.code === 'AS_BERTH_DEPTH');
+    expect(DEFAULT_ANCHORING.draughtColumn).toBe('p95');
+    const p95 = at('p95')!;
+    expect(p95.message).toContain('AS 3962:2020 Table 3.1 (95th percentile)');
+    expect(p95.message).toContain('12 m 2.7 m');
+    expect(at('average')).toBeUndefined();
   });
 
   it('walkway: a 1.6 m pier is too narrow beyond 100 m', () => {
@@ -66,7 +88,7 @@ describe('AS 3962-2001 advisory checks (D52)', () => {
   });
 
   it('depth at the berths: yacht draught + under-keel clearance + ½ Hs at the lowest water', () => {
-    // 4 m − 0.9 m = 3.1 m available; 12 m boats need 2.0 + 0.3 = 2.3 m: fine.
+    // 4 m − 0.9 m = 3.1 m available; 12 m boats need 2.4 + 0.3 = 2.7 m (95th percentile, D77): fine.
     expect(codes(input({ layout: { piers: [pier(80)], berths: berths(10, 'c12'), fingers: [] } }))).not.toContain('warning:AS_BERTH_DEPTH');
     // 2.5 m − 0.9 m = 1.6 m < 9 m yacht: draught 1.65 m (between 1.5 and 1.8 m) + 0.3 m = 1.95 m.
     const shallow = as3962Checks(input({ anchoring: { ...DEFAULT_ANCHORING, depth: 2.5 } })).find((n) => n.code === 'AS_BERTH_DEPTH')!;
