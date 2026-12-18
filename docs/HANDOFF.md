@@ -182,8 +182,11 @@ muuttaa myös HANDOFFia, mutta koeyhdistys tämän haaran kanssa onnistui ilman 
 Omistaja vastasi KEHITYSOHJEen kysymykseen K1: purjeveneiden syväys AS 3962:2020 -taulukon 3.1
 95. persentiilin mukaan (esim. 12 m 2,4 m, aiemmin 2001-taulukosta 2,0 m). Keskiarvon voi valita
 AS 3962 -paneelista (`anchoring.draughtColumn`). Koskee paikkojen (AS 3.2) ja väylien (DBW B-1)
-syvyystarkistuksia. Muut AS 3962 -tarkistukset ovat yhä 2001-version mukaiset. Seuraavaksi
-KEHITYSOHJEen K3 (varusteiden oletus).
+syvyystarkistuksia. Muut AS 3962 -tarkistukset ovat yhä 2001-version mukaiset. 
+K3 (varusteet, Merenkulkulaitos 3/2007) ohitettiin toistaiseksi (omistaja 2026-12-18): Doria
+(doria.fi) estää automaattiset haut Cloudflare-tarkistuksella, joten ohjeen lukuja ei ole
+vahvistettu. Top Marinen 40 m / 80 m pysyvät (D65). Palataan, kun omistaja liittää `mkl330.pdf`:n.
+K4: D17 pysyy oletuksena (omistaja 2026-12-18), talvinostoa ei lisätä. Seuraavaksi K5 (esteettömyys).
 
 ## Käsin suunnittelu, vaihe 1 (2026-12-13, D73)
 "New manual alternative" luo tyhjän vaihtoehdon (M1, M2 …), johon laiturit piirretään. Piirrossa
