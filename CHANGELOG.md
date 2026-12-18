@@ -3,6 +3,12 @@
 Notable changes to Marina Layout Planner. Decisions and assumptions behind each change are in
 [docs/DECISIONS.md](docs/DECISIONS.md); earlier changes are in the git history and in DECISIONS.
 
+## 2026-12-18 — Test: demo timing measured without the parallel load (I133)
+
+### Fixed
+- The test that the demo projects generate in under 2 seconds no longer fails at random when all
+  tests run at once: it takes the fastest of up to three runs. The 2-second limit is unchanged.
+
 ## 2026-12-18 — Anchoring: AS 3962:2020 wave minimum, 2 m between concrete anchors (D76)
 
 ### Changed
