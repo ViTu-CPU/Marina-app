@@ -653,7 +653,7 @@ export const en = {
   'anchoring.quayLevel': 'Quay level above it (m, gangway slope)',
   'as3962.title': 'AS 3962-2001 checks (advisory)',
   'as3962.none': 'Nothing to note against the values of AS 3962-2001 checked here.',
-  'as3962.note': 'Advisory only: AS 3962-2001 is a guideline (1.1 Note 1: "should not be used as a design specification") and was superseded by AS 3962:2020. Checked: walkway width of piers and access pontoons (3.5), fingers (3.5), berth width (3.3.2), boat beams against AS 3962:2020 Table 3.2, fairway (3.1.2), entrance (3.1.1), gangway width and slope (3.6), depth at the berths (3.2, yacht draughts of AS 3962:2020 Table 3.1), ladders (5.1.2). These do not change the status of the alternative.',
+  'as3962.note': 'Advisory only: AS 3962-2001 is a guideline (1.1 Note 1: "should not be used as a design specification") and was superseded by AS 3962:2020. Checked: walkway width of piers and access pontoons (AS 3962:2020 Table 3.3: access pontoons and piers with their own gangway primary, berth piers secondary), fingers (3.5), berth width (3.3.2), boat beams against AS 3962:2020 Table 3.2, fairway (3.1.2), entrance (3.1.1), gangway width and slope (3.6), depth at the berths (3.2, yacht draughts of AS 3962:2020 Table 3.1), ladders (5.1.2). These do not change the status of the alternative.',
   'as3962.draughtColumn': 'Yacht draughts (AS 3962:2020 Table 3.1)',
   'as3962.draughtColumnHint': 'Draughts for the depth checks at the berths and in the fairways. 3.2.3: the deepest-draught boat likely to use a berth must not touch bottom at low tide, so the 95th percentile is the default (D77). Table 3.1 Note 1: obtain the boats that will use the marina where you can.',
   'draughtColumn.p95': '95th percentile',

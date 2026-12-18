@@ -3,6 +3,14 @@
 Notable changes to Marina Layout Planner. Decisions and assumptions behind each change are in
 [docs/DECISIONS.md](docs/DECISIONS.md); earlier changes are in the git history and in DECISIONS.
 
+## 2026-12-18 — Walkway widths from AS 3962:2020, primary and secondary (D79)
+
+### Changed
+- The AS 3962 walkway check follows AS 3962:2020 Table 3.3: berth piers reached from an access pontoon
+  are secondary walkways (1.8 m over 200 m), access pontoons and piers with their own gangway primary
+  (2.4 m over 200 m), and a primary walkway is at least as wide as its gangway. The 2001 rule of 1.8 m
+  over 100 m is gone.
+
 ## 2026-12-18 — Boat beams from AS 3962:2020 (D78)
 
 ### Changed

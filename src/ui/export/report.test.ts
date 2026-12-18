@@ -328,6 +328,19 @@ describe('the report in Finnish (U42)', () => {
     }
   });
 
+  it('translates the walkway checks of AS 3962:2020 Table 3.3, primary and secondary (D79)', () => {
+    const tail = ', as clear width between cleats and other fittings.';
+    expect(localizeMessage(`P1: secondary walkway (berths, reached from an access pontoon) 1.6 m wide on 201.0 m; AS 3962:2020 asks for at least 1.8 m (Table 3.3: 1.5 m; over 200 m 2.4 m for primary and 1.8 m for secondary walkways)${tail}`, 'fi')).toBe(
+      'P1: toissijainen kulkutie (venepaikat, kulku kulkulaiturilta) 1.6 m leveä ja 201.0 m pitkä; AS 3962:2020 edellyttää vähintään 1.8 m (taulukko 3.3: 1,5 m; yli 200 m pääkulkuteillä 2,4 m ja toissijaisilla 1,8 m) vapaana leveytenä polttareiden ja muiden varusteiden välissä.',
+    );
+    expect(localizeMessage(`A1: access pontoon, a primary walkway, 1.6 m wide on 80.0 m; AS 3962:2020 asks for at least 1.8 m (Table 3.3: 1.5 m; over 200 m 2.4 m for primary and 1.8 m for secondary walkways; a primary walkway is at least as wide as its gangway, 1.8 m clear for 130 berths (3.5.2, 3.6.1))${tail}`, 'fi')).toBe(
+      'A1: kulkulaituri, pääkulkutie, 1.6 m leveä ja 80.0 m pitkä; AS 3962:2020 edellyttää vähintään 1.8 m (taulukko 3.3: 1,5 m; yli 200 m pääkulkuteillä 2,4 m ja toissijaisilla 1,8 m; pääkulkutie on vähintään kulkusiltansa levyinen, 1.8 m vapaata 130 venepaikalle (3.5.2, 3.6.1)) vapaana leveytenä polttareiden ja muiden varusteiden välissä.',
+    );
+    for (const what of ['primary walkway (its own gangway to the shore)', 'secondary walkway (berths)']) {
+      expect(localizeMessage(`P2: ${what} 1.4 m wide on 50.0 m; AS 3962:2020 asks for at least 1.5 m (Table 3.3: 1.5 m; over 200 m 2.4 m for primary and 1.8 m for secondary walkways)${tail}`, 'fi')).toMatch(/^P2: (pääkulkutie|toissijainen kulkutie) /);
+    }
+  });
+
   /** Text of the tool's own in English: common English words outside quotations and proper names. */
   const english = (html: string): string[] => {
     const text = html

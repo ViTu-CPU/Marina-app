@@ -5,7 +5,7 @@
  * draughts already come from AS 3962:2020 Table 3.1 (owner, K1, D77).
  */
 import type { AnchoringParams } from './anchoring';
-import { distance } from './geometry';
+import { distance, distancePointToPolyline } from './geometry';
 import type { BoatClass, Layout, Params, Site } from './model';
 import { fingerSize } from './rows';
 import { accessPontoonsOf, pierShoreLink } from './site';
@@ -28,8 +28,17 @@ export function gangwayClearWidth(berths: number): number {
   return 1.8;
 }
 
-/** AS 3962-2001 3.5: minimum walkway width by its length. */
-export const walkwayMinWidth = (length: number): number => (length > 200 ? 2.4 : length > 100 ? 1.8 : 1.5);
+/**
+ * D79: primary walkways carry the path of travel from the land (access pontoons, piers with their own
+ * gangway); secondary walkways are the berth piers reached from an access pontoon (owner, K7).
+ */
+export type WalkwayKind = 'primary' | 'secondary';
+
+/**
+ * AS 3962:2020 Table 3.3 "Minimum clear walkway widths", general marina berths: 1.5 m under 200 m;
+ * over 200 m 2.4 m for primary and 1.8 m for secondary walkways (D79).
+ */
+export const walkwayMinWidth = (length: number, kind: WalkwayKind = 'primary'): number => (length > 200 ? (kind === 'primary' ? 2.4 : 1.8) : 1.5);
 
 /** D77: the yacht column of AS 3962:2020 Table 3.1 that gives the draught (owner, K1: 95th percentile). */
 export type DraughtColumn = 'p95' | 'average';
@@ -117,22 +126,35 @@ export function as3962Checks(input: As3962Input): As3962Note[] {
   const notes: As3962Note[] = [];
   const active = classes.filter((c) => layout.berths.some((b) => !b.removed && b.boatClassId === c.id));
 
-  // 3.5 Walkways.
+  // 3.5.2 Walkways (AS 3962:2020 Table 3.3, D79): the berth piers reached from an access pontoon are
+  // secondary walkways; access pontoons and piers with their own gangway are primary, and a primary
+  // walkway is not narrower than the clear width of its gangway (3.5.2; the gangway check, 3.6.1).
+  const served = (pierIds: string[]) => layout.berths.filter((b) => !b.removed && pierIds.includes(b.pierId)).length;
+  const walkwayNote = (id: string, what: string, width: number, length: number, kind: WalkwayKind, gangwayBerths: number | null) => {
+    const table = walkwayMinWidth(length, kind);
+    const gangway = gangwayBerths === null ? 0 : gangwayClearWidth(gangwayBerths);
+    const min = Math.max(table, gangway);
+    if (width >= min - 1e-9) return;
+    const byGangway = gangway > table + 1e-9 ? `; a primary walkway is at least as wide as its gangway, ${m(gangway)} m clear for ${gangwayBerths} berths (3.5.2, 3.6.1)` : '';
+    notes.push({ severity: 'warning', code: 'AS_WALKWAY_WIDTH', clause: '3.5.2', elementId: id, message: `${id}: ${what} ${m(width)} m wide on ${m(length)} m; AS 3962:2020 asks for at least ${m(min)} m (Table 3.3: 1.5 m; over 200 m 2.4 m for primary and 1.8 m for secondary walkways${byGangway}), as clear width between cleats and other fittings.` });
+  };
+  const pontoons = accessPontoonsOf(site);
+  const viaPontoon = new Map<string, string[]>(pontoons.map((p) => [p.id, []]));
   for (const pier of layout.piers) {
     const length = distance(pier.start, pier.end);
-    const min = walkwayMinWidth(length);
-    if (pier.width < min - 1e-9) {
-      notes.push({ severity: 'warning', code: 'AS_WALKWAY_WIDTH', clause: '3.5', elementId: pier.id, message: `${pier.id}: walkway ${m(pier.width)} m wide on ${m(length)} m; AS 3962 asks for at least ${m(min)} m (1.5 m; 1.8 m over 100 m; 2.4 m over 200 m), as clear width between cleats and other fittings.` });
+    const link = pierShoreLink(pier, site, params.gangwayLength);
+    if (link?.kind === 'gangway') {
+      walkwayNote(pier.id, 'primary walkway (its own gangway to the shore)', pier.width, length, 'primary', served([pier.id]));
+      continue;
+    }
+    walkwayNote(pier.id, link?.kind === 'access' ? 'secondary walkway (berths, reached from an access pontoon)' : 'secondary walkway (berths)', pier.width, length, 'secondary', null);
+    if (link?.kind === 'access' && pontoons.length > 0) {
+      const nearest = pontoons.reduce((x, p) => (distancePointToPolyline(pier.start, [p.start, p.end]) < distancePointToPolyline(pier.start, [x.start, x.end]) ? p : x));
+      viaPontoon.get(nearest.id)!.push(pier.id);
     }
   }
-
-  // 3.5 Walkways also cover the access pontoons (I132).
-  for (const p of accessPontoonsOf(site)) {
-    const length = distance(p.start, p.end);
-    const min = walkwayMinWidth(length);
-    if (p.width < min - 1e-9) {
-      notes.push({ severity: 'warning', code: 'AS_WALKWAY_WIDTH', clause: '3.5', elementId: p.id, message: `${p.id}: access pontoon ${m(p.width)} m wide on ${m(length)} m; AS 3962 asks for walkways of at least ${m(min)} m (1.5 m; 1.8 m over 100 m; 2.4 m over 200 m), as clear width between cleats and other fittings.` });
-    }
+  for (const p of pontoons) {
+    walkwayNote(p.id, 'access pontoon, a primary walkway,', p.width, distance(p.start, p.end), 'primary', served(viaPontoon.get(p.id)!));
   }
 
   // 3.5 Fingers: length at least 0.8 L unless piled; width 900 mm uniform or tapered to 600 mm.

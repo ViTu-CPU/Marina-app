@@ -18,7 +18,7 @@ mainista uuteen haaraan.
 ## Työtavat (CLAUDE.md + omat toiveeni)
 - Yksi vaihe kerrallaan; committaa ja pushaa, kun `npx tsc --noEmit`, `npx vitest run` ja
   tarvittaessa `npm run build && node e2e/smoke.cjs` menevät läpi.
-- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D79, I134, U44**).
+- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D80, I134, U44**).
 - Yksiköt: pituudet m 1 desimaalilla, pinta-alat m² ja lukumäärät kokonaislukuina. Poikkeus
   (vahvistettu, D54): aallonkorkeudet 2 desimaalilla.
 - Älä koskaan väitä teknistä tai turvallisuusvaatimustenmukaisuutta (RIL 201-3-2013, AS 3962).
@@ -194,7 +194,14 @@ K5: esteettömiä venepaikkoja ei mallinneta nyt (omistaja 2026-12-18). Lähteet
 K6: oletusveneluokkien leveydet AS 3962:2020 -taulukon 3.2 yksirunkoisista (7 m 3,2; 9 m 3,7; 12 m 4,3;
 5 m saa 6 m:n arvon 3,0). Paikan lisäleveys pysyy 0,5 m (D43). Demoissa paras vaihtoehto: rectBasin
 373 → 299 paikkaa, irregularBay 351 → 306. Käsin lasketut testit käyttävät SPEC §9 -leveyksiä
-(`__tests__/specBoatClasses.ts`). Seuraavaksi K7 (laiturityypit).
+(`__tests__/specBoatClasses.ts`).
+
+## Kulkuteiden leveydet AS 3962:2020 (2026-12-18, D79)
+K7: venepaikkalaiturit, joihin kuljetaan kulkulaiturilta, ovat toissijaisia kulkuteitä; kulkulaiturit
+ja laiturit, joilla on oma kulkusilta, pääkulkuteitä (taulukko 3.3: alle 200 m 1,5 m, yli 200 m 2,4 /
+1,8 m). Pääkulkutie vähintään kulkusillan levyinen (3.5.2). KEHITYSOHJEen K1–K7 on käsitelty; K3
+odottaa ohjeen 3/2007 PDF:ää. Seuraavaksi KEHITYSOHJEen 2001 → 2020 -päivitykset (`as3962.ts`) ja
+backlog (B2 jäätiedot; B1 vasta K3:n jälkeen).
 
 ## Käsin suunnittelu, vaihe 1 (2026-12-13, D73)
 "New manual alternative" luo tyhjän vaihtoehdon (M1, M2 …), johon laiturit piirretään. Piirrossa

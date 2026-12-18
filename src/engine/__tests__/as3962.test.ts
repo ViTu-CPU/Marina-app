@@ -29,7 +29,9 @@ const codes = (x: As3962Input) => as3962Checks(x).map((n) => `${n.severity}:${n.
 describe('AS 3962-2001 advisory checks (D52)', () => {
   it('tables: gangway clear width (Table 3.3), walkway width (3.5), yacht draught (AS 3962:2020 Table 3.1, D77)', () => {
     expect([2, 10, 60, 120, 121].map(gangwayClearWidth)).toEqual([0.7, 0.9, 1.2, 1.5, 1.8]);
-    expect([100, 101, 200, 201].map(walkwayMinWidth)).toEqual([1.5, 1.8, 1.8, 2.4]);
+    // AS 3962:2020 Table 3.3, general berths (D79): primary 1.5 / 2.4 m, secondary 1.5 / 1.8 m over 200 m.
+    expect([100, 150, 200, 201].map((l) => walkwayMinWidth(l))).toEqual([1.5, 1.5, 1.5, 2.4]);
+    expect([100, 200, 201].map((l) => walkwayMinWidth(l, 'secondary'))).toEqual([1.5, 1.5, 1.8]);
     // 95th percentile by default (owner, K1).
     expect(yachtDraught(5)).toBe(1.5); // below the table: the 8 m value (I100)
     expect(yachtDraught(11)).toBeCloseTo(2.1, 9); // between 10 m 1.8 and 12 m 2.4
@@ -73,16 +75,40 @@ describe('AS 3962-2001 advisory checks (D52)', () => {
     expect(at('average')).toBeUndefined();
   });
 
-  it('walkway: a 1.6 m pier is too narrow beyond 100 m', () => {
-    expect(codes(input({ layout: { piers: [pier(80, 1.6)], berths: berths(20), fingers: [] } }))).not.toContain('warning:AS_WALKWAY_WIDTH');
-    const narrow = as3962Checks(input({ layout: { piers: [pier(120, 1.6)], berths: berths(20), fingers: [] } })).find((n) => n.code === 'AS_WALKWAY_WIDTH')!;
-    expect(narrow.message).toContain('at least 1.8 m');
+  it('walkway: a pier with its own gangway is a primary walkway (D79): 1.6 m is too narrow over 200 m or for a wide gangway', () => {
+    // 120 m: 1.5 m (the 2001 edition asked 1.8 m over 100 m).
+    expect(codes(input({ layout: { piers: [pier(120, 1.6)], berths: berths(20), fingers: [] } }))).not.toContain('warning:AS_WALKWAY_WIDTH');
+    const long = as3962Checks(input({ layout: { piers: [pier(201, 1.6)], berths: berths(20), fingers: [] } })).find((n) => n.code === 'AS_WALKWAY_WIDTH')!;
+    expect(long.message).toContain('P1: primary walkway (its own gangway to the shore) 1.6 m wide on 201.0 m');
+    expect(long.message).toContain('at least 2.4 m');
+    // 130 berths on the gangway: its clear width is 1.8 m (3.6.1), so the walkway is at least 1.8 m.
+    const busy = as3962Checks(input({ layout: { piers: [pier(80, 1.6)], berths: berths(130), fingers: [] } })).find((n) => n.code === 'AS_WALKWAY_WIDTH')!;
+    expect(busy.message).toContain('at least 1.8 m');
+    expect(busy.message).toContain('at least as wide as its gangway, 1.8 m clear for 130 berths');
+  });
+
+  it('walkway: a berth pier reached from an access pontoon is a secondary walkway; the pontoon is primary (D79)', () => {
+    // Pontoon edge at y = 3 + 1 = 4 m, where the pier starts.
+    const via: Site = { ...site, accessPontoons: [{ id: 'A1', start: { x: -40, y: 3 }, end: { x: 40, y: 3 }, width: 2 }] };
+    const secondary = as3962Checks(input({ site: via, layout: { piers: [pier(201, 1.6)], berths: berths(20), fingers: [] } })).find((n) => n.code === 'AS_WALKWAY_WIDTH' && n.elementId === 'P1')!;
+    expect(secondary.message).toContain('secondary walkway (berths, reached from an access pontoon) 1.6 m wide on 201.0 m');
+    expect(secondary.message).toContain('at least 1.8 m');
+    expect(as3962Checks(input({ site: via, layout: { piers: [pier(201, 1.8)], berths: berths(20), fingers: [] } })).some((n) => n.code === 'AS_WALKWAY_WIDTH')).toBe(false);
+    // The 2.0 m pontoon meets 1.8 m for a gangway of 130 berths; a 1.6 m one (edge again at y = 4 m) does not.
+    expect(as3962Checks(input({ site: via, layout: { piers: [pier(80, 2.7)], berths: berths(130), fingers: [] } })).some((n) => n.elementId === 'A1')).toBe(false);
+    const narrowVia: Site = { ...site, accessPontoons: [{ id: 'A1', start: { x: -40, y: 3.2 }, end: { x: 40, y: 3.2 }, width: 1.6 }] };
+    const pontoon = as3962Checks(input({ site: narrowVia, layout: { piers: [pier(80, 2.7)], berths: berths(130), fingers: [] } })).find((n) => n.elementId === 'A1')!;
+    expect(pontoon.message).toContain('A1: access pontoon, a primary walkway, 1.6 m wide on 80.0 m');
+    expect(pontoon.message).toContain('at least 1.8 m');
+    expect(pontoon.message).toContain('1.8 m clear for 130 berths');
+    // Without the pier's berths on it, 1.6 m meets 1.5 m.
+    expect(as3962Checks(input({ site: narrowVia, layout: { piers: [pier(80, 2.7)], berths: berths(20), fingers: [] } })).some((n) => n.elementId === 'A1')).toBe(false);
   });
 
   it('walkway: access pontoons too (I132): 1.4 m is below 1.5 m', () => {
     const withPontoon: Site = { ...site, accessPontoons: [{ id: 'A1', start: { x: -40, y: 2 }, end: { x: 40, y: 2 }, width: 1.4 }] };
     const n = as3962Checks(input({ site: withPontoon })).find((x) => x.code === 'AS_WALKWAY_WIDTH' && x.elementId === 'A1')!;
-    expect(n.message).toContain('access pontoon 1.4 m wide on 80.0 m');
+    expect(n.message).toContain('access pontoon, a primary walkway, 1.4 m wide on 80.0 m');
     expect(n.message).toContain('at least 1.5 m');
     const wide: Site = { ...site, accessPontoons: [{ id: 'A1', start: { x: -40, y: 2 }, end: { x: 40, y: 2 }, width: 2 }] };
     expect(as3962Checks(input({ site: wide })).some((x) => x.elementId === 'A1')).toBe(false);
