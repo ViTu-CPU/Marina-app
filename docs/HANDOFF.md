@@ -8,6 +8,13 @@ Jatketaan Marina-app-projektia (repo `vitu-cpu/marina-app`). Lue ensin `CLAUDE.m
 `docs/SPEC.md`, `docs/DECISIONS.md`, `docs/RESEARCH.md` ja `docs/HANDOFF.md`. Keskustele kanssani
 suomeksi, UI pysyy englanniksi.
 
+## Uusi lähdeaineisto (2026-12-17): AS 3962:2020 ja suomalaiset lähteet
+Omistaja toimitti AS 3962:2020 -standardin (ei tallenneta repoon, kuten D42). Lue ennen seuraavaa
+vaihetta **`docs/KEHITYSOHJE_2026-12.md`**: koodin 2001 → 2020 -erot (`as3962.ts`), priorisoitu
+backlog B1–B13 (mm. Merenkulkulaitoksen 3/2007 varustevälit, jäätiedot Väyläviraston 86/2023
+mukaan), Helsingin lähtötiedot lähteineen, omistajan kysymykset K1–K7 ja valmis tehtävänanto.
+Taustat ja lähteiden laatuarvio: `docs/OHJEVERTAILU_2026-12.md`. Liitä AS 3962:2020 -PDF istuntoon.
+
 ## Haara ja julkaisu
 Viidennen istunnon työ on haarassa `claude/adoring-ritchie-aoo2w4`. Siinä ovat myös neljännen
 istunnon commitit (`claude/tender-keller-45kwzk`). Pull request mainiin: **#2**
