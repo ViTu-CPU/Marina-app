@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BOAT_CLASSES, DEFAULT_OBJECTIVE, DEFAULT_PARAMS } from '../defaults';
+import { DEFAULT_OBJECTIVE, DEFAULT_PARAMS } from '../defaults';
+import { SPEC_BOAT_CLASSES } from './specBoatClasses';
 import { DEMO_PROJECTS } from '../demos';
 import { fillPierSide, type EditContext } from '../edit';
 import { generateLayouts } from '../generate';
@@ -8,7 +9,7 @@ import type { BoatClass, Layout, Params } from '../model';
 import { yBoomDivider, yBoomPattern } from '../patterns/yBoom';
 import { pierPolygon, prepareSite } from '../site';
 
-const boat = (id: string): BoatClass => DEFAULT_BOAT_CLASSES.find((c) => c.id === id)!;
+const boat = (id: string): BoatClass => SPEC_BOAT_CLASSES.find((c) => c.id === id)!;
 const Y: Params = { ...DEFAULT_PARAMS, berthType: 'yBoom' };
 const width = (r: { s0: number; s1: number }) => r.s1 - r.s0;
 const depth = (r: { d0: number; d1: number }) => r.d1 - r.d0;

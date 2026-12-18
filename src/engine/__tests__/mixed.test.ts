@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BOAT_CLASSES, DEFAULT_OBJECTIVE, DEFAULT_PARAMS } from '../defaults';
+import { DEFAULT_OBJECTIVE, DEFAULT_PARAMS } from '../defaults';
+import { SPEC_BOAT_CLASSES } from './specBoatClasses';
 import { DEMO_PROJECTS } from '../demos';
 import { generateLayouts } from '../generate';
 import type { BoatClass, Params } from '../model';
 import { mixedPattern, patternFor } from '../patterns';
 
-const boat = (id: string): BoatClass => DEFAULT_BOAT_CLASSES.find((c) => c.id === id)!;
+const boat = (id: string): BoatClass => SPEC_BOAT_CLASSES.find((c) => c.id === id)!;
 const P: Params = { ...DEFAULT_PARAMS, berthType: 'mixed', boatsPerBay: 2 };
 
 describe('mixed berths: Y-booms for small boats, fingers for large (D51)', () => {

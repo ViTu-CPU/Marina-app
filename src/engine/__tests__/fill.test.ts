@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BOAT_CLASSES, DEFAULT_PARAMS } from '../defaults';
+import { DEFAULT_PARAMS } from '../defaults';
+import { SPEC_BOAT_CLASSES } from './specBoatClasses';
 import { RECT_BASIN_SITE } from '../demos';
 import { fillPier, newMixState, rowDesign, type FillContext } from '../fill';
 import { convexIntersectsRegion, convexPolygonsOverlap, polygonArea } from '../geometry';
@@ -14,7 +15,7 @@ import { prepareSite } from '../site';
 const PARAMS: typeof DEFAULT_PARAMS = { ...DEFAULT_PARAMS, fairwayFactor: 1.5, fingerProducts: [], mainPierWidth: 3, pierModuleLengths: [], shoreGap: 0, berthType: 'finger' };
 const OPEN_BASIN: Site = { ...RECT_BASIN_SITE, obstacles: [] };
 
-const only = (id: string): BoatClass[] => DEFAULT_BOAT_CLASSES.filter((c) => c.id === id).map((c) => ({ ...c, share: 1 }));
+const only = (id: string): BoatClass[] => SPEC_BOAT_CLASSES.filter((c) => c.id === id).map((c) => ({ ...c, share: 1 }));
 
 function context(site: Site, classes: BoatClass[], params: Params = PARAMS): FillContext {
   const design = rowDesign(classes, params, fingerPierPattern);
@@ -30,7 +31,7 @@ const count = (berths: { side: string; boatClassId: string }[], side: string, cl
 
 describe('rowDesign (SPEC §5.3, uniform pitch by the longest class — DECISIONS D2)', () => {
   it('default mix: 12 m boats set the module', () => {
-    const d = rowDesign(DEFAULT_BOAT_CLASSES, PARAMS, fingerPierPattern)!;
+    const d = rowDesign(SPEC_BOAT_CLASSES, PARAMS, fingerPierPattern)!;
     expect(d.rowDepth).toBe(12.5); // 12.0 + 0.5
     expect(d.fairwayWidth).toBe(18); // max(8, 1.5 × 12)
     expect(d.pitch).toBe(46); // 3.0 + 2 × 12.5 + 18
@@ -38,7 +39,7 @@ describe('rowDesign (SPEC §5.3, uniform pitch by the longest class — DECISION
   });
 
   it('with the default fairway factor 1.75 (D27) the 12 m boats need a 21 m fairway', () => {
-    const d = rowDesign(DEFAULT_BOAT_CLASSES, DEFAULT_PARAMS, fingerPierPattern)!;
+    const d = rowDesign(SPEC_BOAT_CLASSES, DEFAULT_PARAMS, fingerPierPattern)!;
     expect(d.fairwayWidth).toBe(21); // max(8, 1.75 × 12)
     expect(d.pitch).toBeCloseTo(48.7, 9); // 2.7 (Premier 2700, D44) + 2 × 12.5 + 21
   });
@@ -51,7 +52,7 @@ describe('rowDesign (SPEC §5.3, uniform pitch by the longest class — DECISION
   });
 
   it('classes with zero share are ignored; none active gives null', () => {
-    const classes = DEFAULT_BOAT_CLASSES.map((c) => ({ ...c, share: c.id === 'c12' ? 0 : c.share }));
+    const classes = SPEC_BOAT_CLASSES.map((c) => ({ ...c, share: c.id === 'c12' ? 0 : c.share }));
     expect(rowDesign(classes, PARAMS, fingerPierPattern)!.rowDepth).toBe(9.5);
     expect(rowDesign(classes.map((c) => ({ ...c, share: 0 })), PARAMS, fingerPierPattern)).toBeNull();
   });
@@ -121,8 +122,8 @@ describe('fillPier, hand-calculated berth counts (SPEC §10)', () => {
     //   behind its share: west row a 5 m boat (4.1 m), east row a 9 m boat (5.1 m) → fits.
     // West row: 9 × 5 m + 8 × 9 m. East row: 8 × 5 m + 9 × 9 m.
     const classes: BoatClass[] = [
-      { ...DEFAULT_BOAT_CLASSES[0]!, share: 0.5 },
-      { ...DEFAULT_BOAT_CLASSES[2]!, share: 0.5 },
+      { ...SPEC_BOAT_CLASSES[0]!, share: 0.5 },
+      { ...SPEC_BOAT_CLASSES[2]!, share: 0.5 },
     ];
     const mix = newMixState(classes);
     const fill = fillPier(pierAt(110, 60), context(OPEN_BASIN, classes), mix);
@@ -148,8 +149,8 @@ describe('fillPier with class quotas (size zoning), hand-calculated', () => {
     // → 5 boats of 12 m and 1 + 10 + 1 = 12 boats of 5 m: 17 berths.
     // East row: only 5 m boats are left to place → 20 berths (case 1).
     const classes: BoatClass[] = [
-      { ...DEFAULT_BOAT_CLASSES[0]!, share: 0.5 },
-      { ...DEFAULT_BOAT_CLASSES[3]!, share: 0.5 },
+      { ...SPEC_BOAT_CLASSES[0]!, share: 0.5 },
+      { ...SPEC_BOAT_CLASSES[3]!, share: 0.5 },
     ];
     const mix = { ...newMixState(classes), quota: { c12: 5, c5: 100 } };
     const fill = fillPier(pierAt(110, 60), context(OPEN_BASIN, classes), mix);
@@ -173,7 +174,7 @@ describe('fillPier with class quotas (size zoning), hand-calculated', () => {
   });
 
   it('a row can be limited to classes up to a given length', () => {
-    const classes = DEFAULT_BOAT_CLASSES;
+    const classes = SPEC_BOAT_CLASSES;
     const ctx: FillContext = { ...context(OPEN_BASIN, classes), maxBoatLength: 7 };
     const fill = fillPier(pierAt(110, 60), ctx, newMixState(classes));
     expect(new Set(fill.berths.map((b) => b.boatClassId))).toEqual(new Set(['c5', 'c7']));
@@ -181,7 +182,7 @@ describe('fillPier with class quotas (size zoning), hand-calculated', () => {
 });
 
 describe('fillPier, properties', () => {
-  const classes = DEFAULT_BOAT_CLASSES;
+  const classes = SPEC_BOAT_CLASSES;
   const ctx = context(RECT_BASIN_SITE, classes);
 
   it('larger boats are placed towards the pier head', () => {

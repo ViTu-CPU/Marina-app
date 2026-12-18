@@ -14,6 +14,18 @@
 import { anchorKindOf, installedPriceVat0, parameter, unitPriceVat0, type PriceList, type Product } from './catalog';
 
 /**
+ * D76: plan size of a concrete anchor, m: `length` the longer side (laid along its chain), `width` the
+ * shorter (side by side in a row). The product's length and width when the price list gives both, else
+ * Savorak's 3 000 kg block (1 190 × 2 390 × 460 mm, docs/RESEARCH.md §9.7) scaled by
+ * (mass / 3 000 kg)^(1/3), the same shape (assumption): 5 000 kg → 2.83 × 1.41 m.
+ */
+export function blockPlanSizeM(p: Pick<Product, 'lengthM' | 'widthM' | 'anchorMassKg'>): { length: number; width: number } {
+  if ((p.lengthM ?? 0) > 0 && (p.widthM ?? 0) > 0) return { length: Math.max(p.lengthM!, p.widthM!), width: Math.min(p.lengthM!, p.widthM!) };
+  const k = Math.cbrt(Math.max(0, p.anchorMassKg ?? 0) / 3000);
+  return { length: 2.39 * k, width: 1.19 * k };
+}
+
+/**
  * D62: installation of the anchors, from the price list's parameters (Assumptions there). Older
  * price lists without the new keys: `diver_h_per_anchor_line` stands for `diver_h_per_anchor`
  * (one anchor per line), `boat_days_per_10_anchor_lines` for 10 / `anchors_per_boat_day`.

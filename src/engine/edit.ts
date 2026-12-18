@@ -96,6 +96,8 @@ export interface FillSideOptions {
   emptyLength: number;
   /** Berth type of the new row (D34); the project's type when missing. */
   berthType?: BerthType;
+  /** D73: only boat classes up to this length (with the mix); the row is then as deep as the longest of them needs. */
+  maxBoatLength?: number;
 }
 
 /**
@@ -108,15 +110,25 @@ export interface FillSideOptions {
  * counts are not applied as limits here: the user asked for this side to be filled.
  */
 export function fillPierSide(layout: Layout, pierId: string, side: PierSide, options: FillSideOptions, ctx: EditContext): Layout {
+  const filled = sideFill(layout, pierId, side, options, ctx);
+  return filled ? reevaluate({ ...layout, ...filled }, ctx) : layout;
+}
+
+/**
+ * The berths and fingers of the layout with one side of a pier filled again (see fillPierSide),
+ * without evaluating the layout; null when nothing can be filled (no such pier or class).
+ */
+export function sideFill(layout: Pick<Layout, 'piers' | 'berths' | 'fingers'>, pierId: string, side: PierSide, options: FillSideOptions, ctx: EditContext): { berths: Berth[]; fingers: Finger[] } | null {
   const pier = layout.piers.find((p) => p.id === pierId);
-  if (!pier) return layout;
+  if (!pier) return null;
+  const limit = options.maxBoatLength ?? Infinity;
   const mixed = mixClasses(ctx.classes, ctx.params);
   const chosen = options.classId === null ? null : mixed.find((c) => c.id === options.classId);
-  if (options.classId !== null && !chosen) return layout;
-  const classes = chosen ? [{ ...chosen, share: 1 }] : mixed;
+  if (options.classId !== null && !chosen) return null;
+  const classes = chosen ? [{ ...chosen, share: 1 }] : mixed.filter((c) => c.length <= limit + 1e-9);
   const pattern = patternFor(options.berthType ?? ctx.params.berthType);
   const design = rowDesign(classes, ctx.params, pattern);
-  if (!design) return layout;
+  if (!design) return null;
 
   const berths = layout.berths.filter((b) => !(b.pierId === pierId && b.side === side));
   const fingers = layout.fingers.filter((f) => !(f.pierId === pierId && fingerOnSide(f, pier, side)));
@@ -154,7 +166,7 @@ export function fillPierSide(layout: Layout, pierId: string, side: PierSide, opt
     rowStart: Math.max(0, options.emptyLength),
   });
   const added = keepNeighbourFairways(rowsToElements(pier.id, rows), pier, side, { ...layout, berths, fingers }, ctx);
-  return reevaluate({ ...layout, berths: [...berths, ...added.berths], fingers: [...fingers, ...added.fingers] }, ctx);
+  return { berths: [...berths, ...added.berths], fingers: [...fingers, ...added.fingers] };
 }
 
 /**
@@ -166,7 +178,7 @@ function keepNeighbourFairways(
   added: { berths: Berth[]; fingers: Finger[] },
   pier: MainPier,
   side: PierSide,
-  rest: Layout,
+  rest: Pick<Layout, 'piers' | 'berths' | 'fingers'>,
   ctx: EditContext,
 ): { berths: Berth[]; fingers: Finger[] } {
   const corridors: { shape: Polygon; box: Box }[] = [];
@@ -260,6 +272,41 @@ export function setPierLength(layout: Layout, pierId: string, length: number, ct
       piers: layout.piers.map((p) => (p.id === pierId ? { ...p, end } : p)),
       fingers: layout.fingers.filter((f) => f.pierId !== pierId || !beyond(f.shape)),
       berths: layout.berths.filter((b) => b.pierId !== pierId || !beyond(b.slot)),
+    },
+    ctx,
+  );
+}
+
+/**
+ * D72: a pier's width (e.g. a wide raft of side-by-side pontoons). Its berths and fingers start at
+ * the pier's edge, so they are removed when the width changes; fill the sides again.
+ */
+export function setPierWidth(layout: Layout, pierId: string, width: number, ctx: EditContext): Layout {
+  const pier = layout.piers.find((p) => p.id === pierId);
+  const rounded = Math.round(width * 100) / 100;
+  if (!pier || pier.locked || !(rounded > 0) || Math.abs(pier.width - rounded) < 1e-9) return layout;
+  return reevaluate(
+    {
+      ...layout,
+      piers: layout.piers.map((p) => (p.id === pierId ? { ...p, width: rounded } : p)),
+      fingers: layout.fingers.filter((f) => f.pierId !== pierId),
+      berths: layout.berths.filter((b) => b.pierId !== pierId),
+    },
+    ctx,
+  );
+}
+
+/** D72: height of a superstructure on the pier above its deck, m (0 = none); for the anchoring's wind area. */
+export function setPierSuperstructure(layout: Layout, pierId: string, height: number, ctx: EditContext): Layout {
+  const h = Math.max(0, Math.round(height * 10) / 10);
+  return reevaluate(
+    {
+      ...layout,
+      piers: layout.piers.map((p) => {
+        if (p.id !== pierId) return p;
+        const { superstructureHeight: _old, ...rest } = p;
+        return h > 0 ? { ...rest, superstructureHeight: h } : rest;
+      }),
     },
     ctx,
   );

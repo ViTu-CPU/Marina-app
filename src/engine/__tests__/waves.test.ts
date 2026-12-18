@@ -113,7 +113,7 @@ describe('wave climate criteria and the advice (D47)', () => {
     expect(waveLimitM('oneYear', 'head', 1, 'moderate', 'ufc')).toBeCloseTo(0.381, 4);
   });
 
-  it('AS 3962-2001 Table 4.2 (the default): head 0.6 / 0.3, oblique 0.4 / 0.3, beam 0.25 / 0.15 m; below 2 s 0.3 m once a year', () => {
+  it('AS 3962:2020 Table 4.2 (the default; the same values as 2001): head 0.6 / 0.3, oblique 0.4 / 0.3, beam 0.25 / 0.15 m; below 2 s 0.3 m once a year', () => {
     expect(waveLimitM('fiftyYear', 'head', 3, 'good')).toBeCloseTo(0.6, 12);
     expect(waveLimitM('oneYear', 'head', 3, 'good')).toBeCloseTo(0.3, 12);
     expect(waveLimitM('fiftyYear', 'oblique', 3, 'good')).toBeCloseTo(0.4, 12);

@@ -28,6 +28,9 @@ export type BomGroup = 'pontoons' | 'fingers' | 'gangways' | 'anchoring' | 'fitt
  */
 export const PILE_BY_DESIGN_ID = 'pile-anchor-by-design';
 export const PILE_BY_DESIGN_NAME = 'Pile anchor – length and section by geotechnical design';
+/** D75, D76: lines that chains with concrete anchors of the allowed mass do not hold (anchor system 'chain'). */
+export const ANCHOR_BY_DESIGN_ID = 'anchor-by-mooring-design';
+export const ANCHOR_BY_DESIGN_NAME = 'Anchors to be designed – chains with concrete anchors do not hold';
 export const BOM_GROUPS: BomGroup[] = ['pontoons', 'fingers', 'gangways', 'anchoring', 'fittings', 'labour', 'plant'];
 
 export interface BomLine {
@@ -210,7 +213,7 @@ export function pickByLength(products: Product[], length: number, vat: number): 
 }
 
 /**
- * I109: the gangway for `served` berths: of the selected series when wide (AS 3962 Table 3.3) and long
+ * I109: the gangway for `served` berths: of the selected series when wide (AS 3962:2020 Table 3.4) and long
  * enough, else the cheapest wide enough gangway of the price list, else the selected series. A price
  * list without gangway widths is not judged (`wideEnough` true).
  */
@@ -396,7 +399,7 @@ export function costEstimate(input: CostInput): CostEstimate {
   const accessGangways = accessPontoonsOf(site).reduce((n, a) => n + gangwayPositions(a).length, 0);
   const gangways = fromShore + accessGangways;
   const wantedGangway = choices.gangwayLength ?? par('gangway_length_m', 6);
-  // I109: each gangway at least the clear width of AS 3962-2001 Table 3.3 for the berths it serves:
+  // I109: each gangway at least the clear width of AS 3962:2020 Table 3.4 (D80) for the berths it serves:
   // a pier's own berths, or an access pontoon's attached piers shared by its gangways. The selected
   // series first, else the cheapest wide enough gangway of the price list (product width taken as
   // the clear width: assumption).
@@ -417,6 +420,8 @@ export function costEstimate(input: CostInput): CostEstimate {
   const widest = list.products.filter((p) => p.category === 'gangway' && p.widthM !== null).reduce((m, p) => Math.max(m, p.widthM!), 0);
   const narrow: string[] = [];
   let short = false;
+  // Gangway widths with one decimal (CLAUDE.md), e.g. 1.0 m of AS 3962:2020 Table 3.4.
+  const w1 = (x: number) => x.toFixed(1);
   for (const need of needs) {
     const width = gangwayClearWidth(need.served);
     const pick = chooseGangway(list, gangwayProducts, need.served, wantedGangway, vat);
@@ -424,21 +429,21 @@ export function costEstimate(input: CostInput): CostEstimate {
     const chosen = pick;
     if (!pick.wideEnough) {
       // D62: not priced with a narrower gangway; listed as unpriced with the width it needs.
-      narrow.push(`${need.what} (${need.served} berths, ${fmt(width)} m)`);
+      narrow.push(`${need.what} (${need.served} berths, ${w1(width)} m)`);
       leaveOut(
-        `Gangway for ${need.what}, at least ${fmt(width)} m clear (AS 3962 Table 3.3, ${need.served} berths)`,
+        `Gangway for ${need.what}, at least ${w1(width)} m clear (AS 3962:2020 Table 3.4, ${need.served} berths)`,
         1,
         'pcs',
-        `No gangway in the price list is ${fmt(width)} m wide or wider (widest ${fmt(widest)} m); not priced with a narrower one.`,
+        `No gangway in the price list is ${w1(width)} m wide or wider (widest ${w1(widest)} m); not priced with a narrower one.`,
       );
       continue;
     }
     if (!chosen.longEnough) short = true;
-    addQty('gangways', chosen.product, 1, `${need.what}: ${need.served} berths → at least ${fmt(width)} m clear (AS 3962 Table 3.3)`);
+    addQty('gangways', chosen.product, 1, `${need.what}: ${need.served} berths → at least ${w1(width)} m clear (AS 3962:2020 Table 3.4)`);
   }
-  if (narrow.length > 0) notes.push(`No gangway in the price list is as wide as AS 3962 Table 3.3 asks for ${narrow.join(', ')}; ${narrow.length === 1 ? 'it is' : 'they are'} not priced (see the unpriced items).`);
+  if (narrow.length > 0) notes.push(`No gangway in the price list is as wide as AS 3962:2020 Table 3.4 asks for ${narrow.join(', ')}; ${narrow.length === 1 ? 'it is' : 'they are'} not priced (see the unpriced items).`);
   if (short) notes.push(`No gangway wide enough is ${fmt(wantedGangway)} m long; the longest is used.`);
-  if (needs.length > 0 && hasWidths) notes.push('Gangway widths: the product width is taken as the clear width between the handrails (assumption); AS 3962 Table 3.3 gives the clear width.');
+  if (needs.length > 0 && hasWidths) notes.push('Gangway widths: the product width is taken as the clear width between the handrails (assumption); AS 3962:2020 Table 3.4 gives the clear width.');
 
   // --- Anchoring -----------------------------------------------------------------------
   const lineCount = anchoring.lines.length;
@@ -452,6 +457,7 @@ export function costEstimate(input: CostInput): CostEstimate {
   let missingChain = 0;
   /** D62: lines that no anchor of the price list holds (not priced: by design). */
   const byDesign: AnchorLine[] = [];
+  const toDesign: AnchorLine[] = [];
   /** D64: pile anchors of the price list priced at their supply price only (installation not priced). */
   let pilesWithoutInstallation = 0;
   /**
@@ -492,6 +498,7 @@ export function costEstimate(input: CostInput): CostEstimate {
         placed.heaviestKg = Math.max(placed.heaviestKg, mass);
       }
     } else if (line.status === 'PILE') byDesign.push(line);
+    else if (line.status === 'INSUFFICIENT') toDesign.push(line);
     const d = chain?.chainDiameterMm ?? 0;
     if (line.buoy) {
       // A stern buoy: float, sinker and chain with its shackles, as in Top Marine's buoy
@@ -546,6 +553,24 @@ export function costEstimate(input: CostInput): CostEstimate {
       `${byDesign.length} anchor lines take pile anchors (${where.join(', ')}): no concrete anchor of the allowed mass holds them; the piles are not priced (no pile anchor in the price list) and need a geotechnical design. Their chains are priced.`,
     );
   }
+  if (toDesign.length > 0) {
+    const where = [...new Set(toDesign.map((l) => l.holdsId))];
+    extra.push({
+      group: 'anchoring',
+      productId: ANCHOR_BY_DESIGN_ID,
+      name: ANCHOR_BY_DESIGN_NAME,
+      supplier: '',
+      unit: 'pcs',
+      quantity: toDesign.length,
+      orderQuantity: toDesign.length,
+      unitPrice: null,
+      total: null,
+      basis: `${toDesign.length} anchor lines (${where.join(', ')})`,
+      sourceUrl: '',
+      sourceDate: '',
+      note: 'No arrangement of concrete anchors of the allowed mass, spacing and count holds these lines by the friction model (D75, D76): their anchors need a mooring design (seabed survey, embedment, pull tests) or guide piles. Their chains are priced.',
+    });
+  }
   leaveOut('Pile driving', pilesWithoutInstallation, 'pcs', 'The pile anchors of the price list have a supply price only; driving them needs a contractor’s price.');
   if (buoyLines > 0 && !list.products.some((p) => p.category === 'buoy' && p.capacityKg !== null && priced(p, vat) !== null)) {
     notes.push('No buoy floats with a buoyancy in the price list: the stern buoys are not priced.');
@@ -595,10 +620,19 @@ export function costEstimate(input: CostInput): CostEstimate {
     });
   }
   // End piles of long fingers (D31): no public prices.
-  if (anchoring.piles.length > 0) {
-    const guides = [...new Set(anchoring.piles.map((x) => x.guide ?? 'above G700'))].join(', ');
-    notes.push(`${anchoring.piles.length} end piles with pile guides (${guides}) for fingers longer than the limit are not priced: no public prices.`);
-    leaveOut(`End piles with pile guides (${guides})`, anchoring.piles.length, 'pcs', 'No public prices; the piles are not designed here.');
+  const endPiles = anchoring.piles.filter((x) => x.kind !== 'guide');
+  if (endPiles.length > 0) {
+    const guides = [...new Set(endPiles.map((x) => x.guide ?? 'above G700'))].join(', ');
+    notes.push(`${endPiles.length} end piles with pile guides (${guides}) for fingers longer than the limit are not priced: no public prices.`);
+    leaveOut(`End piles with pile guides (${guides})`, endPiles.length, 'pcs', 'No public prices; the piles are not designed here.');
+  }
+  // D72: guide piles holding pontoons where no concrete anchor holds: no public prices.
+  const guidePiles = anchoring.piles.filter((x) => x.kind === 'guide');
+  if (guidePiles.length > 0) {
+    const guides = [...new Set(guidePiles.map((x) => x.guide ?? 'above G700'))].join(', ');
+    const held = [...new Set(guidePiles.map((x) => x.holdsId))].join(', ');
+    notes.push(`${guidePiles.length} guide piles with pile guides (${guides}) hold ${held} instead of chains; they are not priced: no public prices, length and section by geotechnical design.`);
+    leaveOut(`Guide piles with pile guides (${guides}) – length and section by geotechnical design`, guidePiles.length, 'pcs', `No public prices; they hold ${held}.`);
   }
 
   // --- Fittings --------------------------------------------------------------------------

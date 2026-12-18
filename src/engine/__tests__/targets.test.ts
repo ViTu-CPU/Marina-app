@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BOAT_CLASSES, DEFAULT_OBJECTIVE, DEFAULT_PARAMS } from '../defaults';
+import { DEFAULT_OBJECTIVE, DEFAULT_PARAMS } from '../defaults';
+import { SPEC_BOAT_CLASSES } from './specBoatClasses';
 import { DEMO_PROJECTS } from '../demos';
 import { generateLayouts } from '../generate';
 import type { BoatClass, Params, Site } from '../model';
@@ -9,7 +10,7 @@ import { berthCaps, effectiveObjective, mixClasses, targetShortfall, targetTotal
 const COUNTS: Params = { ...DEFAULT_PARAMS, berthTarget: 'count', fingerProducts: [], mainPierWidth: 3, pierModuleLengths: [], shoreGap: 0, berthType: 'finger' };
 
 describe('berth targets as counts (D20)', () => {
-  const classes: BoatClass[] = DEFAULT_BOAT_CLASSES.map((c, i) => ({ ...c, count: [10, 20, 0, 10][i]! }));
+  const classes: BoatClass[] = SPEC_BOAT_CLASSES.map((c, i) => ({ ...c, count: [10, 20, 0, 10][i]! }));
 
   it('shares follow the counts; with shares nothing changes', () => {
     expect(mixClasses(classes, COUNTS).map((c) => c.share)).toEqual([0.25, 0.5, 0, 0.25]);
@@ -53,7 +54,7 @@ describe('generateLayouts with target counts, hand-calculated', () => {
     obstacles: [],
     zones: [],
   };
-  const classes = DEFAULT_BOAT_CLASSES.map((c) => ({ ...c, count: c.id === 'c5' ? 30 : 0 }));
+  const classes = SPEC_BOAT_CLASSES.map((c) => ({ ...c, count: c.id === 'c5' ? 30 : 0 }));
   const params: Params = { ...COUNTS, orientation: 0 };
   const result = generateLayouts({ site, boatClasses: classes, params, objective: DEFAULT_OBJECTIVE });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BOAT_CLASSES, DEFAULT_PARAMS } from '../defaults';
+import { DEFAULT_PARAMS } from '../defaults';
+import { SPEC_BOAT_CLASSES } from './specBoatClasses';
 import { addPier, deletePier, fillPierSide, setBerthClass, setPierLength, setPierLocked, type EditContext } from '../edit';
 import { evaluateLayout } from '../layout';
 import type { Layout, Site } from '../model';
@@ -23,7 +24,7 @@ const site: Site = {
   obstacles: [],
   zones: [],
 };
-const ctx: EditContext = { prepared: prepareSite(site, PARAMS), classes: DEFAULT_BOAT_CLASSES, params: PARAMS };
+const ctx: EditContext = { prepared: prepareSite(site, PARAMS), classes: SPEC_BOAT_CLASSES, params: PARAMS };
 const empty: Layout = evaluateLayout(
   { id: 'L1', name: 'Manual', strategy: 'manual', piers: [], fingers: [], berths: [], modified: false },
   ctx.prepared,
@@ -81,7 +82,7 @@ describe('manual editing (D22)', () => {
     const counts = mixed.stats.berthsByClass;
     expect(mixed.stats.totalBerths).toBeGreaterThan(0);
     // Rows are 7.5 + 8 m apart from the 12 m boats' fairway (18 m) → all four classes appear.
-    for (const c of DEFAULT_BOAT_CLASSES) expect(counts[c.id]).toBeGreaterThan(0);
+    for (const c of SPEC_BOAT_CLASSES) expect(counts[c.id]).toBeGreaterThan(0);
   });
 
   it('a fill keeps clear of a neighbouring pier and its berths', () => {

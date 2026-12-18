@@ -18,7 +18,7 @@ mainista uuteen haaraan.
 ## Työtavat (CLAUDE.md + omat toiveeni)
 - Yksi vaihe kerrallaan; committaa ja pushaa, kun `npx tsc --noEmit`, `npx vitest run` ja
   tarvittaessa `npm run build && node e2e/smoke.cjs` menevät läpi.
-- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D72, I133, U44**).
+- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D81, I134, U44**).
 - Yksiköt: pituudet m 1 desimaalilla, pinta-alat m² ja lukumäärät kokonaislukuina. Poikkeus
   (vahvistettu, D54): aallonkorkeudet 2 desimaalilla.
 - Älä koskaan väitä teknistä tai turvallisuusvaatimustenmukaisuutta (RIL 201-3-2013, AS 3962).
@@ -135,6 +135,92 @@ Avoimet kysymykset omistajalle:
 4. Mistä saadaan paaluankkurin hinta tai tarjous?
 5. (D71) Ponttonisormi on nyt laiturisarjan levyinen (Premier 2700: 2,7 m). Jos sormiksi halutaan
    kapeampi ponttonisarja (esim. 2,4 m), se pitää lisätä omaksi asetuksekseen.
+
+## Ankkurointi: lisää linjoja, ohjauspaalut vain tarvittaessa (2026-12-03, D72)
+**Tila 2026-12-17: ratkaistu D75:llä (alla), ei julkaistu.** PR #11 yhdistettiin mainiin ja julkaistiin ilman D72:ta
+(revert-commit 03211fa); D72 palautettiin kehityshaaraan `claude/gracious-wozniak-vp8fzh` (627ce62).
+Se julkaistaan uudella PR:llä, kun omistaja on päättänyt alla olevat kysymykset.
+Omistaja: *"Ankkurointiratkaisuissa aina kettinki + betoniankkuri/paino oletuksena. Paaluankkurointi on
+toki tosi raskaissa tapauksissa sallittu vaihtoehto, mutta tällöin paalut tulee ponttonin kylkeen tai
+keskelle ponttonia."* Jos 5 t betoniankkuri ei riitä moduulisaumojen linjoille, ohjelma lisää
+kiinnityskohtia saumojen väliin (vähintään `minLineSpacing`, oletus 2 m, oletus). Jos ei riitä
+silloinkaan, ponttonia pitävät ohjauspaalut sen kyljillä (tai keskilinjalla) ketjujen sijaan.
+Ketjun päähän ei enää tule paaluankkuria. Laiturin leveys ja päällysrakenteen korkeus (tuulipinta) ovat
+laiturin paneelissa. Vertailut: `anchorReference.test.ts` (Iisalmi), `meriReference.test.ts` (Meri).
+Huomio: esimerkkiprojektit (keskikova savi, 22 m/s, 2 kN/m) päätyvät ohjauspaaluihin.
+
+Avoimet kysymykset omistajalle (D72):
+1. Merin tarkat tiedot: sijainti, varalaita, rakennusten korkeus ja pituus, pohja, ovatko
+   45 × 5 t + 8 × 4 t todelliset ankkurit (257 t).
+2. Onko 2 m sopiva tihein kiinnityskohtien väli, vai pitääkö ohjelman ennen paaluja tiivistää
+   (esim. 1 m) tai sallia 2 painoa linjaa kohden?
+
+## Ankkuroinnin uudistus (2026-12-17, D75; ratkaisee D72:n avoimet kysymykset)
+**Tila: kehityshaarassa, ei julkaistu** (D72–D75 julkaistaan yhdessä uudella PR:llä, kun omistaja pyytää).
+Oletus on kettinki + betoniankkuri. Järjestys: yksi ≤ 5 t ankkuri saumoissa → lisää linjoja 2 m:iin asti
+→ 2 ankkuria peräkkäin (tandem, varoitus, kapasiteetti 2 × yläraja) → valitun järjestelmän mukaan:
+'chain' (oletus) merkitsee pitämättömät linjat INSUFFICIENT (punainen, ei hinnoiteltu, varoitus
+CHAIN_INSUFFICIENT), 'chainOrPiles' antaa D72:n ohjauspaalut, 'piles' ohjauspaalut kaikille. Aaltominimi
+skaalautuu aaltotarkastelun 50 v Hm0:n mukaan (2 kN/m × min(1, Hs50 / 0,6 m)), jos kaikilla suunnilla on
+arvio; muuten täysi 2 kN/m. Ketju vähintään 20 mm. Tutkimusraportti: `reports/` (ei commitoitu).
+Avoimet kysymykset omistajalle (D75):
+Kysymykset 1–3 ratkaistu D76:lla (aaltominimi aina 2 kN/m, painojen väli 2 m, AS 3962:2020 ja
+SP-2209 luettu).
+
+## Aaltominimi ja painojen väli (2026-12-18, D76)
+Omistaja: aaltoskaalaus "realistinen, mutta turvallinen", painojen väli 2 m betonista betoniin.
+AS 3962:2020 4.8.2.3 vaatii ("shall") 2 kN/m kaikille kelluville osille, joten D75:n alaspäin
+skaalaus poistettiin: 2 kN/m on aina minimi, ja yli 0,6 m:n 50 v aallolla minimi kasvaa
+suhteessa. Painot: tandemin toinen paino 2 m päähän samalle ketjulle, tihennys ja tandem vain jos
+painot mahtuvat riviin (leveys + 2 m). Liian lähekkäiset ankkurit varoitetaan (ANCHORS_TOO_CLOSE).
+Esimerkkiprojektit päätyvät nyt oletuksilla INSUFFICIENT-tilaan (2 kN/m, savi, 5 t, 2 m).
+Lähteet luettiin omistajan PDF:istä (AS 3962:2020, SP-2209); niitä ei tallenneta repoon.
+PR #12 (`docs/KEHITYSOHJE_2026-12.md`): sen kysymys K2 on ratkaistu D76:lla (2 kN/m aina). PR #12
+muuttaa myös HANDOFFia, mutta koeyhdistys tämän haaran kanssa onnistui ilman ristiriitaa (2026-12-18).
+
+## Syväystaulukko AS 3962:2020 (2026-12-18, D77)
+Omistaja vastasi KEHITYSOHJEen kysymykseen K1: purjeveneiden syväys AS 3962:2020 -taulukon 3.1
+95. persentiilin mukaan (esim. 12 m 2,4 m, aiemmin 2001-taulukosta 2,0 m). Keskiarvon voi valita
+AS 3962 -paneelista (`anchoring.draughtColumn`). Koskee paikkojen (AS 3.2) ja väylien (DBW B-1)
+syvyystarkistuksia. Muut AS 3962 -tarkistukset ovat yhä 2001-version mukaiset. 
+K3 (varusteet, Merenkulkulaitos 3/2007) ohitettiin toistaiseksi (omistaja 2026-12-18): Doria
+(doria.fi) estää automaattiset haut Cloudflare-tarkistuksella, joten ohjeen lukuja ei ole
+vahvistettu. Top Marinen 40 m / 80 m pysyvät (D65). Palataan, kun omistaja liittää `mkl330.pdf`:n.
+K4: D17 pysyy oletuksena (omistaja 2026-12-18), talvinostoa ei lisätä.
+K5: esteettömiä venepaikkoja ei mallinneta nyt (omistaja 2026-12-18). Lähteet tarkistettu: AS 3962:2020
+3.5.2 (200 m maihinnoususta), taulukko 3.3 (1,8 m), 3.5.6, taulukko 3.5 (1:14 / 1:8); DBW taulukko B-9.
+
+## Veneiden leveydet AS 3962:2020 (2026-12-18, D78)
+K6: oletusveneluokkien leveydet AS 3962:2020 -taulukon 3.2 yksirunkoisista (7 m 3,2; 9 m 3,7; 12 m 4,3;
+5 m saa 6 m:n arvon 3,0). Paikan lisäleveys pysyy 0,5 m (D43). Demoissa paras vaihtoehto: rectBasin
+373 → 299 paikkaa, irregularBay 351 → 306. Käsin lasketut testit käyttävät SPEC §9 -leveyksiä
+(`__tests__/specBoatClasses.ts`).
+
+## Kulkuteiden leveydet AS 3962:2020 (2026-12-18, D79)
+K7: venepaikkalaiturit, joihin kuljetaan kulkulaiturilta, ovat toissijaisia kulkuteitä; kulkulaiturit
+ja laiturit, joilla on oma kulkusilta, pääkulkuteitä (taulukko 3.3: alle 200 m 1,5 m, yli 200 m 2,4 /
+1,8 m). Pääkulkutie vähintään kulkusillan levyinen (3.5.2). KEHITYSOHJEen K1–K7 on käsitelty; K3
+odottaa ohjeen 3/2007 PDF:ää.
+
+## AS 3962 -tarkistukset 2020-versioon (2026-12-18, D80)
+Kulkusillan leveys taulukko 3.4 (≤ 10 paikkaa 1,0 m), kaltevuus 1:4 (taulukko 3.5), tuplapaikan
+lisäleveys pituuden mukaan, sisääntulon viesti korjattu ("greater"), aallonmurtajan kavennus 15 m / 3B,
+2020-kohtanumerot, paneelin huomautus (2020 on standardi, ei ohje; ei suomalainen vaatimus). DBW:n
+36 tuuman huomautus poistui. Tekemättä: Hmax-huomautus, sisäväylät erikseen, kylkipaikkojen 0,2L,
+välipaalut tuplapaikoissa, esteettömyys. Seuraavaksi backlog B2 (jäätiedot; Väylävirasto 86/2023).
+
+## Käsin suunnittelu, vaihe 1 (2026-12-13, D73)
+"New manual alternative" luo tyhjän vaihtoehdon (M1, M2 …), johon laiturit piirretään. Piirrossa
+alkupää tarttuu rantaan tai kulkulaiturin reunaan, suunta kohtisuoraan / toisen laiturin suuntaan /
+5°:n askelin ja pituus moduuliyhdistelmiin. Moduulisaumat näkyvät. Generointi säilyttää käsin tehdyt
+vaihtoehdot. Koodi: `engine/manual.ts`, `ui/tools/pierSnap.ts`.
+
+## Käsin suunnittelu, vaihe 3 (2026-12-13, D74)
+"Optimize berths" (Selection-paneeli) täyttää laitureiden kaikki sivut uudelleen uusiksi käsin
+tehdyiksi vaihtoehdoiksi: eniten venemetrejä ja suurin mahtuva veneluokka sivua kohden; järjestys
+tavoitteen mukaan, samat paikat karsitaan. Laiturit eivät liiku. Koodi: `engine/optimizeBerths.ts`,
+`sideFill` (`engine/edit.ts`). Ahne täyttö laituri kerrallaan on heuristiikka, ei todistettu optimi.
+Seuraavaksi vaihe 2 (laiturikohtainen sarja/leveys, esim. Merin leveä lautta).
 
 ## Jatkotoimet, ehdotettu järjestys
 1. **Yhdistä PR #2 ja kokeile oikeat haut selaimessa**: avovesimatkat (Overpass), vedenkorkeudet

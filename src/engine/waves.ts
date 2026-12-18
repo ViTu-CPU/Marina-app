@@ -126,11 +126,12 @@ export function designWaves(u: number, observedS: number, x: number, d: number):
 // ---------------------------------------------------------------------------
 // Wave climate criteria (D47). Significant wave height for the wave exceeded once a year and
 // once in 50 years; "excellent" × 0.75, "moderate" × 1.25.
-//  - 'as3962' (default): AS 3962-2001, Table 4.2 "Criteria for a 'good' wave climate in small
-//    craft harbours" (adapted from Mercer, Isaacson & Mulcahy 1982): head seas > 2 s 0.6 / 0.3 m,
+//  - 'as3962' (default): AS 3962:2020 Table 4.2 "Criteria for a 'good' wave climate in marinas",
+//    the same values as AS 3962-2001 Table 4.2 "… in small craft harbours" (D80; adapted from
+//    Mercer, Isaacson & Mulcahy 1982): head seas > 2 s 0.6 / 0.3 m,
 //    oblique seas > 2 s 0.4 / 0.3 m, beam seas > 2 s 0.25 / 0.15 m, head and beam seas < 2 s:
 //    1-year 0.3 m, 50-year "Conditions not likely to occur during this event". Headings by
-//    AS 3962 1.3.32–1.3.34: head within 22.5° of the boat's centre-line, beam within 22.5° of
+//    AS 3962:2020 1.3.27–1.3.29 (2001: 1.3.32–1.3.34): head within 22.5° of the boat's centre-line, beam within 22.5° of
 //    abeam, oblique between. Oblique seas below 2 s are not in the table; they take the value
 //    of head and beam seas below 2 s, which is the same for both (assumption, I90).
 //  - 'ufc': UFC 4-152-07 Change 1 (2012), Figure 4-1 (head/beam only: 2 ft, 1 ft; 0.8 ft,
@@ -146,7 +147,7 @@ export const QUALITY_FACTOR: Record<WaveQuality, number> = { excellent: 0.75, go
 
 const FT = 0.3048;
 
-/** AS 3962-2001 Table 4.2, 'good' climate, m: [1-year, 50-year] for periods above 2 s; below 2 s 1-year 0.3 m, 50-year none. */
+/** AS 3962:2020 (and 2001) Table 4.2, 'good' climate, m: [1-year, 50-year] for periods above 2 s; below 2 s 1-year 0.3 m, 50-year none. */
 const AS3962_LIMITS: Record<WaveHeading, readonly [number, number]> = { head: [0.3, 0.6], oblique: [0.3, 0.4], beam: [0.15, 0.25] };
 const AS3962_SHORT_ONE_YEAR = 0.3;
 
@@ -271,7 +272,7 @@ export interface WaveSettings {
   /** Averaging time of the entered winds, s (600 = 10-min mean, 3600 = hourly mean). */
   windAveragingS: number;
   quality: WaveQuality;
-  /** Criteria set (D47); default AS 3962-2001 Table 4.2. */
+  /** Criteria set (D47); default AS 3962:2020 Table 4.2. */
   criteria: WaveCriteria;
   /** Position for the wind data, degrees; null = the centre of the site on the map. */
   location: { lat: number; lon: number } | null;

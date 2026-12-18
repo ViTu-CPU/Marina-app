@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { IRREGULAR_BAY_SITE } from '../../engine/demos';
+import { parseProject, serializeProject } from '../projectFile';
 import { createAppStore, emptyProject, engineParams, HISTORY_LIMIT, inputFingerprint, needsRegeneration, LAYER_IDS, presetOf } from '../store';
 
 const demoStore = () => {
@@ -341,5 +342,84 @@ describe('design depth from the lookup around the site (I121)', () => {
     store.getState().setDesignDepth(5.2);
     expect(store.getState().project.anchoring.depth).toBe(5.2);
     expect(store.getState().project.siteDepth).toMatchObject({ auto: false, result });
+  });
+});
+
+describe('manual alternative (D73)', () => {
+  it('a new empty alternative is selected with the pier tool; one undo step removes it', () => {
+    const store = demoStore();
+    expect(store.getState().newManualLayout()).toBe(true);
+    const s = store.getState();
+    const m = s.project.layouts.find((l) => l.id === 'M1')!;
+    expect(m).toMatchObject({ name: 'Manual 1', strategy: 'Manual', piers: [], berths: [] });
+    expect(s.selectedLayoutId).toBe('M1');
+    expect(s.tool).toBe('pier');
+    // A pier drawn into it (the canvas passes the snapped points), then filled.
+    s.addDraftPoint({ x: 50, y: 0 }, 0.5);
+    store.getState().addDraftPoint({ x: 50, y: 36.1 }, 0.5);
+    const drawn = store.getState().project.layouts.find((l) => l.id === 'M1')!;
+    expect(drawn.piers).toHaveLength(1);
+    expect(drawn.piers[0]).toMatchObject({ id: 'P1', origin: 'manual', start: { x: 50, y: 0 }, end: { x: 50, y: 36.1 } });
+    store.getState().undo();
+    store.getState().undo();
+    expect(store.getState().project.layouts.some((l) => l.id === 'M1')).toBe(false);
+  });
+
+  it('needs a water area', () => {
+    const store = createAppStore();
+    expect(store.getState().newManualLayout()).toBe(false);
+    expect(store.getState().project.layouts).toEqual([]);
+  });
+
+  it('generating again keeps the manual alternatives with their piers', () => {
+    const store = demoStore();
+    store.getState().newManualLayout();
+    store.getState().addDraftPoint({ x: 50, y: 0 }, 0.5);
+    store.getState().addDraftPoint({ x: 50, y: 36.1 }, 0.5);
+    store.getState().generate();
+    const layouts = store.getState().project.layouts;
+    expect(layouts.filter((l) => l.strategy !== 'Manual').length).toBeGreaterThan(0);
+    const m = layouts.find((l) => l.id === 'M1')!;
+    expect(m.piers.map((p) => p.id)).toEqual(['P1']);
+    store.getState().newManualLayout();
+    expect(store.getState().project.layouts.map((l) => l.id)).toContain('M2');
+  });
+
+  it('is saved in the project file and read back', () => {
+    const store = demoStore();
+    store.getState().newManualLayout();
+    store.getState().addDraftPoint({ x: 50, y: 0 }, 0.5);
+    store.getState().addDraftPoint({ x: 50, y: 36.1 }, 0.5);
+    const back = parseProject(serializeProject(store.getState().project));
+    expect(back.ok).toBe(true);
+    if (back.ok) expect(back.project.layouts.find((l) => l.id === 'M1')).toMatchObject({ strategy: 'Manual', name: 'Manual 1', piers: [{ id: 'P1' }] });
+  });
+});
+
+describe('optimize berths (D74)', () => {
+  it('adds ranked manual alternatives with the piers of the selected one; one undo step', () => {
+    const store = demoStore();
+    store.getState().newManualLayout();
+    store.getState().addDraftPoint({ x: 50, y: 0 }, 0.5);
+    store.getState().addDraftPoint({ x: 50, y: 59.7 }, 0.5);
+    store.getState().newManualLayout();
+    const before = store.getState().project.layouts.length;
+    const n = store.getState().optimizeBerths('M1');
+    expect(n).toBeGreaterThan(0);
+    const s = store.getState();
+    expect(s.project.layouts).toHaveLength(before + n);
+    const added = s.project.layouts.filter((l) => l.name.startsWith('Manual 1 · '));
+    expect(added).toHaveLength(n);
+    expect(added.map((l) => l.id)).not.toContain('M2');
+    for (const l of added) {
+      expect(l.strategy).toBe('Manual');
+      expect(l.piers).toEqual(s.project.layouts.find((x) => x.id === 'M1')!.piers);
+      expect(l.stats.totalBerths).toBeGreaterThan(0);
+    }
+    expect(added.map((l) => l.id)).toContain(s.selectedLayoutId);
+    store.getState().undo();
+    expect(store.getState().project.layouts).toHaveLength(before);
+    // An alternative without piers has nothing to optimize.
+    expect(store.getState().optimizeBerths('M2')).toBe(0);
   });
 });

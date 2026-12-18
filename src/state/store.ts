@@ -25,6 +25,8 @@ import {
   setBerthClass,
   setBerthRemoved,
   setPierLength,
+  setPierSuperstructure,
+  setPierWidth,
   setPierLocked,
   type EditContext,
   type FillSideOptions,
@@ -33,6 +35,8 @@ import { generateLayouts, type Diagnostic } from '../engine/generate';
 import { generationIsAsync, startGeneration, type GenerationRun } from './generation';
 import { boundingBox, distance, ensureCounterClockwise, type Box } from '../engine/geometry';
 import { evaluateLayout } from '../engine/layout';
+import { emptyManualLayout, isManual, nextManualId } from '../engine/manual';
+import { BERTH_RULE_NAME, BERTH_RULES, optimizeBerths } from '../engine/optimizeBerths';
 import {
   PROJECT_SCHEMA_VERSION,
   type BackgroundImage,
@@ -291,6 +295,10 @@ export interface AppState {
   setBuiltInPriceList: (list: PriceList | null, error?: string | null) => void;
 
   generate: () => void;
+  /** D73: a new alternative without piers, selected, with the pier tool on. False without a water area. */
+  newManualLayout: () => boolean;
+  /** D74: new manual alternatives with the piers of `layoutId` and their berths filled by each rule; the best is selected. Their count. */
+  optimizeBerths: (layoutId: string) => number;
   /** Stops a generation running in the worker (U23); the alternatives stay as they were. */
   cancelGeneration: () => void;
   /** True while the worker computes alternatives (U23). */
@@ -305,6 +313,9 @@ export interface AppState {
   setBerthClass: (layoutId: string, berthId: string, classId: string) => void;
   deletePier: (layoutId: string, pierId: string) => void;
   setPierLength: (layoutId: string, pierId: string, length: number, options?: CommitOptions) => void;
+  /** D72: a pier's width and its superstructure height (anchoring wind area). */
+  setPierWidth: (layoutId: string, pierId: string, width: number, options?: CommitOptions) => void;
+  setPierSuperstructure: (layoutId: string, pierId: string, height: number, options?: CommitOptions) => void;
   addPier: (layoutId: string, start: Vec2, end: Vec2) => void;
 
   setView: (view: View) => void;
@@ -356,6 +367,18 @@ function makeEditContext(): (project: Project) => EditContext {
     }
     return { prepared: cache.prepared, classes: project.boatClasses, params: engineParams(project) };
   };
+}
+
+/**
+ * D73: the generated alternatives and the manual ones of `project`, these evaluated again against
+ * its current site and parameters; ranked together.
+ */
+function keepManual(generated: Layout[], project: Project): Layout[] {
+  const manual = project.layouts.filter(isManual);
+  if (manual.length === 0) return generated;
+  const prepared = prepareSite(project.site, project.params);
+  const params = engineParams(project);
+  return rankLayouts([...generated, ...manual.map((l) => ({ ...evaluateLayout(l, prepared, project.boatClasses, params), score: l.score }))], project.objective);
 }
 
 /** Recompute the derived data of the layouts in a project that was read from a file. */
@@ -518,7 +541,8 @@ export function createAppStore(initial: Project = emptyProject()): StoreApi<AppS
         const apply = (result: ReturnType<typeof generateLayouts>) => {
           get().commit((p) => ({
             ...p,
-            layouts: result.layouts,
+            // D73: the alternatives drawn by hand stay, evaluated against the current inputs.
+            layouts: keepManual(result.layouts, p),
             preferredLayoutId: null,
             generatedFrom: result.layouts.length > 0 ? fingerprint : null,
           }));
@@ -544,6 +568,33 @@ export function createAppStore(initial: Project = emptyProject()): StoreApi<AppS
             set({ generating: false, notice: `Generation failed: ${error instanceof Error ? error.message : String(error)}` });
           },
         );
+      },
+      newManualLayout: () => {
+        const { project } = get();
+        if (project.site.water.length < 3) return false;
+        const ctx = editContext(project);
+        const { id, name } = nextManualId(project.layouts);
+        const layout = emptyManualLayout(id, name, ctx.prepared, ctx.classes, ctx.params);
+        get().commit((p) => ({ ...p, layouts: scoreLayouts([...p.layouts, layout], p.objective) }));
+        set({ selectedLayoutId: id, selection: null });
+        get().setTool('pier');
+        return true;
+      },
+      optimizeBerths: (layoutId) => {
+        const { project } = get();
+        const layout = project.layouts.find((l) => l.id === layoutId);
+        if (!layout || layout.piers.length === 0) return 0;
+        const taken: { id: string }[] = [...project.layouts];
+        const ids = BERTH_RULES.map(() => {
+          const { id } = nextManualId(taken);
+          taken.push({ id });
+          return id;
+        });
+        const plans = optimizeBerths(layout, editContext(project), project.objective, (i) => ids[i]!, (rule) => `${layout.name} · ${BERTH_RULE_NAME[rule]}`);
+        if (plans.length === 0) return 0;
+        get().commit((p) => ({ ...p, layouts: scoreLayouts([...p.layouts, ...plans.map((x) => x.layout)], p.objective) }));
+        set({ selectedLayoutId: plans[0]!.layout.id, selection: null });
+        return plans.length;
       },
       cancelGeneration: () => {
         currentRun?.cancel();
@@ -571,6 +622,9 @@ export function createAppStore(initial: Project = emptyProject()): StoreApi<AppS
       },
       setPierLength: (layoutId, pierId, length, options) =>
         editLayout(layoutId, (layout, ctx) => setPierLength(layout, pierId, length, ctx), options),
+      setPierWidth: (layoutId, pierId, width, options) => editLayout(layoutId, (layout, ctx) => setPierWidth(layout, pierId, width, ctx), options),
+      setPierSuperstructure: (layoutId, pierId, height, options) =>
+        editLayout(layoutId, (layout, ctx) => setPierSuperstructure(layout, pierId, height, ctx), options),
       addPier: (layoutId, start, end) => editLayout(layoutId, (layout, ctx) => addPier(layout, start, end, ctx)),
 
       setView: (view) => set({ view }),

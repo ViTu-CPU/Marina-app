@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BOAT_CLASSES, DEFAULT_PARAMS } from '../defaults';
+import { DEFAULT_PARAMS } from '../defaults';
+import { SPEC_BOAT_CLASSES } from './specBoatClasses';
 import { DEMO_PROJECTS } from '../demos';
 import { movePier, setBerthClass, type EditContext } from '../edit';
 import { generateLayouts } from '../generate';
@@ -17,7 +18,7 @@ import { fairwayWidthFor, rowDesign } from '../fill';
 import { layoutRows } from '../rows';
 import { pierPolygon, prepareSite } from '../site';
 
-const boat = (id: string): BoatClass => DEFAULT_BOAT_CLASSES.find((c) => c.id === id)!;
+const boat = (id: string): BoatClass => SPEC_BOAT_CLASSES.find((c) => c.id === id)!;
 const SB: Params = { ...DEFAULT_PARAMS, berthType: 'sternBuoy', waterDepth: 4 };
 
 describe('stern-buoy berths (D35), hand-calculated', () => {
@@ -50,7 +51,7 @@ describe('fairway in front of stern-buoy rows (D38, Båtunionen)', () => {
     // A smaller buoy factor than the general one leaves the general rule.
     expect(fairwayWidthFor(12, { ...SB, buoyFairwayFactor: 1, buoyFairwayMin: 5 }, 'sternBuoy')).toBe(21);
     // The row design of a stern-buoy pier uses it: pitch = 2.7 (D44) + 2 · 16.5 + 30 = 65.7 m.
-    const design = rowDesign(DEFAULT_BOAT_CLASSES, SB, sternBuoyPattern)!;
+    const design = rowDesign(SPEC_BOAT_CLASSES, SB, sternBuoyPattern)!;
     expect(design.fairwayWidth).toBe(30);
     expect(design.pitch).toBeCloseTo(65.7, 9);
   });

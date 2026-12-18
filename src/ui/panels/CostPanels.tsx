@@ -3,7 +3,7 @@
  */
 import { useRef, useState } from 'react';
 import { SEABED_FRICTION, SEABED_KEYS } from '../../engine/mooring';
-import { MAX_SPLAY_ANGLE, MOORING_NOTES, resetAnchoringFactors, type AnchoringParams, type BuoySinkerMethod, type BuoyTableId, type LandAnchorFix, type Seabed } from '../../engine/anchoring';
+import { ANCHOR_SYSTEMS, MAX_SPLAY_ANGLE, MOORING_NOTES, resetAnchoringFactors, type AnchoringParams, type AnchorSystem, type BuoySinkerMethod, type BuoyTableId, type LandAnchorFix, type PilePlacement, type Seabed } from '../../engine/anchoring';
 import { BOM_GROUPS, seriesNames, type BomGroup } from '../../engine/bom';
 import type { Layout } from '../../engine/model';
 import { parsePriceListFile, priceListToXlsx } from '../../catalog/priceList';
@@ -312,6 +312,9 @@ export function AnchoringSection() {
   const anchorsPerLine = useAppStore((s) => s.project.anchoring.maxAnchorsPerLine);
   const landAnchors = useAppStore((s) => s.project.anchoring.landAnchors);
   const winter = useAppStore((s) => s.project.anchoring.winterInWater);
+  const autoLines = useAppStore((s) => s.project.anchoring.autoLineCount);
+  const pilePlacement = useAppStore((s) => s.project.anchoring.pilePlacement);
+  const anchorSystem = useAppStore((s) => s.project.anchoring.anchorSystem);
   const capacityFactor = useAppStore((s) => s.project.anchoring.capacityFactor);
   const capacitySource = useAppStore((s) => s.project.anchoring.capacityFactorSource);
   const range = SEABED_FRICTION[seabed].range;
@@ -369,6 +372,7 @@ export function AnchoringSection() {
       <AnchoringField name="leewardFactor" min={0} max={1} step={0.05} />
       <AnchoringField name="waveLineLoad" min={0} max={100} step={0.5} />
       <AnchoringField name="waveMin" min={0} max={20} step={0.5} />
+      <AnchoringField name="waveLoadFullHs" min={0} max={5} step={0.05} />
       <AnchoringField name="currentSpeed" min={0} max={5} step={0.1} />
       <AnchoringField name="pontoonDraft" min={0} max={5} step={0.05} />
       <AnchoringField name="extraStatic" min={0} max={2000} step={1} />
@@ -383,10 +387,45 @@ export function AnchoringSection() {
       <AnchoringField name="tipAnchorMinLength" min={0} max={1000} step={0.5} />
       <AnchoringField name="fingerPileMinLength" min={0} max={100} step={0.5} />
       <AnchoringField name="chainLengthFactor" min={1} max={10} step={0.5} />
+      <AnchoringField name="minChainDiameter" min={0} max={60} step={1} />
       <AnchoringField name="chainSafetyFactor" min={1} max={10} step={0.1} />
       <AnchoringField name="corrosionAllowance" min={0} max={10} step={0.5} />
       <AnchoringField name="slidingSafetyFactor" min={1} max={5} step={0.1} />
       <AnchoringField name="maxAnchorMass" min={100} max={50000} step={100} />
+      <label className="flex items-center justify-between gap-2 text-sm text-slate-700" title={t('anchoring.autoLineCountHint')}>
+        {t('anchoring.autoLineCount')}
+        <input type="checkbox" checked={autoLines} onChange={(e) => state().setAnchoring({ autoLineCount: e.target.checked })} />
+      </label>
+      {autoLines && <AnchoringField name="minLineSpacing" min={0.5} max={50} step={0.5} />}
+      <AnchoringField name="minAnchorClearance" min={0} max={20} step={0.5} />
+      <label className="flex items-center justify-between gap-2 text-sm text-slate-700" title={t('anchoring.anchorSystemHint')}>
+        {t('anchoring.anchorSystem')}
+        <select
+          className="rounded border border-slate-300 px-1 py-0.5 text-sm"
+          data-testid="anchor-system"
+          value={anchorSystem}
+          onChange={(e) => state().setAnchoring({ anchorSystem: e.target.value as AnchorSystem })}
+        >
+          {ANCHOR_SYSTEMS.map((x) => (
+            <option key={x} value={x}>
+              {t(`anchorSystem.${x}`)}
+            </option>
+          ))}
+        </select>
+      </label>
+      {anchorSystem !== 'chain' && (
+      <label className="flex items-center justify-between gap-2 text-sm text-slate-700" title={t('anchoring.pilePlacementHint')}>
+        {t('anchoring.pilePlacement')}
+        <select
+          className="rounded border border-slate-300 px-1 py-0.5 text-sm"
+          value={pilePlacement}
+          onChange={(e) => state().setAnchoring({ pilePlacement: e.target.value as PilePlacement })}
+        >
+          <option value="side">{t('pilePlacement.side')}</option>
+          <option value="centre">{t('pilePlacement.centre')}</option>
+        </select>
+      </label>
+      )}
       <label className="flex items-center justify-between gap-2 text-sm text-slate-700">
         {t('anchoring.maxAnchorsPerLine')}
         <select
@@ -466,7 +505,7 @@ export function AnchoringSummary({ model }: { model: CostModel | null }) {
   // D64: pile anchors without a product of the price list as one row.
   const anchors = sumBy(
     anchoring.lines.filter((l) => l.fixing === 'seabed'),
-    (l) => (l.status === 'PILE' && !l.anchorId ? t('anchoring.pileAnchor') : name(l.anchorId)),
+    (l) => (l.status === 'INSUFFICIENT' ? t('anchoring.insufficientAnchor') : l.status === 'PILE' && !l.anchorId ? t('anchoring.pileAnchor') : name(l.anchorId)),
     (l) => l.anchorCount,
   );
   const wallFixings = anchoring.lines.filter((l) => l.fixing === 'wall').length;
@@ -497,7 +536,7 @@ export function AnchoringSummary({ model }: { model: CostModel | null }) {
         </div>
         <div className="flex justify-between gap-2" data-testid="anchoring-status">
           <span className="text-slate-600">{t('anchoring.status')}</span>
-          <span className={`text-right ${anchoring.lines.some((l) => l.status === 'PILE') ? 'font-medium text-amber-800' : ''}`}>{anchoringStatusLabel(t, anchoring.lines, language)}</span>
+          <span className={`text-right ${anchoring.lines.some((l) => l.status !== 'OK') || anchoring.piles.some((x) => x.kind === 'guide') ? 'font-medium text-amber-800' : ''}`}>{anchoringStatusLabel(t, anchoring, language)}</span>
         </div>
         <div className="flex justify-between" data-testid="worst-anchor-fos">
           <span className="text-slate-600">{t('mooring.worstAnchor')}</span>
