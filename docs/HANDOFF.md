@@ -18,7 +18,7 @@ mainista uuteen haaraan.
 ## Työtavat (CLAUDE.md + omat toiveeni)
 - Yksi vaihe kerrallaan; committaa ja pushaa, kun `npx tsc --noEmit`, `npx vitest run` ja
   tarvittaessa `npm run build && node e2e/smoke.cjs` menevät läpi.
-- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D81, I134, U44**).
+- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D82, I134, U44**).
 - Yksiköt: pituudet m 1 desimaalilla, pinta-alat m² ja lukumäärät kokonaislukuina. Poikkeus
   (vahvistettu, D54): aallonkorkeudet 2 desimaalilla.
 - Älä koskaan väitä teknistä tai turvallisuusvaatimustenmukaisuutta (RIL 201-3-2013, AS 3962).
@@ -208,6 +208,13 @@ lisäleveys pituuden mukaan, sisääntulon viesti korjattu ("greater"), aallonmu
 2020-kohtanumerot, paneelin huomautus (2020 on standardi, ei ohje; ei suomalainen vaatimus). DBW:n
 36 tuuman huomautus poistui. Tekemättä: Hmax-huomautus, sisäväylät erikseen, kylkipaikkojen 0,2L,
 välipaalut tuplapaikoissa, esteettömyys. Seuraavaksi backlog B2 (jäätiedot; Väylävirasto 86/2023).
+
+## Jäätiedot ilman mitoitusta (2026-12-20, D81, backlog B2)
+Jään paksuus ankkurointiparametreissa (oletus 0 = ei annettu). Paksuuden kanssa ankkurointi varoittaa
+`ICE_DATA`: P = h² MN paalua kohden, terminen jäänpaine siltojen perustuksiin 50–100 kN/m vertailuna
+(× pisin ponttoni), tuulen puskema jää 1 kN/m / km, ponttonien käyttäytyminen (Väylävirasto 86/2023
+3.1, 4.2, 4.3, 4.5, 5.2). Ilman paksuutta ja D17:n kanssa `ICE_THICKNESS_NOT_GIVEN` vertailupaksuuksin.
+Mitään ei viedä mitoitukseen. KEHITYSOHJEen trendisivu on 15, ei 16. Julkaisun PDF ei ole repossa.
 
 ## Käsin suunnittelu, vaihe 1 (2026-12-13, D73)
 "New manual alternative" luo tyhjän vaihtoehdon (M1, M2 …), johon laiturit piirretään. Piirrossa

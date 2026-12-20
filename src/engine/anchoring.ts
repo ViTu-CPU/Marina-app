@@ -29,6 +29,7 @@
  */
 import { blockPlanSizeM, chooseBlock, groupThousands, installParams, pileProduct, usableBlocks } from './anchorChoice';
 import { unitPriceVat0, type AnchorKind, type PriceList, type Product } from './catalog';
+import { iceIssues } from './ice';
 import { breakwaterJoints, breakwaterProductOf, breakwatersOf } from './breakwater';
 import { add, distance, distancePointToPolyline, dot, pointInRing, scale, segmentIntersectionParam, sub } from './geometry';
 import type { BoatClass, Finger, Issue, Layout, Site, Vec2 } from './model';
@@ -137,6 +138,8 @@ export interface AnchoringParams {
   iceLineLoad: number;
   /** D64: the pontoons stay in the water over winter (D17): a warning. */
   winterInWater: boolean;
+  /** D81: ice thickness, m (0 = not given): the ice data of Väylävirasto 86/2023, reported only. */
+  iceThickness: number;
   /** D64: factor on the load of each leg for uneven sharing (no source; default 1). */
   unevenFactor: number;
   /** Pontoon freeboard used for its wind area when the product gives none, m (spec 2.1: 0.5). */
@@ -260,6 +263,7 @@ export const DEFAULT_ANCHORING: AnchoringParams = {
   extraStatic: 0,
   iceLineLoad: 0,
   winterInWater: true,
+  iceThickness: 0,
   unevenFactor: 1,
   pontoonFreeboard: 0.5,
   pontoonDraft: 0.5,
@@ -312,6 +316,7 @@ export const resetAnchoringFactors = (p: AnchoringParams): AnchoringParams => ({
   currentSpeed: p.currentSpeed,
   iceLineLoad: p.iceLineLoad,
   winterInWater: p.winterInWater,
+  iceThickness: p.iceThickness,
   buoySinkerMethod: p.buoySinkerMethod,
   buoyTable: p.buoyTable,
   buoyExposed: p.buoyExposed,
@@ -1844,5 +1849,11 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
       );
     }
   }
+  // D81 (B2): ice data of Väylävirasto 86/2023, reported only.
+  const longest = items.reduce<{ id: string; length: number } | null>((m, item) => {
+    const length = axisOf(item).length;
+    return !m || length > m.length + 1e-9 ? { id: item.id, length } : m;
+  }, null);
+  issues.push(...iceIssues({ thickness: p.iceThickness, winterInWater: p.winterInWater, longest, piles: guidePiles.length + piles.length }));
   return { lines, piles: [...guidePiles, ...piles], loads, issues };
 }

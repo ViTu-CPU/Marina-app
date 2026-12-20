@@ -429,6 +429,15 @@ describe('a main pier', () => {
   it('warnings: winter use (D17), boats outside Table 4.4, over 25 m, waves above the criteria', () => {
     expect(codes(r)).toContain('WINTER_IN_WATER');
     expect(codes(plan({ winterInWater: false }))).not.toContain('WINTER_IN_WATER');
+    // D81: without an ice thickness the D17 case asks for one; with one the ice data names the 30 m pier.
+    expect(codes(r)).toContain('ICE_THICKNESS_NOT_GIVEN');
+    expect(codes(plan({ winterInWater: false }))).not.toContain('ICE_THICKNESS_NOT_GIVEN');
+    const ice = plan({ iceThickness: 0.4 }).issues.filter((i) => i.code.startsWith('ICE_'));
+    expect(ice.map((i) => i.code)).toEqual(['ICE_DATA']);
+    expect(ice[0]!.message).toContain('h² MN = 160 kN');
+    expect(ice[0]!.message).toContain('1500–3000 kN along the longest pontoon (P1, 30.0 m)');
+    expect(plan({ iceThickness: 0.4, anchorSystem: 'piles' }).issues.find((i) => i.code === 'ICE_DATA')!.message).toMatch(/the plan has \d+ piles/);
+    expect(DEFAULT_ANCHORING.iceThickness).toBe(0);
     const small = { ...boat, length: 6 };
     expect(codes(plan({}, { classes: [small] }))).toContain('VESSEL_OUTSIDE_TABLE_4_4');
     expect(codes(plan({}, { classes: [{ ...boat, length: 30 }] }))).toContain('VESSEL_OVER_25M_TODO');

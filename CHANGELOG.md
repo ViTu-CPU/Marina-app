@@ -3,6 +3,16 @@
 Notable changes to Marina Layout Planner. Decisions and assumptions behind each change are in
 [docs/DECISIONS.md](docs/DECISIONS.md); earlier changes are in the git history and in DECISIONS.
 
+## 2026-12-20 — Ice data, reported only (D81)
+
+### Added
+- Ice thickness in the anchoring parameters. With a thickness the anchoring plan shows orders of
+  magnitude from Väylävirasto 86/2023: vertical ice load on a pile P = h² MN, thermal ice pressure on
+  bridge foundations 50–100 kN/m for comparison, wind-driven ice about 1 kN/m per km of open water, and
+  how ice acts on floating pontoons. Nothing of it enters the sizing.
+- With the pontoons in the water over winter and no thickness, the plan asks for one and gives
+  reference thicknesses (FMI 2022/23, Väylävirasto 86/2023).
+
 ## 2026-12-18 — AS 3962 checks on the 2020 edition (D80)
 
 ### Changed

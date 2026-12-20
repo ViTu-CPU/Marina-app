@@ -582,6 +582,8 @@ function anchoring(v: unknown): AnchoringParams {
     extraStatic: pick('extraStatic'),
     iceLineLoad: pick('iceLineLoad'),
     winterInWater: o.winterInWater === undefined ? d.winterInWater : bool(o.winterInWater, 'anchoring.winterInWater'),
+    // D81: missing in older files: 0 (not given).
+    iceThickness: pick('iceThickness'),
     unevenFactor: pick('unevenFactor'),
     pontoonFreeboard: pick('pontoonFreeboard'),
     pontoonDraft: pick('pontoonDraft'),
@@ -629,6 +631,7 @@ function anchoring(v: unknown): AnchoringParams {
   if (!(result.waveLoadFullHs >= 0)) fail('anchoring.waveLoadFullHs must not be negative');
   if (!(result.minAnchorClearance >= 0)) fail('anchoring.minAnchorClearance must not be negative');
   if (!(result.minChainDiameter >= 0)) fail('anchoring.minChainDiameter must not be negative');
+  if (!(result.iceThickness >= 0)) fail('anchoring.iceThickness must not be negative');
   if (!(result.unevenFactor >= 1)) fail('anchoring.unevenFactor must be at least 1');
   if (!(result.chainSafetyFactor >= 1) || !(result.slidingSafetyFactor >= 1)) fail('anchoring factors of safety must be at least 1');
   if (result.tipAnchorMinLength < 0) fail('anchoring.tipAnchorMinLength must not be negative');

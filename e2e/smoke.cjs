@@ -398,6 +398,14 @@ async function waitForServer() {
       assert.ok(kg(await sinker()) >= kg(byTable), 'exposed: no lighter sinkers');
       assert.ok(await page.getByTestId('anchoring-issues').getByText(/one row up for an exposed harbour/).first().isVisible());
       await page.getByLabel('Exposed harbour (one size up)').uncheck();
+      // D81: pontoons in the water over winter without an ice thickness ask for one; with 0.4 m the ice data
+      // of Väylävirasto 86/2023 (P = h² MN = 160 kN) is shown.
+      assert.ok(await page.getByTestId('anchoring-issues').getByText(/give the ice thickness to see the ice data of Väylävirasto 86\/2023/).first().isVisible());
+      await page.getByLabel('Ice thickness, reported only (m)').fill('0.4');
+      await page.getByLabel('Ice thickness, reported only (m)').press('Tab');
+      await page.waitForFunction(() => window.__marina.getState().project.anchoring.iceThickness === 0.4);
+      assert.ok(await page.getByTestId('anchoring-issues').getByText(/Ice 0\.4 m thick: .*h² MN = 160 kN/).first().isVisible());
+      await page.evaluate(() => window.__marina.getState().setAnchoring({ iceThickness: 0 }));
       await page.getByText('Anchoring parameters', { exact: true }).click();
       await page.getByRole('combobox', { name: 'Berth type', exact: true }).first().selectOption('finger');
       await page.getByRole('tab', { name: 'Alternatives', exact: true }).click();

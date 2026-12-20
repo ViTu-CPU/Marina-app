@@ -381,6 +381,8 @@ export function AnchoringSection() {
         {t('anchoring.winterInWater')}
         <input type="checkbox" checked={winter} onChange={(e) => state().setAnchoring({ winterInWater: e.target.checked })} />
       </label>
+      <AnchoringField name="iceThickness" min={0} max={3} step={0.1} />
+      <p className="text-xs text-slate-500">{t('anchoring.iceThicknessHint')}</p>
       <AnchoringField name="unevenFactor" min={1} max={3} step={0.05} />
       <AnchoringField name="lineSpacing" min={1} max={100} step={1} />
       <AnchoringField name="splayAngle" min={0} max={MAX_SPLAY_ANGLE} step={5} />

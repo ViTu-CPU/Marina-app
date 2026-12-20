@@ -708,6 +708,9 @@ export const fi: Partial<Record<StringKey, string>> = {
   'anchoring.extraStatic': 'Lisä staattinen kuorma / ponttoni (kN)',
   'anchoring.iceLineLoad': 'Jään viivakuorma, vain raportoidaan (kN/m)',
   'anchoring.winterInWater': 'Ponttonit vedessä talven yli',
+  'anchoring.iceThickness': 'Jään paksuus, vain raportoidaan (m)',
+  'anchoring.iceThicknessHint':
+    'Väylävirasto 86/2023:n jäätiedot, ei mitoitusta. Vertailuksi: Suomenlahden kiintojää 0,1–0,4 m leutona talvena 2022/23 (Ilmatieteen laitos); Lounaissaaristossa 0,6 m kerran 50 vuodessa (Väylävirasto 86/2023). Arvio: h ≈ 2–3 cm × √(pakkasmäärä, °C·vrk) (julkaisun kaava 1).',
   'anchoring.unevenFactor': 'Epätasaisen jaon kerroin',
   'anchoring.slopeDeg': 'Pohjan kaltevuus vedon suuntaan (°)',
   'anchoring.capacityFactor': 'Ankkurin kapasiteettikerroin',

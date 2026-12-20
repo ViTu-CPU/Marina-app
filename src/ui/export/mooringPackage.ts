@@ -57,7 +57,7 @@ export function mooringPackage(project: Project, layout: Layout, anchoring: Anch
       fetches_m: project.waves.sectors.map((s, k) => ({ sector: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][k], fetch_m: s.fetch, depth_m: s.depth })).filter((s) => s.fetch_m > 0),
     },
     current_ms: a.currentSpeed,
-    ice: { iceLineLoad_kNm: a.iceLineLoad, winterInWater: a.winterInWater, note: 'ice loads are not designed by the tool' },
+    ice: { iceLineLoad_kNm: a.iceLineLoad, iceThickness_m: a.iceThickness, winterInWater: a.winterInWater, note: 'ice loads are not designed by the tool' },
     seabed: { type: a.seabed, slope_deg: a.slopeDeg, cohesive: a.cohesive },
     pontoons,
     loads_kN: anchoring.loads.map((l) => ({ pontoon: l.id, q_kPa: r2(l.q * 1000) / 1000, cases: l.cases.map((c) => ({ case: c.id, wind: r2(c.wind), current: r2(c.current), wave: r2(c.wave), uls: r2(c.F_uls) })), ice: l.ice, passedToAttachedPiers: l.transfers.map((x) => ({ case: x.case, pier: x.to, pierCase: x.toCase, kN: r2(x.kN) })) })),

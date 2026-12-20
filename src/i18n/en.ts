@@ -706,6 +706,9 @@ export const en = {
   'anchoring.extraStatic': 'Extra static load per pontoon (kN)',
   'anchoring.iceLineLoad': 'Ice line load, reported only (kN/m)',
   'anchoring.winterInWater': 'Pontoons in the water over winter',
+  'anchoring.iceThickness': 'Ice thickness, reported only (m)',
+  'anchoring.iceThicknessHint':
+    'Ice data of Väylävirasto 86/2023, not designed. For scale: fast ice of the Gulf of Finland 0.1–0.4 m in the mild winter 2022/23 (FMI); 0.6 m once in 50 years in the Southwest archipelago (Väylävirasto 86/2023). Estimate: h ≈ 2–3 cm × √(degree-days of frost) (report, eq. 1).',
   'anchoring.unevenFactor': 'Uneven sharing factor',
   'anchoring.slopeDeg': 'Seabed slope towards the pull (°)',
   'anchoring.capacityFactor': 'Anchor capacity factor',

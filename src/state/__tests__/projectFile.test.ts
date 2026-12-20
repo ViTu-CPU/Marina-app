@@ -424,6 +424,14 @@ describe('project file (SPEC §2: JSON export/import)', () => {
     expect(parseProject(fileWith((p) => ((p.anchoring as Record<string, unknown>).tipAnchorMinLength = -1))).ok).toBe(false);
   });
 
+  it('ice thickness (D81): files from before it open with 0 (not given); kept; must not be negative', () => {
+    const old = parseProject(fileWith((p) => delete (p.anchoring as Record<string, unknown>).iceThickness));
+    expect(old.ok && old.project.anchoring.iceThickness).toBe(0);
+    const kept = parseProject(fileWith((p) => ((p.anchoring as Record<string, unknown>).iceThickness = 0.4)));
+    expect(kept.ok && kept.project.anchoring.iceThickness).toBe(0.4);
+    expect(parseProject(fileWith((p) => ((p.anchoring as Record<string, unknown>).iceThickness = -0.1))).ok).toBe(false);
+  });
+
   it('files from before splayed chains open with the default splay angle; it must lie in 0–80° (D25, I61)', () => {
     const parsed = parseProject(fileWith((p) => delete (p.anchoring as Record<string, unknown>).splayAngle));
     expect(parsed.ok && parsed.project.anchoring.splayAngle).toBe(45);

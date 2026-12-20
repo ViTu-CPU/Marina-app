@@ -76,6 +76,7 @@ const ANCHORING: (keyof AnchoringParams)[] = [
   'pontoonDraft',
   'extraStatic',
   'iceLineLoad',
+  'iceThickness',
   'unevenFactor',
   'slopeDeg',
   'capacityFactor',
