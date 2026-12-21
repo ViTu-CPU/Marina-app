@@ -15,7 +15,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parsePriceListFile } from '../../catalog/priceList';
-import { anchoringPlan, DEFAULT_ANCHORING, type AnchoringParams } from '../anchoring';
+import { anchoringPlan, DEFAULT_ANCHORING, type AnchoringInput, type AnchoringParams } from '../anchoring';
 import type { PriceList } from '../catalog';
 import type { MainPier, Site } from '../model';
 
@@ -32,7 +32,7 @@ const site: Site = {
   obstacles: [],
   zones: [],
 };
-const plan = (over: Partial<AnchoringParams> = {}) =>
+const plan = (over: Partial<AnchoringParams> = {}, waves?: AnchoringInput['waves']) =>
   anchoringPlan({
     layout: { piers: [pier], berths: [] },
     site,
@@ -42,6 +42,7 @@ const plan = (over: Partial<AnchoringParams> = {}) =>
     vatPct: 25.5,
     pierFreeboard: 0.56,
     moduleLengths: [19.9, 16.05, 12.2],
+    ...(waves ? { waves } : {}),
   });
 
 const seabedLines = (p: ReturnType<typeof plan>) => p.lines.filter((l) => l.fixing === 'seabed');
@@ -103,6 +104,18 @@ describe('reference drawing, Iisalmi (I102, D64, D72, D76)', () => {
     expect(seabedLines(wind).every((l) => l.status === 'OK')).toBe(true);
     expect(wind.issues.find((i) => i.code === 'ANCHORS_TOO_CLOSE')!.message).toMatch(/^\d+ pairs of concrete anchors lie closer than 2\.0 m to each other, concrete to concrete \(closest P1-A\d+ and P1-A\d+: [\d.]+ m;/);
     expect(plan({ waveMin: 0, minAnchorClearance: 0 }).issues.map((i) => i.code)).not.toContain('ANCHORS_TOO_CLOSE');
+  });
+
+  it('D84: with a complete screening of small waves (50-year Hm0 0.25 m) the drawing’s 20 chains hold', () => {
+    // No wave load on the anchoring up to 0.3 m (UFC 4-152-07 6-3.4.7.2); the defaults otherwise
+    // (22 m/s, medium clay μ 0.3, factor of safety 1.5, friction only): 20 anchors of about 4.1 t,
+    // 1.3 × the drawing's 3 200 kg. The friction-only capacity is the remaining difference.
+    const calm = plan({}, { exceeding: [], hs50: 0.25, complete: true });
+    expect(seabedLines(calm)).toHaveLength(20);
+    expect(seabedLines(calm).every((l) => l.status === 'OK' && l.anchorCount === 1)).toBe(true);
+    expect(totalMass(calm) / DRAWING_KG).toBeGreaterThan(1.2);
+    expect(totalMass(calm) / DRAWING_KG).toBeLessThan(1.4);
+    expect(calm.issues.map((i) => i.code)).not.toContain('WAVE_MIN_BELOW_AS3962');
   });
 
   it('only a documented capacity factor or a wave analysis brings them down', () => {

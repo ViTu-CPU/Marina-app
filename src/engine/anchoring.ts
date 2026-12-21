@@ -125,6 +125,18 @@ export interface AnchoringParams {
    */
   waveLoadFullHs: number;
   /**
+   * D84: the wave line load of the anchoring. 'screening' (default): from a complete wave screening's
+   * largest 50-year Hm0, none at or below `waveLoadZeroHs`, rising linearly to `waveMin` at
+   * `waveLoadFullHs` and in proportion above; without a complete screening as 'minimum'. 'minimum': the
+   * AS 3962:2020 4.8.2.3 structural minimum `waveMin` on every pontoon whatever the waves (D76).
+   */
+  anchorWaveLoad: AnchorWaveLoad;
+  /**
+   * D84: the 50-year Hm0 at or below which the anchoring takes no wave load, m (0.30 m: 1 ft, UFC
+   * 4-152-07 6-3.4.7.2, read as Hs per 6-3.4.7.1: an interpretation).
+   */
+  waveLoadZeroHs: number;
+  /**
    * D76: smallest clear distance between two concrete anchors on the seabed, concrete to concrete, m
    * (owner: 2 m). Tandem anchors are set this far apart along their chain; added stations and tandem
    * anchors are not used where they would bring anchors closer.
@@ -211,6 +223,24 @@ export interface AnchoringParams {
   steelDensity: number;
 }
 
+/** D84: where the anchoring's wave line load comes from. */
+export type AnchorWaveLoad = 'screening' | 'minimum';
+export const ANCHOR_WAVE_LOADS: readonly AnchorWaveLoad[] = ['screening', 'minimum'];
+
+/** D84: Hm0 above which UFC 4-159-03 Table 3-10 asks for special (dynamic) analysis: 1.5 ft for small craft, m. */
+export const WAVE_SPECIAL_ANALYSIS_HS = 0.46;
+
+/**
+ * D84: the anchoring's wave line load from the screening's largest 50-year Hm0 `hs`, kN/m: 0 up to
+ * `zeroHs`, linear to `full` (kN/m) at `fullHs` (an assumption), `full × hs / fullHs` above (D76).
+ */
+export function screeningWaveLoad(hs: number, full: number, zeroHs: number, fullHs: number): number {
+  if (!(hs > zeroHs + 1e-9)) return 0;
+  if (!(fullHs > zeroHs + 1e-9)) return fullHs > 0 ? (full * Math.max(hs, fullHs)) / fullHs : full;
+  if (hs < fullHs) return (full * (hs - zeroHs)) / (fullHs - zeroHs);
+  return (full * hs) / fullHs;
+}
+
 /** NAVFAC DM-7.02 lower ends (spec 5.2). */
 export const DEFAULT_FRICTION: Record<FrictionSeabed, number> = {
   rock: SEABED_FRICTION.rock.mu!,
@@ -235,6 +265,7 @@ export const DEFAULT_FRICTION: Record<FrictionSeabed, number> = {
  *  - maxAnchorMass 5 000 kg: the owner's limit (D64); maxAnchorsPerLine 2, the second only as a last
  *    resort (owner, D75); minChainDiameter 20 mm (owner, D75); anchorSystem 'chain' (owner, D75);
  *    waveLoadFullHs 0.6 m (AS 3962:2020 Table 4.2, D75, D76); minAnchorClearance 2 m (owner, D76).
+ *  - anchorWaveLoad 'screening', waveLoadZeroHs 0.3 m (D84: UFC 4-152-07 6-3.4.7.2, UFC 4-159-03 Table 3-9).
  *  - seabed mediumClay (μ 0.30), as the earlier clay default of 0.3.
  *  - splayAngle 45° (D25), tipAnchorMinLength 10 m (D30), fingerPileMinLength 12 m (D31),
  *    lineSpacing 12 m (assumption), stern buoys after Båtunionen (D37).
@@ -258,6 +289,8 @@ export const DEFAULT_ANCHORING: AnchoringParams = {
   waveLineLoad: 0,
   waveMin: 2,
   waveLoadFullHs: 0.6,
+  anchorWaveLoad: 'screening',
+  waveLoadZeroHs: 0.3,
   minAnchorClearance: 2,
   currentSpeed: 0,
   extraStatic: 0,
@@ -659,9 +692,10 @@ export interface AnchoringInput {
   gangwayReach?: number;
   /**
    * D45: the sectors of the wave screening whose waves exceed its criteria (names, e.g. 'E'); D75: the
-   * largest 50-year Hm0 of the screening, m (null or missing = no complete screening).
+   * largest 50-year Hm0 of the screening, m (null or missing = none); D84: `complete` = every direction
+   * with a fetch has a 50-year estimate (missing = false).
    */
-  waves?: { exceeding: readonly string[]; hs50?: number | null };
+  waves?: { exceeding: readonly string[]; hs50?: number | null; complete?: boolean };
 }
 
 /** D64: seabed anchor lines (stern buoys included) by anchor: concrete anchors that hold, pile anchors. */
@@ -880,17 +914,51 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
   };
   // D76: AS 3962:2020 4.8.2.3: "all floating elements of a marina shall be designed for a minimum
   // horizontal force of 2 kN/m for the wave criteria given in Table 4.2" (50-year head seas below 0.6 m).
-  // The minimum is never lowered from the screening; where the screening's largest 50-year wave is above
-  // the criteria, it grows in proportion to the wave height (first-order wave force ∝ H: assumption).
+  // D84: that is a design force for the floating elements; for the anchoring (anchorWaveLoad
+  // 'screening') a complete screening sets the wave load instead: none up to waveLoadZeroHs (UFC 4-152-07
+  // 6-3.4.7.2: waves of 1 ft or less are generally not significant; UFC 4-159-03 Table 3-9: waves
+  // neglected in quasi-static mooring design), linear to waveMin at waveLoadFullHs (assumption), in
+  // proportion above (D76). Without a complete screening, and with 'minimum', the D76 rule: waveMin on
+  // every pontoon, raised in proportion above waveLoadFullHs.
   // A waveMin below 2 kN/m is a more specific analysis entered by the user and is used as given.
   const hs50 = input.waves?.hs50 ?? null;
-  const scaled = p.waveLoadFullHs > 0 && hs50 !== null && hs50 > p.waveLoadFullHs + 1e-9 && p.waveMin >= 2 - 1e-9;
-  const waveMinUsed = scaled ? (p.waveMin * hs50!) / p.waveLoadFullHs : p.waveMin;
-  const loadOpts = { leewardFactor: p.leewardFactor, waveMin: waveMinUsed };
-  if (scaled) {
+  const userAnalysis = p.waveMin < 2 - 1e-9;
+  const fromScreening = !userAnalysis && p.anchorWaveLoad !== 'minimum' && input.waves?.complete === true && hs50 !== null;
+  const scaled = !fromScreening && p.waveLoadFullHs > 0 && hs50 !== null && hs50 > p.waveLoadFullHs + 1e-9 && !userAnalysis;
+  const waveMinUsed = fromScreening
+    ? screeningWaveLoad(hs50!, p.waveMin, p.waveLoadZeroHs, p.waveLoadFullHs)
+    : scaled
+      ? (p.waveMin * hs50!) / p.waveLoadFullHs
+      : p.waveMin;
+  const loadOpts = { leewardFactor: p.leewardFactor, waveMin: waveMinUsed, ...(fromScreening ? { waveMinFromScreening: true } : {}) };
+  const f2 = (x: number) => x.toFixed(2);
+  if (fromScreening) {
+    const how =
+      hs50! <= p.waveLoadZeroHs + 1e-9
+        ? `at most ${f2(p.waveLoadZeroHs)} m: no wave load on the anchoring (UFC 4-152-07 6-3.4.7.2: waves of 1 ft or less are generally not significant; UFC 4-159-03 Table 3-9: waves neglected in quasi-static mooring design)`
+        : hs50! < p.waveLoadFullHs - 1e-9
+          ? `between ${f2(p.waveLoadZeroHs)} m (no wave load, UFC 4-152-07 6-3.4.7.2) and ${f2(p.waveLoadFullHs)} m (${p.waveMin.toFixed(1)} kN/m, AS 3962:2020 Table 4.2): ${p.waveMin.toFixed(1)} kN/m × (${f2(hs50!)} − ${f2(p.waveLoadZeroHs)}) / (${f2(p.waveLoadFullHs)} − ${f2(p.waveLoadZeroHs)}), linear (D84, an assumption)`
+          : `at or above ${f2(p.waveLoadFullHs)} m of AS 3962:2020 Table 4.2: ${p.waveMin.toFixed(1)} kN/m × ${f2(hs50!)} / ${f2(p.waveLoadFullHs)}, in proportion to the wave height (D76, an assumption)`;
+    warn(
+      'WAVE_LOAD_FROM_SCREENING',
+      `Wave line load on the anchoring ${f2(waveMinUsed)} kN/m from the wave screening: largest 50-year Hm0 ${f2(hs50!)} m, ${how}. The 2 kN/m of AS 3962:2020 4.8.2.3 still applies to the pontoons and their connections; the static wave load here is not a dynamic analysis (mean drift and wave-frequency forces) and a wave analysis should set it.`
+    );
+    if (hs50! > WAVE_SPECIAL_ANALYSIS_HS + 1e-9) {
+      warn(
+        'WAVE_DYNAMIC_ANALYSIS',
+        `The largest 50-year Hm0 of the screening is ${f2(hs50!)} m, above the 0.46 m (1.5 ft) for small craft at which UFC 4-159-03 Table 3-10 asks for special analysis; it recommends dynamic analyses where waves are important (Table 3-9). The static wave load of this plan is an estimate only.`,
+      );
+    }
+  } else if (scaled) {
     warn(
       'WAVE_LOAD_FROM_SCREENING',
       `Wave line load at least ${waveMinUsed.toFixed(2)} kN/m: ${p.waveMin.toFixed(1)} kN/m × ${hs50!.toFixed(2)} m / ${p.waveLoadFullHs.toFixed(2)} m. The screening's largest 50-year wave is above the ${p.waveLoadFullHs.toFixed(2)} m of AS 3962:2020 Table 4.2, for which the 2 kN/m minimum is given; the minimum is raised in proportion to the wave height (D76, an assumption). A wave analysis should set the wave load.`,
+    );
+  }
+  if (!fromScreening && !userAnalysis && p.anchorWaveLoad !== 'minimum') {
+    warn(
+      'WAVE_LOAD_MINIMUM_USED',
+      `The anchoring takes the minimum wave line load of ${waveMinUsed.toFixed(2)} kN/m on every pontoon (AS 3962:2020 4.8.2.3, a design force for the floating elements) because the wave screening is not complete: enter the fetches and winds of every open direction (Waves) to set the anchoring's wave load from the site's waves (D84).`
     );
   }
   const q = windPressure(p.windSpeed);

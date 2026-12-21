@@ -23,6 +23,7 @@ import {
   resetAnchoringFactors,
   SOFT_CLAY_NOTE,
   tributaryLengths,
+  screeningWaveLoad,
   type AnchoringInput,
   type AnchoringParams,
 } from '../anchoring';
@@ -389,6 +390,47 @@ describe('a main pier', () => {
     const ids = new Set(thick.lines.filter((l) => l.fixing === 'seabed').map((l) => l.chainId));
     expect([...ids]).toEqual(['c22']);
     expect(new Set(seabed.map((l) => l.chainId)).has('c22')).toBe(false);
+  });
+
+  it('D84: a complete screening sets the anchoring’s wave load: none up to 0.3 m, linear to 2 kN/m at 0.6 m, in proportion above', () => {
+    const perp = (r: ReturnType<typeof plan>) => r.loads[0]!.cases.find((c) => c.id === 'perp+')!.wave;
+    const at = (hs50: number, over: Partial<AnchoringParams> = {}, complete = true) => plan({ waveMin: 2, ...over }, { waves: { exceeding: [], hs50, complete } });
+    expect(perp(at(0.25))).toBe(0);
+    expect(perp(at(0.3))).toBe(0);
+    expect(perp(at(0.45))).toBeCloseTo(1 * 30, 9);
+    expect(perp(at(0.6))).toBeCloseTo(2 * 30, 9);
+    expect(perp(at(0.9))).toBeCloseTo(3 * 30, 9);
+    // No AS 3962 minimum warning: the load is the screening's, not a value entered below 2 kN/m.
+    expect(codes(at(0.25))).toContain('WAVE_LOAD_FROM_SCREENING');
+    expect(codes(at(0.25))).not.toContain('WAVE_MIN_BELOW_AS3962');
+    expect(at(0.25).issues.find((i) => i.code === 'WAVE_LOAD_FROM_SCREENING')!.message).toBe(
+      'Wave line load on the anchoring 0.00 kN/m from the wave screening: largest 50-year Hm0 0.25 m, at most 0.30 m: no wave load on the anchoring (UFC 4-152-07 6-3.4.7.2: waves of 1 ft or less are generally not significant; UFC 4-159-03 Table 3-9: waves neglected in quasi-static mooring design). The 2 kN/m of AS 3962:2020 4.8.2.3 still applies to the pontoons and their connections; the static wave load here is not a dynamic analysis (mean drift and wave-frequency forces) and a wave analysis should set it.',
+    );
+    expect(at(0.45).issues.find((i) => i.code === 'WAVE_LOAD_FROM_SCREENING')!.message).toContain('2.0 kN/m × (0.45 − 0.30) / (0.60 − 0.30), linear (D84, an assumption)');
+    // UFC 4-159-03 Table 3-10: special analysis above 0.46 m for small craft.
+    expect(codes(at(0.45))).not.toContain('WAVE_DYNAMIC_ANALYSIS');
+    expect(codes(at(0.5))).toContain('WAVE_DYNAMIC_ANALYSIS');
+    // 'minimum' keeps D76; an incomplete screening falls back to it, with a note.
+    expect(perp(at(0.25, { anchorWaveLoad: 'minimum' }))).toBeCloseTo(2 * 30, 9);
+    expect(codes(at(0.25, { anchorWaveLoad: 'minimum' }))).not.toContain('WAVE_LOAD_MINIMUM_USED');
+    expect(perp(at(0.25, {}, false))).toBeCloseTo(2 * 30, 9);
+    expect(codes(at(0.25, {}, false))).toContain('WAVE_LOAD_MINIMUM_USED');
+    expect(codes(plan({ waveMin: 2 }))).toContain('WAVE_LOAD_MINIMUM_USED');
+    // A minimum entered below 2 kN/m is a wave analysis: used as given; a wave analysis' line load counts.
+    expect(perp(at(0.25, { waveMin: 0.5 }))).toBeCloseTo(0.5 * 30, 9);
+    expect(perp(at(0.25, { waveLineLoad: 1.2 }))).toBeCloseTo(1.2 * 30, 9);
+    // Another zero point.
+    expect(perp(at(0.25, { waveLoadZeroHs: 0.15 }))).toBeCloseTo(((2 * 0.1) / 0.45) * 30, 9);
+  });
+
+  it('D84: screeningWaveLoad', () => {
+    expect(screeningWaveLoad(0.3, 2, 0.3, 0.6)).toBe(0);
+    expect(screeningWaveLoad(0.4, 2, 0.3, 0.6)).toBeCloseTo(2 / 3, 12);
+    expect(screeningWaveLoad(1.2, 2, 0.3, 0.6)).toBeCloseTo(4, 12);
+    // Zero point at or above the full one: none up to it, then the D76 proportion (at least the minimum).
+    expect(screeningWaveLoad(0.5, 2, 0.6, 0.6)).toBe(0);
+    expect(screeningWaveLoad(0.7, 2, 0.6, 0.6)).toBeCloseTo((2 * 0.7) / 0.6, 12);
+    expect(screeningWaveLoad(0.7, 2, 0.3, 0)).toBe(2);
   });
 
   it('the wave minimum is never below 2 kN/m and grows with the screening’s 50-year wave above 0.6 m (AS 3962:2020 4.8.2.3, D76)', () => {

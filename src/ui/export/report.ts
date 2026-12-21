@@ -71,6 +71,8 @@ const ANCHORING: (keyof AnchoringParams)[] = [
   'leewardFactor',
   'waveLineLoad',
   'waveMin',
+  'waveLoadFullHs',
+  'waveLoadZeroHs',
   'currentSpeed',
   'pontoonDraft',
   'extraStatic',

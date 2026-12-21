@@ -99,6 +99,27 @@ describe('project file (SPEC §2: JSON export/import)', () => {
     expect(parsed.ok && parsed.project.params.shoreOffset).toBe(0);
   });
 
+  it('D84: the anchoring wave load mode and its zero point; older files take the screening and 0.3 m', () => {
+    const older = parseProject(
+      fileWith((p) => {
+        const a = p.anchoring as Record<string, unknown>;
+        delete a.anchorWaveLoad;
+        delete a.waveLoadZeroHs;
+      }),
+    );
+    expect(older.ok && older.project.anchoring).toMatchObject({ anchorWaveLoad: 'screening', waveLoadZeroHs: 0.3 });
+    const kept = parseProject(
+      fileWith((p) => {
+        const a = p.anchoring as Record<string, unknown>;
+        a.anchorWaveLoad = 'minimum';
+        a.waveLoadZeroHs = 0.2;
+      }),
+    );
+    expect(kept.ok && kept.project.anchoring).toMatchObject({ anchorWaveLoad: 'minimum', waveLoadZeroHs: 0.2 });
+    expect(parseProject(fileWith((p) => ((p.anchoring as Record<string, unknown>).anchorWaveLoad = 'none'))).ok).toBe(false);
+    expect(parseProject(fileWith((p) => ((p.anchoring as Record<string, unknown>).waveLoadZeroHs = -1))).ok).toBe(false);
+  });
+
   it('files from before D64 open with the new defaults; their seabed is mapped; other stored values are kept (I57)', () => {
     const parsed = parseProject(
       fileWith((p) => {

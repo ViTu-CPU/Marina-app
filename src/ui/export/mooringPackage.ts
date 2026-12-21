@@ -54,6 +54,9 @@ export function mooringPackage(project: Project, layout: Layout, anchoring: Anch
     waves: {
       waveLineLoad_kNm: a.waveLineLoad,
       minimumWaveLineLoad_kNm: a.waveMin,
+      anchoringWaveLoad: a.anchorWaveLoad === 'screening' ? 'from the wave screening (D84): 0 up to the zero Hs, linear to the minimum at the full Hs, in proportion above; the minimum without a complete screening' : 'the minimum on every pontoon (AS 3962:2020 4.8.2.3, D76)',
+      waveLoadZeroHs_m: a.waveLoadZeroHs,
+      waveLoadFullHs_m: a.waveLoadFullHs,
       fetches_m: project.waves.sectors.map((s, k) => ({ sector: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][k], fetch_m: s.fetch, depth_m: s.depth })).filter((s) => s.fetch_m > 0),
     },
     current_ms: a.currentSpeed,

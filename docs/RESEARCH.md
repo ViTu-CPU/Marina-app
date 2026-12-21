@@ -1221,3 +1221,45 @@ date 14.11.2014), read for the breakwater proposal (DECISIONS D48):
   every 25 m and a life ring within 50 m appeared only in a search excerpt; the document was not read and
   is not used. pargas.fi and doria.fi did not answer from this environment (DNS).
 
+## 16. Wave load on the anchoring of floating pontoons (read 2026-12-21, DECISIONS D84)
+
+Question (owner, 2026-12-21): why does the plan ask for pile anchors where chains and concrete anchors
+are used in practice, and is the wave load of a floating pontoon the same as on a quay wall? Findings:
+
+- **AS 3962:2020** (owner's PDF, not kept in the repo, D42). 4.8.2.3: *"In the absence of more specific
+  analysis, all floating elements of a marina shall be designed for a minimum horizontal force of 2 kN/m
+  for the wave criteria given in Table 4.2. The longitudinal strength of floating structures due to wave
+  action shall also be checked."* 4.8.2.4: *"Wave loads are cyclic, with the drag component being out of
+  phase with the inertial component. In addition, both these loads change direction throughout the
+  passage of the wave."* 4.11: *"Floating structures should be designed to include the effect of the
+  elasticity in the anchorage system."* Read: the 2 kN/m is a design force for the floating elements; the
+  standard does not say it is a static load that the anchors take on every pontoon at the same time.
+- **UFC 4-159-03** *Design: Moorings* (12 March 2020, www.wbdg.org/FFC/DOD/UFC/ufc_4_159_03_2020.pdf),
+  ship moorings, used here by analogy. Table 3-9 *Quasi-Static Design Notes*: *"Waves: Neglected. If waves
+  are believed to be important, then dynamic analyses are recommended."* Table 3-10 *Conditions Requiring
+  Special Analysis*: *"Wind waves > 1.5 ft (0.46 m) for small craft"*, *"Wind > 39 knots (20 m/s) for small craft"*.
+- **UFC 4-152-07** *Design: Small Craft Berthing Facilities* (14 July 2009, Change 1, 1 September 2012,
+  www.wbdg.org/FFC/DOD/UFC/ufc_4_152_07_2009_c1.pdf). 6-3.4.7.1: *"Structural designers often use the
+  maximum wave height to size members and connections, while the significant waveheight is used to
+  estimate floating dock motions and cyclic loads for fatigue analyses."* 6-3.4.7.2: *"Generally, when the
+  design wave height exceeds 1 foot, it could be a significant factor in design and a rational method
+  should be used to determine the wave forces"*. 6-3.4.8: *"Inadequate anchorage is probably the most
+  frequent cause of failure"*. 6-4.2.3.2: *"where the extreme wave exposure favors a more compliant
+  anchorage to reduce peak loads, anchor lines are often used"*. Which wave height 6-3.4.7.2 means is not
+  stated; D84 reads it as Hs (6-3.4.7.1: Hs for dock motions): an interpretation.
+- **Aliprantis, A. & Jarlgren, E. (2026)**, master's thesis, Chalmers (odr.chalmers.se; the owner's
+  upload is the same file, md5 b2cc5c99…), on SF Marina's anchoring: *"For typical sheltered pontoon
+  installations, the environmental load is often strongly influenced by wind acting on the projected area
+  above the water surface."* And, against neglecting waves: *"low expected wave heights do not mean that
+  wave loading can always be neglected. Wave loading is dynamic and may introduce both wave-frequency
+  loads and low-frequency drift effects, which can increase pontoon motion and line tension"* (Ma et al.
+  2019). Its anchor capacity model (Lin & Nakamura 1993, embedment about one third of the anchor height)
+  is not used yet: a separate decision.
+- **Measured in the tool** (defaults, Iisalmi reference I102: 100 m, the drawing 20 × 3.2 t): with 2 kN/m
+  the wave is about 80 % of the design load and the plan asks for 43 t per line; with no wave load the
+  20 lines need about 4.1 t (1.3 × the drawing). With a complete screening (D84): 50-year Hm0 0.25 m →
+  20 lines of about 4.1 t, all holding; 0.40 m (0.67 kN/m) → 40 lines, tandem, about 340 t; 0.60 m → as D76.
+  The remaining difference is the friction-only anchor capacity (spec), not the wave load.
+- Not found / not used: a sourced formula for the mean wave drift force on a pontoon (⅛ρgH²R² was not
+  checked against a source); a threshold between 0.3 and 0.6 m (the linear ramp of D84 is an assumption).
+

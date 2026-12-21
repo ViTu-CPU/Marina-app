@@ -11,6 +11,7 @@ import { mooringPackage } from './mooringPackage';
 import { buildReportHtml } from './report';
 import { groupNotes, notesList } from './reportSummary';
 import { esc } from './htmlDoc';
+import { screeningWaveLoad } from '../../engine/anchoring';
 import { parseProject, serializeProject } from '../../state/projectFile';
 import { createAppStore } from '../../state/store';
 import { anchoringPlanSvg, layoutPlanSvg, pierSpacings } from './planSvg';
@@ -167,12 +168,19 @@ describe('breakwaters in the cost model (D58, I106)', () => {
 
 describe('wave screening and the anchoring plan (D45, D64)', () => {
   it('the minimum wave line load acts on every pontoon; the screening warns where its waves exceed the criteria', () => {
-    expect(waveInput(project, layout)).toEqual({ exceeding: [], hs50: null });
+    expect(waveInput(project, layout)).toEqual({ exceeding: [], hs50: null, complete: false });
     const withFetch = { ...project, waves: { ...project.waves, wind1: 15, wind50: 22, sectors: project.waves.sectors.map((x, k) => ({ ...x, fetch: k === 2 ? 3000 : k === 4 ? 200 : 0 })) } };
     expect(waveInput(withFetch, layout).exceeding).toContain('E');
     const m = computeCostModel(withFetch, layout, parsed.priceList)!;
     expect(m.anchoring.issues.some((i) => i.code === 'WAVE_LOAD_ABOVE_CRITERIA')).toBe(true);
-    // 2 kN/m across every pier, with or without a fetch (spec §3.4).
+    // D84: every direction with a fetch has its 50-year wave: the screening sets the anchoring's wave load.
+    const wi = waveInput(withFetch, layout);
+    expect(wi.complete).toBe(true);
+    for (const l of m.anchoring.loads) {
+      const pier = layout.piers.find((p) => p.id === l.id)!;
+      expect(l.cases.find((c) => c.id === 'perp+')!.wave).toBeCloseTo(screeningWaveLoad(wi.hs50!, 2, 0.3, 0.6) * Math.hypot(pier.end.x - pier.start.x, pier.end.y - pier.start.y), 6);
+    }
+    // 2 kN/m across every pier without a screening (spec §3.4).
     const plain = computeCostModel(project, layout, parsed.priceList)!;
     for (const l of plain.anchoring.loads) {
       const pier = layout.piers.find((p) => p.id === l.id)!;

@@ -18,7 +18,7 @@ mainista uuteen haaraan.
 ## Työtavat (CLAUDE.md + omat toiveeni)
 - Yksi vaihe kerrallaan; committaa ja pushaa, kun `npx tsc --noEmit`, `npx vitest run` ja
   tarvittaessa `npm run build && node e2e/smoke.cjs` menevät läpi.
-- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D84, I134, U44**).
+- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D85, I134, U44**).
 - Yksiköt: pituudet m 1 desimaalilla, pinta-alat m² ja lukumäärät kokonaislukuina. Poikkeus
   (vahvistettu, D54): aallonkorkeudet 2 desimaalilla.
 - Älä koskaan väitä teknistä tai turvallisuusvaatimustenmukaisuutta (RIL 201-3-2013, AS 3962).
@@ -215,6 +215,15 @@ Jään paksuus ankkurointiparametreissa (oletus 0 = ei annettu). Paksuuden kanss
 (× pisin ponttoni), tuulen puskema jää 1 kN/m / km, ponttonien käyttäytyminen (Väylävirasto 86/2023
 3.1, 4.2, 4.3, 4.5, 5.2). Ilman paksuutta ja D17:n kanssa `ICE_THICKNESS_NOT_GIVEN` vertailupaksuuksin.
 Mitään ei viedä mitoitukseen. KEHITYSOHJEen trendisivu on 15, ei 16. Julkaisun PDF ei ole repossa.
+
+## Ankkuroinnin aaltokuorma aaltoarviosta (2026-12-21, D84)
+Syy "paaluankkuri / riittämätön" -tuloksiin: AS 3962:2020 4.8.2.3:n 2 kN/m (rakenteen minimivoima)
+oli staattisena ankkurikuormana jokaisella ponttonilla × 1,5, aalloista riippumatta (80–90 % kuormasta).
+Jää ei ollut syy (vain raportoidaan). Nyt `anchorWaveLoad` 'screening' (oletus): täydellisellä
+aaltoarviolla 50 v Hm0 ≤ 0,30 m → 0, lineaarisesti 2 kN/m:iin 0,60 m:ssä (oletus), siitä suhteessa.
+Muuten D76. Yli 0,46 m varoitus dynaamisesta analyysistä. Iisalmi 0,25 m:llä: 20 ketjua × ~4,1 t
+(1,3 × piirustus). Jäljelle jää kitkamallin konservatiivisuus (ei upotusta): ehdotettu erillinen
+päätös (Chalmers 2026 / Pearl Harbor -malli), ei tehty. Lähteet RESEARCH §16. Testit 688/688, e2e 23.
 
 ## Suomenkielinen käännös poistettu (2026-12-21, D83)
 Omistajan pyynnöstä UI ja raportit ovat vain englanniksi: `i18n/fi.ts`, `ui/fiMessages.ts`, EN/FI-valitsin

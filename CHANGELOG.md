@@ -3,6 +3,17 @@
 Notable changes to Marina Layout Planner. Decisions and assumptions behind each change are in
 [docs/DECISIONS.md](docs/DECISIONS.md); earlier changes are in the git history and in DECISIONS.
 
+## 2026-12-21 — The anchoring's wave load from the wave screening (D84)
+
+### Changed
+- The anchoring no longer puts AS 3962:2020's 2 kN/m structural minimum on every pontoon when a
+  complete wave screening shows small waves: no wave load up to a 50-year Hm0 of 0.30 m (UFC 4-152-07
+  6-3.4.7.2), linear to 2 kN/m at 0.60 m, in proportion above. The 2 kN/m is noted as applying to the
+  pontoons and their connections. Without a complete screening, or with "minimum on every pontoon", the
+  earlier rule (D76). A note asks for dynamic analysis above 0.46 m (UFC 4-159-03 Table 3-10).
+- New anchoring inputs: "Wave load on the anchoring" and "50-year wave up to which the anchoring takes no
+  wave load"; both in the project file (older files take the new defaults) and the manufacturer's package.
+
 ## 2026-12-21 — English only: Finnish translation removed (D83)
 
 ### Removed

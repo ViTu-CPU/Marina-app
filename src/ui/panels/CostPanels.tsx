@@ -3,7 +3,7 @@
  */
 import { useRef, useState } from 'react';
 import { SEABED_FRICTION, SEABED_KEYS } from '../../engine/mooring';
-import { ANCHOR_SYSTEMS, MAX_SPLAY_ANGLE, MOORING_NOTES, resetAnchoringFactors, type AnchoringParams, type AnchorSystem, type BuoySinkerMethod, type BuoyTableId, type LandAnchorFix, type PilePlacement, type Seabed } from '../../engine/anchoring';
+import { ANCHOR_SYSTEMS, ANCHOR_WAVE_LOADS, MAX_SPLAY_ANGLE, MOORING_NOTES, resetAnchoringFactors, type AnchoringParams, type AnchorSystem, type AnchorWaveLoad, type BuoySinkerMethod, type BuoyTableId, type LandAnchorFix, type PilePlacement, type Seabed } from '../../engine/anchoring';
 import { BOM_GROUPS, seriesNames, type BomGroup } from '../../engine/bom';
 import type { Layout } from '../../engine/model';
 import { parsePriceListFile, priceListToXlsx } from '../../catalog/priceList';
@@ -315,6 +315,7 @@ export function AnchoringSection() {
   const autoLines = useAppStore((s) => s.project.anchoring.autoLineCount);
   const pilePlacement = useAppStore((s) => s.project.anchoring.pilePlacement);
   const anchorSystem = useAppStore((s) => s.project.anchoring.anchorSystem);
+  const anchorWaveLoad = useAppStore((s) => s.project.anchoring.anchorWaveLoad);
   const capacityFactor = useAppStore((s) => s.project.anchoring.capacityFactor);
   const capacitySource = useAppStore((s) => s.project.anchoring.capacityFactorSource);
   const range = SEABED_FRICTION[seabed].range;
@@ -373,6 +374,22 @@ export function AnchoringSection() {
       <AnchoringField name="waveLineLoad" min={0} max={100} step={0.5} />
       <AnchoringField name="waveMin" min={0} max={20} step={0.5} />
       <AnchoringField name="waveLoadFullHs" min={0} max={5} step={0.05} />
+      <label className="flex items-center justify-between gap-2 text-sm text-slate-700" title={t('anchoring.anchorWaveLoadHint')}>
+        {t('anchoring.anchorWaveLoad')}
+        <select
+          className="rounded border border-slate-300 px-1 py-0.5 text-sm"
+          data-testid="anchor-wave-load"
+          value={anchorWaveLoad}
+          onChange={(e) => state().setAnchoring({ anchorWaveLoad: e.target.value as AnchorWaveLoad })}
+        >
+          {ANCHOR_WAVE_LOADS.map((x) => (
+            <option key={x} value={x}>
+              {t(`anchorWaveLoad.${x}`)}
+            </option>
+          ))}
+        </select>
+      </label>
+      {anchorWaveLoad === 'screening' && <AnchoringField name="waveLoadZeroHs" min={0} max={5} step={0.05} />}
       <AnchoringField name="currentSpeed" min={0} max={5} step={0.1} />
       <AnchoringField name="pontoonDraft" min={0} max={5} step={0.05} />
       <AnchoringField name="extraStatic" min={0} max={2000} step={1} />

@@ -1,7 +1,7 @@
 /**
  * JSON project file: export and import with structural validation (SPEC §2, persistence).
  */
-import { ANCHOR_SYSTEMS, DEFAULT_ANCHORING, MAX_SPLAY_ANGLE, type AnchoringParams, type CohesiveBlock, type FrictionSeabed, type Seabed } from '../engine/anchoring';
+import { ANCHOR_SYSTEMS, ANCHOR_WAVE_LOADS, DEFAULT_ANCHORING, MAX_SPLAY_ANGLE, type AnchoringParams, type CohesiveBlock, type FrictionSeabed, type Seabed } from '../engine/anchoring';
 import { DRAUGHT_COLUMNS } from '../engine/as3962';
 import { SEABED_KEYS } from '../engine/mooring';
 import { BREAKWATERS } from '../engine/breakwater';
@@ -576,6 +576,9 @@ function anchoring(v: unknown): AnchoringParams {
     waveMin: pick('waveMin'),
     // D75, D76: missing in older files: the default (0.6 m, AS 3962:2020 Table 4.2).
     waveLoadFullHs: pick('waveLoadFullHs'),
+    // D84: missing in older files: the wave load of the anchoring from the screening, none up to 0.3 m.
+    anchorWaveLoad: o.anchorWaveLoad === undefined ? d.anchorWaveLoad : oneOf(o.anchorWaveLoad, ANCHOR_WAVE_LOADS, 'anchoring.anchorWaveLoad'),
+    waveLoadZeroHs: pick('waveLoadZeroHs'),
     // D76: missing in older files: the owner's 2 m between concrete anchors.
     minAnchorClearance: pick('minAnchorClearance'),
     currentSpeed: pick('currentSpeed'),
@@ -629,6 +632,7 @@ function anchoring(v: unknown): AnchoringParams {
   if (!(result.windSpeed >= 0)) fail('anchoring.windSpeed must not be negative');
   if (!(result.waveMin >= 0) || !(result.waveLineLoad >= 0)) fail('anchoring wave loads must not be negative');
   if (!(result.waveLoadFullHs >= 0)) fail('anchoring.waveLoadFullHs must not be negative');
+  if (!(result.waveLoadZeroHs >= 0)) fail('anchoring.waveLoadZeroHs must not be negative');
   if (!(result.minAnchorClearance >= 0)) fail('anchoring.minAnchorClearance must not be negative');
   if (!(result.minChainDiameter >= 0)) fail('anchoring.minChainDiameter must not be negative');
   if (!(result.iceThickness >= 0)) fail('anchoring.iceThickness must not be negative');
