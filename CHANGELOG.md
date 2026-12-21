@@ -3,6 +3,14 @@
 Notable changes to Marina Layout Planner. Decisions and assumptions behind each change are in
 [docs/DECISIONS.md](docs/DECISIONS.md); earlier changes are in the git history and in DECISIONS.
 
+## 2026-12-21 — Maximum wave height note, AS 3962:2020 4.8.2.1 (D82)
+
+### Added
+- The wave screening estimates the maximum wave height Hmax = 1.85 × Hm0 (AS 3962:2020 C4.8.2.2) and
+  warns where it exceeds 1.5 × the "moderate" Hs criteria of Table 4.2 (4.8.2.1), by direction, heading
+  and event. Shown in the Waves window and the wave report; the Hs checks and the protection advice
+  are unchanged. AS 3962 criteria only.
+
 ## 2026-12-20 — Ice data, reported only (D81)
 
 ### Added

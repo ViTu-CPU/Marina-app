@@ -994,6 +994,37 @@ taut chain of length c·h lets the buoy move √(c² − 1)·h towards the pier 
   FINCHART). Licence CC BY 4.0 with Traficom's attribution
   ([bathymetric data](https://traficom.fi/en/hydrography/hydrographic-data-services/bathymetric-data)).
 
+### 10.3 Maximum wave height against significant wave height (read 2026-12-20/21, DECISIONS D82)
+
+- **AS 3962:2020 *Marina design*** (owner's PDF, not kept in the repo, D42). 4.8.2.1 "Limitation on
+  wave height in marinas", note after Table 4.2: *"Maximum wave height shall not exceed 1.5 times the
+  moderate conditions Hs criteria."* Table 4.2 note: *"for a “moderate” wave climate multiply wave
+  height by 1.25"*. Commentary C4.8.2.2: Hm0 *"being an approximation for Hs although typically slightly
+  larger by a factor of 1.0 to 1.05"*; *"In open ocean conditions, wind-generated waves tend towards a
+  Rayleigh distributed wave spectrum, which has the following relationships … H10 = 1.27 × Hs, H1 = 1.67
+  × Hs, Hmax = 1.85Hs"*, and *"These general relationships vary according to the meteorological and
+  oceanographic conditions … water depth, fetch length …, storm duration"*. 1.3.38: Hs is the average
+  of the highest third of the waves of a *"“Rayleigh distributed” spectrum of wave heights"*.
+- **USACE, Coastal Engineering Manual EM 1110-2-1100, Part II, Chapter 1 "Water Wave Mechanics"
+  (30 April 2002)** ([PDF copy](https://pdhonline.com/courses/c772/Part-II-Chap_1entire.pdf); equations
+  checked on the page image, p. II-1-74). §II-1-3.c(7): Rayleigh distribution under the narrow-band
+  condition (Longuet-Higgins 1952); Eq. II-1-132 *"Hmax = 1.86 H1/3 (for 1000 wave cycles in the
+  record)"*; Eq. II-1-133, *"most probable maximum wave height in a record containing N waves"*: Hmax =
+  [√log N + 0.2886/√log N − 0.247/(log N)^3/2] Hrms with H1/3 = 1.416 Hrms. (g): *"In general, the
+  Rayleigh distribution tends to overpredict the larger wave heights in all depths."* (h): near the
+  coast *"it may overestimate the number of large waves"*. §II-1-4 (5), p. II-1-88: *"In general in deep
+  water H1/3 and Hm0 are very close in value"*. Own check: Eq. II-1-133 with N = 1000 (natural
+  logarithm) gives 2.724 Hrms = 1.92 H1/3, not 1.86; 1.86 is the mode √(ln N / 2) = 1.858 and the
+  0.2886 term (γ/2) belongs to the expected value, so the equation's label and the 1.86 do not quite
+  agree. Not used beyond the comparison.
+- **Janssen, P.A.E.M. (2015), *Notes on the maximum wave height distribution*, ECMWF Technical
+  Memorandum 755** ([ecmwf.int](https://www.ecmwf.int/sites/default/files/elibrary/2015/10185-notes-maximum-wave-height-distribution.pdf)):
+  heights normalised by Hs = 4√m0; for a series of 100 waves the expected maximum *"only increases from
+  1.8 until 1.9 for an increase in ∆ from 0 to 0.1"* (steepness); a freak wave exceeds Hs *"by a factor
+  2"*.
+- Not read: DNV-RP-C205 (the copy at home.hvl.no answered 404; dnv.com needs a login) and Goda,
+  *Random Seas and Design of Maritime Structures* (2000, not online).
+
 ## 11. AS 3962-2001 *Guidelines for design of marinas* (read 2026-11-15)
 
 The owner supplied a copy of AS 3962-2001 and asked that it be used to check and update the

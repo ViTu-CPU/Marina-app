@@ -18,7 +18,7 @@ mainista uuteen haaraan.
 ## Työtavat (CLAUDE.md + omat toiveeni)
 - Yksi vaihe kerrallaan; committaa ja pushaa, kun `npx tsc --noEmit`, `npx vitest run` ja
   tarvittaessa `npm run build && node e2e/smoke.cjs` menevät läpi.
-- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D82, I134, U44**).
+- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D83, I134, U44**).
 - Yksiköt: pituudet m 1 desimaalilla, pinta-alat m² ja lukumäärät kokonaislukuina. Poikkeus
   (vahvistettu, D54): aallonkorkeudet 2 desimaalilla.
 - Älä koskaan väitä teknistä tai turvallisuusvaatimustenmukaisuutta (RIL 201-3-2013, AS 3962).
@@ -215,6 +215,18 @@ Jään paksuus ankkurointiparametreissa (oletus 0 = ei annettu). Paksuuden kanss
 (× pisin ponttoni), tuulen puskema jää 1 kN/m / km, ponttonien käyttäytyminen (Väylävirasto 86/2023
 3.1, 4.2, 4.3, 4.5, 5.2). Ilman paksuutta ja D17:n kanssa `ICE_THICKNESS_NOT_GIVEN` vertailupaksuuksin.
 Mitään ei viedä mitoitukseen. KEHITYSOHJEen trendisivu on 15, ei 16. Julkaisun PDF ei ole repossa.
+
+## Hmax-huomautus AS 3962:2020 (2026-12-21, D82)
+Aaltoarvio vertaa arvioitua suurinta aaltoa Hmax = 1,85 × Hm0 (standardin oma kommentti C4.8.2.2;
+CEM II-1-132 antaa 1,86 / 1000 aaltoa) 4.8.2.1:n rajaan 1,5 × taulukon 4.2 "moderate"-arvo (hyvä × 1,25),
+suunnittain ja tapahtumittain, vain AS 3962 -kriteereillä. Ylitys on varoitus (oranssi) Waves-ikkunan
+tulosvaiheessa ja taulukko aaltoraportissa; Hs-tarkistukset, suojaehdotus ja aallonmurtaja eivät muutu.
+"Hyvä"-tasolla raja on käytännössä sama kuin Hs-kriteeri (1,01 ×), "kohtalaisella" se sitoo ensin.
+Lähteet: RESEARCH §10.3. Istunto ajoi ympäristössä "asunto" (ei Marina-app); siihen lisättiin lähteitä varten
+pdhonline.com, www.ecmwf.int, www.publications.usace.army.mil (estää automaattiset haut), apps.dtic.mil,
+www.wbdg.org, data-ww3.ifremer.fr ja home.hvl.no sekä e2e:tä varten tile.openstreetmap.org,
+tiles.versatiles.org ja rest.emodnet-bathymetry.eu.
+Testit 696/696, e2e 24 vaihetta. Julkaisematta (PR #13, haara `claude/gracious-wozniak-vp8fzh`).
 
 ## Käsin suunnittelu, vaihe 1 (2026-12-13, D73)
 "New manual alternative" luo tyhjän vaihtoehdon (M1, M2 …), johon laiturit piirretään. Piirrossa

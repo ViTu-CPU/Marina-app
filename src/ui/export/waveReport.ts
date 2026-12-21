@@ -102,6 +102,33 @@ export function waveScreeningParts(project: Project, piers: readonly MainPier[],
     );
     if (waveResult.piers.length > 0) parts.push(`<p class="small">${esc(t('waves.piers'))}: ${esc(waveResult.piers.map((p) => p.id).join(', '))}</p>`);
     parts.push(`<div class="disclaimer">${esc(t(`waveAdvice.${waveResult.advice}`))}</div>`);
+    // D82: AS 3962:2020 4.8.2.1, estimated Hmax against 1.5 × the moderate Hs criteria.
+    if (waveResult.criteria === 'as3962' && waveResult.sectors.some((x) => x.hmaxChecks.length > 0)) {
+      parts.push(`<h3>${esc(t('waves.hmaxTitle'))}</h3>`);
+      if (waveResult.hmaxExceeded.length === 0) parts.push(`<p class="small">${esc(t('waves.hmaxOk'))}</p>`);
+      else {
+        parts.push(`<p>${esc(t('waves.hmaxExceeded'))}</p>`);
+        parts.push(
+          `<div class="compact">${table(
+            [t('waves.sector'), t('waves.headingCol'), t('waveCrit.event'), 'Hm0 (m)', t('waves.hmaxCol'), t('waveCrit.limit'), t('waveCrit.over')],
+            waveResult.sectors.flatMap((x) =>
+              x.hmaxChecks
+                .filter((c) => !c.ok)
+                .map((c) => [
+                  `<strong>${esc(WAVE_SECTORS[x.sector]!)}</strong>`,
+                  esc(t(`waveHeading.${c.heading}`)),
+                  esc(t(`waveEvent.${c.event}`)),
+                  esc(height(c.hm0)),
+                  esc(height(c.hmax)),
+                  esc(height(c.limit)),
+                  `<strong class="bad">+${esc(formatPercent(c.hmax / c.limit - 1, language))}</strong>`,
+                ]),
+            ),
+            [3, 4, 5, 6],
+          )}</div>`,
+        );
+      }
+    }
     if (waveResult.doubleBerthPiles && project.params.boatsPerBay === 2) parts.push(`<p class="small">${esc(t('waves.piles'))}</p>`);
     // D48: floating breakwater type.
     const proposal = breakwaterProposal(waveResult);

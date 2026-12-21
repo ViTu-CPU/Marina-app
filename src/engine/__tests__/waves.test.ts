@@ -20,6 +20,8 @@ import {
   protectionAdvice,
   waveAssessment,
   waveLimitM,
+  hmaxLimitM,
+  HMAX_HS_RATIO,
   wavelength,
   windDurationRatio,
   type WaveCheck,
@@ -259,6 +261,43 @@ describe('direction sectors (D47)', () => {
     const s = withFetch({ 1: 3000 }, { wind1: 12, wind50: 20 });
     expect(waveAssessment(s, 4, [])!.sectors[0]!.headings).toEqual(['head', 'oblique', 'beam']);
     expect(waveAssessment({ ...s, criteria: 'ufc' }, 4, [])!.sectors[0]!.headings).toEqual(['head', 'beam']);
+  });
+
+  it('AS 3962:2020 4.8.2.1 Hmax limit: 1.5 × the moderate Hs criteria (D82)', () => {
+    // C4.8.2.2: "Hmax = 1.85Hs".
+    expect(HMAX_HS_RATIO).toBe(1.85);
+    // Head seas > 2 s, 50 years: 1.5 × 1.25 × 0.6 = 1.125 m; beam seas > 2 s, 1 year: 1.5 × 1.25 × 0.15 = 0.28125 m.
+    expect(hmaxLimitM('fiftyYear', 'head', 3)).toBeCloseTo(1.125, 12);
+    expect(hmaxLimitM('fiftyYear', 'oblique', 3)).toBeCloseTo(0.75, 12);
+    expect(hmaxLimitM('oneYear', 'beam', 3)).toBeCloseTo(0.28125, 12);
+    // Below 2 s: 1 year 1.5 × 1.25 × 0.3 = 0.5625 m; 50 years "Conditions not likely to occur": none.
+    expect(hmaxLimitM('oneYear', 'head', 1.5)).toBeCloseTo(0.5625, 12);
+    expect(hmaxLimitM('fiftyYear', 'beam', 1.5)).toBeNull();
+  });
+
+  it('Hmax is a warning beside the Hs checks: a "moderate" climate can pass and still exceed it (D82)', () => {
+    // 3 km, 12 / 16 m/s, 4 m: 1-year Hm0 0.320 m (Tp 1.56 s), 50-year 0.446 m (Tp 1.74 s).
+    const s = withFetch({ 2: 3000 }, { wind1: 12, wind50: 16, quality: 'moderate' });
+    const r = waveAssessment(s, 4, [])!;
+    const x = r.sectors[0]!;
+    expect(x.status).toBe('ok');
+    expect(r.advice).toBe('none');
+    // Only the 1-year waves are judged (the 50-year ones are below 2 s): 1.85 × 0.320 = 0.592 > 0.5625 m.
+    expect(x.hmaxChecks).toHaveLength(3);
+    for (const c of x.hmaxChecks) {
+      expect(c.event).toBe('oneYear');
+      expect(c.hmax).toBeCloseTo(1.85 * c.hm0, 12);
+      expect(c.limit).toBeCloseTo(0.5625, 12);
+      expect(c.ok).toBe(false);
+    }
+    expect(r.hmaxExceeded).toEqual([2]);
+    // With 'good' (1-year limit 0.3 m) the same waves exceed the Hs criteria too.
+    expect(waveAssessment({ ...s, quality: 'good' }, 4, [])!.sectors[0]!.status).toBe('exceeds');
+    // Smaller waves pass both; UFC criteria have no Hmax check.
+    expect(waveAssessment(withFetch({ 2: 1000 }, { wind1: 12, wind50: 16 }), 4, [])!.hmaxExceeded).toEqual([]);
+    const ufc = waveAssessment({ ...s, criteria: 'ufc' }, 4, [])!;
+    expect(ufc.sectors[0]!.hmaxChecks).toEqual([]);
+    expect(ufc.hmaxExceeded).toEqual([]);
   });
 
   it('AS 3962 mooring piles in double berths: 1-year waves over 0.3 m or 50-year head seas over 0.4 m', () => {
