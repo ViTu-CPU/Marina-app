@@ -15,6 +15,20 @@ https://vitu-cpu.github.io/Marina-app/). Aloita uusi työ mainista uuteen haaraa
 e2e 23 vaihetta. (D82-kohdan "696/696, e2e 24" mitattiin ennen D83:n uudelleenpohjausta; D83 poisti
 suomen testit ja e2e-vaiheen.)
 
+## Omistajan avoimet tehtävät (2026-12-21, D84–D85:n jälkeen)
+1. **Betonipainon pitomalli.** Nyt vain kitka Fh = (W' − Fv)·μ (speksi), ei upotusta. Aliprantis & Jarlgren 2026
+   (Chalmers) käyttää Pearl Harbor -mallia (Lin & Nakamura 1993), mutta maaparametrit ja ηα puuttuvat eikä
+   alkuperäistä lähdettä löytynyt: älä keksi lukuja. Lähteelliset vaihtoehdot: koheesiomalli (NCEL via PNNL 2009,
+   tarvitsee kohteen Su:n) tai dokumentoitu kapasiteettikerroin (D64). Seuraavaksi: etsi Lin & Nakamura 1993 /
+   NCEL-käsikirja tai pyydä omistajalta pohjatiedot.
+2. **Raportin uudistus:** selkeämpi; kaikki lähteet ja perusteet; satama kartalla ja asemakaavassa (kartta.hel.fi,
+   vain Helsinki); suunnittelutasot (aalto, ankkurointi, varustus) omina kuvinaan.
+3. **Tarkistus omistajan projektitiedostolla:** mitä D84 antaa hänen satamaansa ("kettinki + betonipaino riittää").
+4. Pyydetty, ei saatu: omistajan projektitiedosto, Friday Harbor -raportit.
+
+Julkaisu tarkistettu 2026-12-21: sivun JS-paketti `index-NJbqrN4v.js` on tavulleen sama kuin mainin build
+(sisältää "Wave load on the anchoring", ei suomen käännöstä).
+
 ## Työtavat (CLAUDE.md + omat toiveeni)
 - Yksi vaihe kerrallaan; committaa ja pushaa, kun `npx tsc --noEmit`, `npx vitest run` ja
   tarvittaessa `npm run build && node e2e/smoke.cjs` menevät läpi.
