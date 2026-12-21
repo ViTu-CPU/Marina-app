@@ -12,13 +12,14 @@ export interface PierDraftPoint {
   end: PierEndSnap | null;
 }
 
-export function pierDraftPoint(project: Project, layout: Layout | null, draft: readonly Vec2[], cursor: Vec2, tolerance: number): PierDraftPoint {
+/** `moduleLengths`: the series of the pier being drawn (D86: the series for new piers, else the project's). */
+export function pierDraftPoint(project: Project, layout: Layout | null, draft: readonly Vec2[], cursor: Vec2, tolerance: number, moduleLengths: readonly number[]): PierDraftPoint {
   const site = project.site;
   if (draft.length === 0) return { point: snapPierStart(cursor, site, tolerance).point, end: null };
   const start = draft[0]!;
   const normal = snapPierStart(start, site, 1e-3).normal;
   const end = snapPierEnd(start, cursor, {
-    moduleLengths: project.params.pierModuleLengths,
+    moduleLengths,
     normal,
     directions: (layout?.piers ?? []).map((p) => sub(p.end, p.start)),
   });

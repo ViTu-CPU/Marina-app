@@ -155,6 +155,31 @@ describe('app shell (SPEC §8)', () => {
     expect(appStore.getState().selection).toBeNull();
   });
 
+  it('D86: a pier takes its own pontoon series in the selection panel; the series for new piers is set beside "Add pier"', () => {
+    renderShell();
+    act(() => {
+      appStore.getState().loadDemo('rectBasin');
+      appStore.getState().generate();
+    });
+    const layout = () => appStore.getState().project.layouts.find((l) => l.id === appStore.getState().selectedLayoutId)!;
+    const pier = layout().piers[0]!;
+    act(() => appStore.getState().select({ kind: 'pier', id: pier.id }));
+    const picker = screen.getByLabelText('Pontoon series') as HTMLSelectElement;
+    expect(picker.value).toBe('project');
+    fireEvent.change(picker, { target: { value: 'premier3300' } });
+    expect(layout().piers[0]).toMatchObject({ width: 3.3, series: 'premier3300' });
+    expect((screen.getByLabelText('Width (m)') as HTMLInputElement).value).toBe('3.3');
+    fireEvent.change(screen.getByLabelText('Pontoon series'), { target: { value: 'project' } });
+    expect(layout().piers[0]).not.toHaveProperty('series');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add pier' }));
+    fireEvent.change(screen.getByLabelText('Series for new piers'), { target: { value: 'custom' } });
+    expect(appStore.getState().newPierSeries).toMatchObject({ series: 'custom' });
+    fireEvent.change(screen.getByLabelText('Series for new piers'), { target: { value: 'ac2400' } });
+    expect(appStore.getState().newPierSeries).toEqual({ series: 'ac2400', width: 2.4, moduleLengths: [14.92, 11.92, 8.92] });
+    act(() => appStore.getState().setNewPierSeries(null));
+  });
+
   it('shows the anchoring plan and the cost estimate once the price list is loaded (D23, D24)', async () => {
     const { readFileSync } = await import('node:fs');
     const { parsePriceListFile } = await import('../catalog/priceList');
