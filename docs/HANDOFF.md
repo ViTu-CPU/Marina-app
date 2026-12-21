@@ -9,11 +9,11 @@ Jatketaan Marina-app-projektia (repo `vitu-cpu/marina-app`). Lue ensin `CLAUDE.m
 suomeksi, UI pysyy englanniksi.
 
 ## Haara ja julkaisu
-Viidennen istunnon työ on haarassa `claude/adoring-ritchie-aoo2w4`. Siinä ovat myös neljännen
-istunnon commitit (`claude/tender-keller-45kwzk`). Pull request mainiin: **#2**
-(https://github.com/ViTu-CPU/Marina-app/pull/2). Kun se yhdistetään, GitHub Actions testaa ja julkaisee
-mainin osoitteeseen https://vitu-cpu.github.io/Marina-app/ . Jos PR on jo yhdistetty, aloita uusi työ
-mainista uuteen haaraan.
+Main sisältää kaiken D85:een asti (PR #13 yhdistetty 2026-12-21, julkaistu GitHub Actionsilla osoitteeseen
+https://vitu-cpu.github.io/Marina-app/). Aloita uusi työ mainista uuteen haaraan. Istunto 2026-12-21
+(ympäristö Marina-app) tarkisti mainin: `npx tsc --noEmit` ok, Vitest 688/688, `npm run build` ok,
+e2e 23 vaihetta. (D82-kohdan "696/696, e2e 24" mitattiin ennen D83:n uudelleenpohjausta; D83 poisti
+suomen testit ja e2e-vaiheen.)
 
 ## Työtavat (CLAUDE.md + omat toiveeni)
 - Yksi vaihe kerrallaan; committaa ja pushaa, kun `npx tsc --noEmit`, `npx vitest run` ja
