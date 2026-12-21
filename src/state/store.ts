@@ -26,6 +26,7 @@ import {
   setBerthRemoved,
   setPierLength,
   setPierSuperstructure,
+  setPierSeries,
   setPierWidth,
   setPierLocked,
   type EditContext,
@@ -36,6 +37,7 @@ import { generationIsAsync, startGeneration, type GenerationRun } from './genera
 import { boundingBox, distance, ensureCounterClockwise, type Box } from '../engine/geometry';
 import { evaluateLayout } from '../engine/layout';
 import { emptyManualLayout, isManual, nextManualId } from '../engine/manual';
+import type { PierSeriesSpec } from '../engine/modules';
 import { BERTH_RULE_NAME, BERTH_RULES, optimizeBerths } from '../engine/optimizeBerths';
 import {
   PROJECT_SCHEMA_VERSION,
@@ -227,6 +229,8 @@ export interface AppState {
   // --- session ------------------------------------------------------------
   language: Language;
   tool: ToolId;
+  /** D86: the pontoon series of piers drawn next; null = the project's (session only, not saved). */
+  newPierSeries: PierSeriesSpec | null;
   layers: Record<LayerId, boolean>;
   selectedLayoutId: string | null;
   selection: Selection;
@@ -315,6 +319,9 @@ export interface AppState {
   setPierLength: (layoutId: string, pierId: string, length: number, options?: CommitOptions) => void;
   /** D72: a pier's width and its superstructure height (anchoring wind area). */
   setPierWidth: (layoutId: string, pierId: string, width: number, options?: CommitOptions) => void;
+  /** D86: a pier's own pontoon series; null = the project's. */
+  setPierSeries: (layoutId: string, pierId: string, spec: PierSeriesSpec | null, options?: CommitOptions) => void;
+  setNewPierSeries: (spec: PierSeriesSpec | null) => void;
   setPierSuperstructure: (layoutId: string, pierId: string, height: number, options?: CommitOptions) => void;
   addPier: (layoutId: string, start: Vec2, end: Vec2) => void;
 
@@ -416,6 +423,7 @@ export function createAppStore(initial: Project = emptyProject()): StoreApi<AppS
       notice: null,
       waveToolOpen: false,
       tool: 'select' as ToolId,
+      newPierSeries: null as PierSeriesSpec | null,
       draft: [] as Vec2[],
       cursor: null,
     });
@@ -623,9 +631,11 @@ export function createAppStore(initial: Project = emptyProject()): StoreApi<AppS
       setPierLength: (layoutId, pierId, length, options) =>
         editLayout(layoutId, (layout, ctx) => setPierLength(layout, pierId, length, ctx), options),
       setPierWidth: (layoutId, pierId, width, options) => editLayout(layoutId, (layout, ctx) => setPierWidth(layout, pierId, width, ctx), options),
+      setPierSeries: (layoutId, pierId, spec, options) => editLayout(layoutId, (layout, ctx) => setPierSeries(layout, pierId, spec, ctx), options),
+      setNewPierSeries: (spec) => set({ newPierSeries: spec }),
       setPierSuperstructure: (layoutId, pierId, height, options) =>
         editLayout(layoutId, (layout, ctx) => setPierSuperstructure(layout, pierId, height, ctx), options),
-      addPier: (layoutId, start, end) => editLayout(layoutId, (layout, ctx) => addPier(layout, start, end, ctx)),
+      addPier: (layoutId, start, end) => editLayout(layoutId, (layout, ctx) => addPier(layout, start, end, ctx, get().newPierSeries)),
 
       setView: (view) => set({ view }),
       setViewport: (viewport) => set({ viewport }),

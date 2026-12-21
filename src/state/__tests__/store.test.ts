@@ -364,6 +364,21 @@ describe('manual alternative (D73)', () => {
     expect(store.getState().project.layouts.some((l) => l.id === 'M1')).toBe(false);
   });
 
+  it('D86: a pier drawn with a series for new piers takes it; the pier panel changes it back; undo restores it', () => {
+    const store = demoStore();
+    store.getState().newManualLayout();
+    store.getState().setNewPierSeries({ series: 'custom', width: 20, moduleLengths: [4] });
+    store.getState().addDraftPoint({ x: 50, y: 0 }, 0.5);
+    store.getState().addDraftPoint({ x: 50, y: 44 }, 0.5);
+    const pier = () => store.getState().project.layouts.find((l) => l.id === 'M1')!.piers[0]!;
+    expect(pier()).toMatchObject({ width: 20, series: 'custom', moduleLengths: [4] });
+    store.getState().setPierSeries('M1', 'P1', null);
+    expect(pier()).not.toHaveProperty('series');
+    expect(pier().width).toBe(store.getState().project.params.mainPierWidth);
+    store.getState().undo();
+    expect(pier()).toMatchObject({ width: 20, series: 'custom' });
+  });
+
   it('needs a water area', () => {
     const store = createAppStore();
     expect(store.getState().newManualLayout()).toBe(false);

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PARAMS } from '../defaults';
 import { SPEC_BOAT_CLASSES } from './specBoatClasses';
-import { addPier, deletePier, fillPierSide, setBerthClass, setPierLength, setPierLocked, type EditContext } from '../edit';
+import { addPier, deletePier, fillPierSide, setBerthClass, setPierLength, setPierLocked, setPierSeries, setPierWidth, type EditContext } from '../edit';
+import { distance } from '../geometry';
 import { evaluateLayout } from '../layout';
 import type { Layout, Site } from '../model';
 import { rowFrame, toLocalRect } from '../rows';
@@ -140,5 +141,49 @@ describe('manual editing (D22)', () => {
     expect(gone.fingers).toEqual([]);
     expect(gone.berths).toEqual([]);
     expect(deletePier(setPierLocked(both, 'P1', true), 'P1', ctx).piers).toHaveLength(1);
+  });
+});
+
+describe('a pier\'s own pontoon series (D86)', () => {
+  const RAFT = { series: 'custom', width: 20, moduleLengths: [4] };
+  const P3300 = { series: 'premier3300', width: 3.3, moduleLengths: [19.9, 16.05, 12.2] };
+
+  it('addPier with a series gives the pier its width and module lengths', () => {
+    const raft = addPier(empty, { x: 50, y: 0 }, { x: 50, y: 44 }, ctx, RAFT).piers[0]!;
+    expect(raft).toMatchObject({ width: 20, series: 'custom', moduleLengths: [4] });
+  });
+
+  it('a series of another width removes that pier\'s berths and fingers, keeps its length and the other piers', () => {
+    const two = fillPierSide(addPier(both, { x: 15, y: 0 }, { x: 15, y: 40 }, ctx), 'P2', 'right', { classId: 'c5', emptyLength: 0 }, ctx);
+    const changed = setPierSeries(two, 'P1', P3300, ctx);
+    const p1 = changed.piers.find((p) => p.id === 'P1')!;
+    expect(p1).toMatchObject({ width: 3.3, series: 'premier3300', moduleLengths: [19.9, 16.05, 12.2] });
+    expect(distance(p1.start, p1.end)).toBeCloseTo(60, 9);
+    expect(changed.berths.filter((b) => b.pierId === 'P1')).toEqual([]);
+    expect(changed.fingers.filter((f) => f.pierId === 'P1')).toEqual([]);
+    expect(changed.berths.filter((b) => b.pierId === 'P2').length).toBe(two.berths.filter((b) => b.pierId === 'P2').length);
+  });
+
+  it('a series of the same width keeps the berths', () => {
+    const same = setPierSeries(both, 'P1', { series: 'custom', width: 3, moduleLengths: [10] }, ctx);
+    expect(same.berths.length).toBe(both.berths.length);
+    expect(same.piers[0]).toMatchObject({ series: 'custom', moduleLengths: [10] });
+  });
+
+  it('null returns the pier to the project series and width', () => {
+    const back = setPierSeries(setPierSeries(both, 'P1', P3300, ctx), 'P1', null, ctx).piers[0]!;
+    expect(back).not.toHaveProperty('series');
+    expect(back).not.toHaveProperty('moduleLengths');
+    expect(back.width).toBe(PARAMS.mainPierWidth);
+  });
+
+  it('a locked pier keeps its series', () => {
+    const locked = setPierLocked(both, 'P1', true);
+    expect(setPierSeries(locked, 'P1', P3300, ctx)).toBe(locked);
+  });
+
+  it('a new width on a pier of a preset series makes its series custom, the module lengths kept', () => {
+    const p = setPierWidth(setPierSeries(both, 'P1', P3300, ctx), 'P1', 3.0, ctx).piers[0]!;
+    expect(p).toMatchObject({ width: 3, series: 'custom', moduleLengths: [19.9, 16.05, 12.2] });
   });
 });
