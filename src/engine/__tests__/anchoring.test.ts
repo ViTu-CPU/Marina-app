@@ -477,7 +477,7 @@ describe('a main pier', () => {
     const ice = plan({ iceThickness: 0.4 }).issues.filter((i) => i.code.startsWith('ICE_'));
     expect(ice.map((i) => i.code)).toEqual(['ICE_DATA']);
     expect(ice[0]!.message).toContain('h² MN = 160 kN');
-    expect(ice[0]!.message).toContain('1500–3000 kN along the longest pontoon (P1, 30.0 m)');
+    expect(ice[0]!.message).toContain('not a load on their anchors');
     expect(plan({ iceThickness: 0.4, anchorSystem: 'piles' }).issues.find((i) => i.code === 'ICE_DATA')!.message).toMatch(/the plan has \d+ piles/);
     expect(DEFAULT_ANCHORING.iceThickness).toBe(0);
     const small = { ...boat, length: 6 };

@@ -3,6 +3,12 @@
 Notable changes to Marina Layout Planner. Decisions and assumptions behind each change are in
 [docs/DECISIONS.md](docs/DECISIONS.md); earlier changes are in the git history and in DECISIONS.
 
+## 2026-12-21 — Ice comparison reworded (D85)
+
+### Changed
+- The ice note no longer gives the bridge-foundation ice pressure in kN along the longest pontoon, which
+  read as an anchor load; it says the value is a comparison per metre, not a load on the anchors.
+
 ## 2026-12-21 — The anchoring's wave load from the wave screening (D84)
 
 ### Changed

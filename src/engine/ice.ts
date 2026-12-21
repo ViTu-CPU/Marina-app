@@ -61,9 +61,6 @@ export function iceIssues(input: IceInput): Issue[] {
   const [lo, hi] = THERMAL_ICE_REFERENCE_KN_PER_M;
   const P = pileVerticalIceKn(h);
   const piles = input.piles > 0 ? `; the plan has ${input.piles} piles (guide piles and finger end piles)` : '';
-  const along = input.longest
-    ? `, ${(lo * input.longest.length).toFixed(0)}–${(hi * input.longest.length).toFixed(0)} kN along the longest pontoon (${input.longest.id}, ${input.longest.length.toFixed(1)} m)`
-    : '';
   return [
     {
       severity: 'warning',
@@ -71,7 +68,7 @@ export function iceIssues(input: IceInput): Issue[] {
       message:
         `Ice ${h.toFixed(1)} m thick: orders of magnitude from Väylävirasto 86/2023, reported only, not designed. ` +
         `Ice frozen to a pile lifts or presses it by about h² MN = ${P.toFixed(0)} kN when the water level changes; the full load needs a change of about 0.2–0.3 m (3.1)${piles}. ` +
-        `Thermal ice pressure on bridge foundations is ${lo}–${hi} kN/m (4.2, 4.3)${along}: a comparison, not a value for pontoons; it needs bare ice with room to expand and a shore holding it on the other side (2.6). ` +
+        `Thermal ice pressure on bridge foundations is ${lo}–${hi} kN/m (4.2, 4.3): a comparison per metre of a fixed foundation, not a value for pontoons and not a load on their anchors (the anchoring is not sized for ice); it needs bare ice with room to expand and a shore holding it on the other side (2.6). ` +
         `Ice pushed by severe winds: about ${WIND_ICE_KN_PER_M_PER_KM} kN/m per km of open water (4.5). ` +
         'Floating pontoons take the energy of a drifting ice floe first by the stretch of their chains, then by their anchors sliding, when damage begins; pontoon piers are not usually built in very dynamic ice conditions (5.2).',
     },

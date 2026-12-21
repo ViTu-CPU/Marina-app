@@ -25,7 +25,9 @@ describe('ice data (D81, Väylävirasto 86/2023)', () => {
     expect(issue!.message).toContain('h² MN = 160 kN');
     expect(issue!.message).toContain('the plan has 6 piles');
     // 50 × 30 = 1 500 kN, 100 × 30 = 3 000 kN.
-    expect(issue!.message).toContain('1500–3000 kN along the longest pontoon (P1, 30.0 m)');
+    // D85: no kN along a pontoon, which read as an anchor load.
+    expect(issue!.message).not.toContain('along the longest pontoon');
+    expect(issue!.message).toContain('not a load on their anchors');
     expect(issue!.message).toContain('reported only, not designed');
     expect(issue!.message).toContain('not a value for pontoons');
   });
