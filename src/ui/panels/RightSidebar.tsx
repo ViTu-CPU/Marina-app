@@ -224,8 +224,9 @@ function SelectionPanel({ layout }: { layout: Layout }) {
           label={t('selection.series')}
           value={pier.series === undefined ? null : { series: pier.series, width: pier.width, moduleLengths: pier.moduleLengths ?? [] }}
           project={projectSeries}
+          width={pier.width}
           disabled={pier.locked}
-          onChange={(spec) => state().setPierSeries(layout.id, pier.id, spec, { coalesce: `pier-series:${pier.id}` })}
+          onChange={(spec, typing) => state().setPierSeries(layout.id, pier.id, spec, typing ? { coalesce: `pier-series:${pier.id}` } : {})}
         />
         {pierModuleLengthsOf(pier, projectLengths).length > 0 &&
           (() => {
