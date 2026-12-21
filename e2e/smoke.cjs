@@ -985,12 +985,6 @@ async function waitForServer() {
       await page.unroute('https://tiles.versatiles.org/tiles/osm/**');
     });
 
-    await step('language toggle', async () => {
-      await page.getByRole('button', { name: 'FI', exact: true }).click();
-      assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Venesataman asettelusuunnittelu');
-      await page.getByRole('button', { name: 'EN', exact: true }).click();
-    });
-
     assert.deepEqual(errors, [], 'no errors in the browser console');
     console.log(`\n${steps.length} steps passed. Files written to ${outDir}`);
   } finally {

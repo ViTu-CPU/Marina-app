@@ -1,12 +1,13 @@
 import { en, type StringKey } from './en';
-import { fi } from './fi';
 
-export type Language = 'en' | 'fi';
+/**
+ * The UI and the reports are in English only: the Finnish translation was removed (owner,
+ * 2026-12-21, D83). `Language` stays as the parameter of the formatters and report builders.
+ */
+export type Language = 'en';
 export type { StringKey };
 
-const dictionaries: Record<Language, Partial<Record<StringKey, string>>> = { en, fi };
-
-/** Look up a UI string; falls back to English when the language lacks the key. */
-export function translate(language: Language, key: StringKey): string {
-  return dictionaries[language][key] ?? en[key];
+/** Look up a UI string. */
+export function translate(_language: Language, key: StringKey): string {
+  return en[key];
 }

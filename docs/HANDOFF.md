@@ -18,7 +18,7 @@ mainista uuteen haaraan.
 ## Työtavat (CLAUDE.md + omat toiveeni)
 - Yksi vaihe kerrallaan; committaa ja pushaa, kun `npx tsc --noEmit`, `npx vitest run` ja
   tarvittaessa `npm run build && node e2e/smoke.cjs` menevät läpi.
-- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D83, I134, U44**).
+- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D84, I134, U44**).
 - Yksiköt: pituudet m 1 desimaalilla, pinta-alat m² ja lukumäärät kokonaislukuina. Poikkeus
   (vahvistettu, D54): aallonkorkeudet 2 desimaalilla.
 - Älä koskaan väitä teknistä tai turvallisuusvaatimustenmukaisuutta (RIL 201-3-2013, AS 3962).
@@ -215,6 +215,11 @@ Jään paksuus ankkurointiparametreissa (oletus 0 = ei annettu). Paksuuden kanss
 (× pisin ponttoni), tuulen puskema jää 1 kN/m / km, ponttonien käyttäytyminen (Väylävirasto 86/2023
 3.1, 4.2, 4.3, 4.5, 5.2). Ilman paksuutta ja D17:n kanssa `ICE_THICKNESS_NOT_GIVEN` vertailupaksuuksin.
 Mitään ei viedä mitoitukseen. KEHITYSOHJEen trendisivu on 15, ei 16. Julkaisun PDF ei ole repossa.
+
+## Suomenkielinen käännös poistettu (2026-12-21, D83)
+Omistajan pyynnöstä UI ja raportit ovat vain englanniksi: `i18n/fi.ts`, `ui/fiMessages.ts`, EN/FI-valitsin
+ja suomen testit poistettu. `Language` = `'en'` jäi tyypiksi. JS −5,8 %. Uusille viesteille ei enää tarvita
+käännössääntöä. Testit 684/684, e2e 23 vaihetta.
 
 ## Hmax-huomautus AS 3962:2020 (2026-12-21, D82)
 Aaltoarvio vertaa arvioitua suurinta aaltoa Hmax = 1,85 × Hm0 (standardin oma kommentti C4.8.2.2;

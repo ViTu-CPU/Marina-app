@@ -333,7 +333,7 @@ export type PilePlacement = 'side' | 'centre';
 export type AnchorSystem = 'chain' | 'chainOrPiles' | 'piles';
 export const ANCHOR_SYSTEMS: readonly AnchorSystem[] = ['chain', 'chainOrPiles', 'piles'];
 
-/** D64: the text the spec requires in the result view (in English; the Finnish in the UI translation). */
+/** D64: the text the spec requires in the result view (in English, as the whole UI since D83). */
 export const MOORING_DISCLAIMER =
   "Preliminary sizing. Does not replace the designer's calculation, a geotechnical survey or the manufacturer's (e.g. Seaflex/JFlex) design. Ice loads are not designed.";
 

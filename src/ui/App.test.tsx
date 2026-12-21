@@ -42,16 +42,6 @@ describe('app shell (SPEC §8)', () => {
     expect(screen.getByRole('combobox', { name: 'Load example' })).toBeTruthy();
   });
 
-  it('the language toggle switches the UI to Finnish and back', () => {
-    renderShell();
-    fireEvent.click(screen.getByRole('button', { name: 'FI' }));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Venesataman asettelusuunnittelu');
-    expect(screen.getByRole('button', { name: 'Generoi' })).toBeTruthy();
-    expect(screen.getByRole('note').textContent).toContain('Alustava geometrinen tarkastelu');
-    fireEvent.click(screen.getByRole('button', { name: 'EN' }));
-    expect(screen.getByRole('button', { name: 'Generate' })).toBeTruthy();
-  });
-
   it('loading an example and generating lists alternatives with a comparison table', () => {
     renderShell();
     fireEvent.change(screen.getByRole('combobox', { name: 'Load example' }), { target: { value: 'rectBasin' } });

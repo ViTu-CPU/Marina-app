@@ -482,10 +482,9 @@ function PriceListMissing() {
 
 /** D64: a factor of safety with the colour of the spec (§8): green ≥ target, yellow ≥ 1, red < 1. */
 function Fos({ value, target }: { value: number | null | undefined; target: number }) {
-  const language = useAppStore((s) => s.language);
   if (value === null || value === undefined || !Number.isFinite(value)) return <span>–</span>;
   const cls = value >= target - 1e-9 ? 'bg-green-100 text-green-900' : value >= 1 ? 'bg-yellow-100 text-yellow-900' : 'bg-red-100 text-red-900';
-  return <span className={`rounded px-1 ${cls}`}>{value.toFixed(2).replace('.', language === 'fi' ? ',' : '.')}</span>;
+  return <span className={`rounded px-1 ${cls}`}>{value.toFixed(2)}</span>;
 }
 
 /** Right sidebar: summary of the anchoring plan of the selected alternative (D64: spec §8). */

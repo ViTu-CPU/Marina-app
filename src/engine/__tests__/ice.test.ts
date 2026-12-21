@@ -4,7 +4,6 @@
  */
 import { describe, expect, it } from 'vitest';
 import { iceIssues, pileVerticalIceKn, THERMAL_ICE_REFERENCE_KN_PER_M, WIND_ICE_KN_PER_M_PER_KM } from '../ice';
-import { localizeMessage } from '../../ui/fiMessages';
 
 describe('ice data (D81, Väylävirasto 86/2023)', () => {
   it('vertical ice load on a separate pile P = h² MN', () => {
@@ -44,25 +43,5 @@ describe('ice data (D81, Väylävirasto 86/2023)', () => {
     expect(issues.map((i) => i.code)).toEqual(['ICE_THICKNESS_NOT_GIVEN']);
     expect(issues[0]!.message).toContain('0.1–0.4 m in the mild winter 2022/23 (FMI)');
     expect(iceIssues({ thickness: 0, winterInWater: false, longest: null, piles: 0 })).toEqual([]);
-  });
-
-  it('every variant has its Finnish text', () => {
-    const variants = [
-      ...iceIssues({ thickness: 0.4, winterInWater: true, longest: { id: 'P1', length: 30 }, piles: 6 }),
-      ...iceIssues({ thickness: 0.6, winterInWater: false, longest: null, piles: 0 }),
-      ...iceIssues({ thickness: 0, winterInWater: true, longest: null, piles: 0 }),
-    ];
-    for (const { message } of variants) {
-      const fi = localizeMessage(message, 'fi');
-      expect(fi, message).not.toBe(message);
-      expect(fi).not.toMatch(/\b(the|and|of|is|not|pontoons?)\b/);
-    }
-    const fi = localizeMessage(variants[0]!.message, 'fi');
-    expect(fi).toContain('h² MN = 160 kN');
-    expect(fi).toContain('suunnitelmassa on 6 paalua');
-    expect(fi).toContain('pisimmän ponttonin (P1, 30.0 m) matkalla 1500–3000 kN');
-    const fi2 = localizeMessage(variants[1]!.message, 'fi');
-    expect(fi2).not.toContain('paalua (');
-    expect(fi2).not.toContain('pisimmän');
   });
 });

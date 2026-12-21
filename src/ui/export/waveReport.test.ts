@@ -114,13 +114,6 @@ describe('wave screening report (U29)', () => {
     p.waves = { ...p.waves, criteria: 'ufc' };
     expect(buildWaveReportHtml({ ...base, project: p })).not.toContain(translate('en', 'waves.hmaxTitle'));
   });
-
-  it('Finnish: title, decimal commas', () => {
-    const html = buildWaveReportHtml({ project: waveOnly(), ...base, language: 'fi' });
-    expect(html).toContain(translate('fi', 'waveReport.title'));
-    expect(html).toContain('<html lang="fi">');
-    expect(html).toMatch(/<td class="n">0,\d\d<\/td>/);
-  });
 });
 
 describe('fetch figure (U29)', () => {

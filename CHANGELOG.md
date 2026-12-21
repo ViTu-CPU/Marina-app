@@ -3,6 +3,13 @@
 Notable changes to Marina Layout Planner. Decisions and assumptions behind each change are in
 [docs/DECISIONS.md](docs/DECISIONS.md); earlier changes are in the git history and in DECISIONS.
 
+## 2026-12-21 — English only: Finnish translation removed (D83)
+
+### Removed
+- The Finnish UI and report translation (`i18n/fi.ts`, `ui/fiMessages.ts`, about 117 kB of source) and the
+  EN/FI toggle in the toolbar. The UI, the reports and the exports are in English. Projects saved
+  earlier open unchanged (the language was never stored in the project file).
+
 ## 2026-12-21 — Maximum wave height note, AS 3962:2020 4.8.2.1 (D82)
 
 ### Added

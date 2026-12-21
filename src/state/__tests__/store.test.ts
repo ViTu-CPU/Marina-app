@@ -72,7 +72,6 @@ describe('undo / redo (SPEC §2: immutable snapshots)', () => {
     const store = demoStore();
     store.getState().setTool('measure');
     store.getState().toggleLayer('boats');
-    store.getState().setLanguage('fi');
     expect(store.getState().past).toEqual([]);
     expect(store.getState().layers.boats).toBe(false);
   });

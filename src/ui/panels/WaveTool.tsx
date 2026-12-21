@@ -44,7 +44,7 @@ const CRITERIA: WaveCriteria[] = ['as3962', 'ufc'];
 const AVERAGING = [600, 3600] as const;
 
 /** Wave heights with two decimals: the criteria are 0.15–0.61 m (U25). */
-const formatHeight = (m: number, language: 'en' | 'fi') => new Intl.NumberFormat(language === 'fi' ? 'fi-FI' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(m);
+const formatHeight = (m: number, _language: 'en') => new Intl.NumberFormat('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(m);
 
 /** UI_REVIEW 3: method and source texts folded away behind one line; the printed report keeps them in full. */
 function Note({ children, testId }: { children: ReactNode; testId?: string }) {

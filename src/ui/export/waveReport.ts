@@ -15,8 +15,8 @@ import { formatCount, formatLength, formatPercent } from '../format';
 import { esc, printDocument, tableHelpers } from './htmlDoc';
 
 /** Wave heights with two decimals: the criteria are 0.15–0.61 m (U25). */
-const heightIn = (language: Language) => (m: number) =>
-  new Intl.NumberFormat(language === 'fi' ? 'fi-FI' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(m);
+const heightIn = (_language: Language) => (m: number) =>
+  new Intl.NumberFormat('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(m);
 
 const assess = (project: Project, piers: readonly MainPier[]): WaveAssessment | null =>
   waveAssessment(
