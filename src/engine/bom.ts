@@ -19,6 +19,7 @@ import { EQUIPMENT_DEFAULTS, equipmentPlan, type EquipmentKind, type EquipmentPl
 import { accessPontoonsOf, DEFAULT_GANGWAY_LENGTH, gangwayPositions, pierPolygon, pierShoreLink, SHORE_TOLERANCE } from './site';
 import { gangwayClearWidth } from './as3962';
 import { breakwaterModules, breakwaterProductOf, breakwatersOf } from './breakwater';
+import { PIER_SERIES } from './modules';
 
 export type BomGroup = 'pontoons' | 'fingers' | 'gangways' | 'anchoring' | 'fittings' | 'labour' | 'plant';
 
@@ -156,6 +157,29 @@ function closestByWidth(list: PriceList, category: Product['category'], width: n
     if (!best || dw < best.dw - 1e-9 || (Math.abs(dw - best.dw) < 1e-9 && ppm < best.ppm)) best = { name, dw, ppm };
   }
   return best?.name ?? null;
+}
+
+/** D86: the name of a pier series preset (it may name a price-list series), or undefined. */
+export function presetName(series: string | undefined): string | undefined {
+  return series === undefined ? undefined : PIER_SERIES.find((x) => x.id === series)?.name;
+}
+
+/**
+ * D86: the pontoon products a pontoon is built from: the chosen series; for a pier of its own series
+ * (`ownSeries`) whose width differs from it by more than 0.05 m, the price-list series of the same name
+ * (`seriesName`, a preset's name) if it is as wide, else the series of the pier's width (within 0.05 m;
+ * closest, tie the lower price per metre), or null when there is none (not priced).
+ */
+export function pontoonProductsFor(list: PriceList, chosen: Product[], item: { width: number; ownSeries: boolean; seriesName?: string }, vat: number): Product[] | null {
+  const width = chosen.find((p) => p.widthM !== null)?.widthM;
+  if (!item.ownSeries || width === undefined || width === null || Math.abs(width - item.width) <= 0.05) return chosen;
+  const named = item.seriesName ? seriesOf(list, 'pontoon', item.seriesName) : [];
+  const namedWidth = named.find((p) => p.widthM !== null)?.widthM;
+  if (namedWidth !== undefined && namedWidth !== null && Math.abs(namedWidth - item.width) <= 0.05) return named;
+  const name = closestByWidth(list, 'pontoon', item.width, vat);
+  const products = name ? seriesOf(list, 'pontoon', name) : [];
+  const w = products.find((p) => p.widthM !== null)?.widthM;
+  return w !== undefined && w !== null && Math.abs(w - item.width) <= 0.05 ? products : null;
 }
 
 /**
@@ -324,7 +348,8 @@ export function costEstimate(input: CostInput): CostEstimate {
     return [{ id: f.id, length: r.d1 - r.d0, width: r.s1 - r.s0 }];
   });
   const held = [
-    ...layout.piers.map((p) => ({ id: p.id, length: distance(p.start, p.end), width: p.width })),
+    // D86: a pier of its own series is priced from the price-list series of its width.
+    ...layout.piers.map((p) => ({ id: p.id, length: distance(p.start, p.end), width: p.width, ownSeries: p.series !== undefined, seriesName: presetName(p.series) })),
     ...accessPontoonsOf(site).map((a) => ({ id: a.id, length: distance(a.start, a.end), width: a.width })),
     ...pontoonFingers,
   ];
@@ -337,17 +362,24 @@ export function costEstimate(input: CostInput): CostEstimate {
   } else {
     const width = pontoonProducts.find((p) => p.widthM !== null)?.widthM;
     for (const h of held) {
-      if (width !== undefined && width !== null && Math.abs(width - h.width) > 0.05) {
-        notes.push(`${h.id} is ${fmt(h.width)} m wide in the layout; the pontoon series "${choices.pontoonSeries}" is ${fmt(width)} m wide.`);
+      const own = 'ownSeries' in h && h.ownSeries === true;
+      const seriesName = 'seriesName' in h && typeof h.seriesName === 'string' ? h.seriesName : undefined;
+      const products = pontoonProductsFor(list, pontoonProducts, { width: h.width, ownSeries: own, ...(seriesName ? { seriesName } : {}) }, vat);
+      if (!products) {
+        leaveOut(`Pontoons of ${h.id}`, Math.round(h.length * 10) / 10, 'm', `No pontoon series ${fmt(h.width)} m wide in the price list.`);
+        continue;
       }
-      const perMetre = pontoonProducts.find((p) => p.unit === 'm');
+      if (!own && width !== undefined && width !== null && Math.abs(width - h.width) > 0.05) {
+        notes.push(`${h.id} is ${fmt(h.width)} m wide in the layout; the pontoon series "${choices.pontoonSeries}" is ${fmt(width!)} m wide.`);
+      }
+      const perMetre = products.find((p) => p.unit === 'm');
       if (perMetre) {
         addQty('pontoons', perMetre, h.length, `${h.id} ${fmt(h.length)} m`);
         // Modules unknown: one per 12 m assumed for installation hours (I51).
         moduleCount += Math.ceil(h.length / 12);
         continue;
       }
-      const combo = moduleCombination(h.length, pontoonProducts, vat);
+      const combo = moduleCombination(h.length, products, vat);
       if (!combo) continue;
       let built = 0;
       const parts: string[] = [];

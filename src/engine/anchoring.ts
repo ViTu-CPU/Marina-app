@@ -823,6 +823,8 @@ interface Held {
   restraints?: { gangways: number[]; piers: { id: string; t: number }[] };
   /** D58: a breakwater: outward chains at both ends and joints from its own modules. */
   free?: { joints: readonly number[] };
+  /** D86: a pier's own module lengths (its series); missing = the project's. */
+  moduleLengths?: readonly number[];
 }
 
 /** A leg before sizing: geometry only. */
@@ -981,7 +983,7 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
   const held: Held[] = layout.piers.map((pier) => {
     const { along } = pierAxis(pier);
     // D72: a superstructure on the pier adds its height to the wind area (pontoon Cd, conservative).
-    return { id: pier.id, kind: 'pier' as const, start: pier.start, end: pier.end, width: pier.width, freeboard: freeboard + (pier.superstructureHeight ?? 0), draft: p.pontoonDraft, splayed: true, ...sides(pier.id, pier.start, along) };
+    return { id: pier.id, kind: 'pier' as const, start: pier.start, end: pier.end, width: pier.width, freeboard: freeboard + (pier.superstructureHeight ?? 0), draft: p.pontoonDraft, splayed: true, ...sides(pier.id, pier.start, along), ...(pier.moduleLengths ? { moduleLengths: pier.moduleLengths } : {}) };
   });
   const accessItems: Held[] = accessPontoonsOf(site).map((a) => ({ id: a.id, kind: 'access' as const, start: a.start, end: a.end, width: a.width, freeboard, draft: p.pontoonDraft, splayed: false, sideA: [], sideB: [] }));
   const breakwaterItems: Held[] = breakwatersOf(site).map((b) => {
@@ -1029,7 +1031,8 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
     if (item.splayed) {
       // D46: chains from every module joint: on each side one splayed towards the head and one towards
       // the shore (X pattern); at the shore end towards the head; at the head the tip pair (D30).
-      const joints = item.free ? [...item.free.joints] : moduleLengths.length > 0 ? jointPositions(length, moduleLengths) : evenJoints(length, p.lineSpacing);
+      const lengths = item.moduleLengths ?? moduleLengths;
+      const joints = item.free ? [...item.free.joints] : lengths.length > 0 ? jointPositions(length, lengths) : evenJoints(length, p.lineSpacing);
       const specs: { t: number; splay: 'head' | 'shore'; anchoredOn: 'left' | 'right'; role: 'side' | 'tip' }[] = [];
       const both = (t: number, splay: 'head' | 'shore', role: 'side' | 'tip') => specs.push({ t, splay, anchoredOn: 'right', role }, { t, splay, anchoredOn: 'left', role });
       both(Math.min(STATION_INSET, length / 2), 'head', 'side');

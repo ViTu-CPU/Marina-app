@@ -10,7 +10,7 @@
 import { anchoringPlan } from '../../engine/anchoring';
 import { waveInput } from '../costModel';
 import { BREAKWATERS, breakwaterModules, breakwaterProductOf, breakwatersOf } from '../../engine/breakwater';
-import { chooseGangway, moduleCombination, pickByLength, seriesOf, type ResolvedChoices } from '../../engine/bom';
+import { chooseGangway, moduleCombination, pickByLength, pontoonProductsFor, presetName, seriesOf, type ResolvedChoices } from '../../engine/bom';
 import type { PriceList, Product } from '../../engine/catalog';
 import { add, distance, scale, sub } from '../../engine/geometry';
 import type { Layout, Project, Vec2 } from '../../engine/model';
@@ -198,14 +198,16 @@ export function buildDxf(input: DxfInput): string {
   // --- Pontoons: piers and access pontoons, as module inserts where the price list has modules ---
   const pontoonProducts = list && choices?.pontoonSeries ? seriesOf(list, 'pontoon', choices.pontoonSeries) : [];
   const pontoons = [
-    ...layout.piers.map((p) => ({ id: p.id, start: p.start, end: p.end, width: p.width })),
-    ...accessPontoonsOf(site).map((a) => ({ id: a.id, start: a.start, end: a.end, width: a.width })),
+    ...layout.piers.map((p) => ({ id: p.id, start: p.start, end: p.end, width: p.width, ownSeries: p.series !== undefined, ...(presetName(p.series) ? { seriesName: presetName(p.series)! } : {}) })),
+    ...accessPontoonsOf(site).map((a) => ({ id: a.id, start: a.start, end: a.end, width: a.width, ownSeries: false })),
   ];
   for (const h of pontoons) {
     const length = distance(h.start, h.end);
     if (!(length > 0)) continue;
     const dir = unit(h.start, h.end);
-    const combo = pontoonProducts.some((p) => p.unit !== 'm') ? moduleCombination(length, pontoonProducts.filter((p) => p.unit !== 'm'), vatPct) : null;
+    // D86: a pier of its own series from the price-list series of its width, as in the bill of materials.
+    const products = (list ? pontoonProductsFor(list, pontoonProducts, h, vatPct) : pontoonProducts) ?? [];
+    const combo = products.some((p) => p.unit !== 'm') ? moduleCombination(length, products.filter((p) => p.unit !== 'm'), vatPct) : null;
     if (combo) {
       // Longest modules at the shore end.
       const modules = [...combo.entries()].sort((a, b) => b[0].lengthM! - a[0].lengthM!).flatMap(([m, n]) => new Array<Product>(n).fill(m));

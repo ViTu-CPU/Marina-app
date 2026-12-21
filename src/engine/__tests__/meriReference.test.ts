@@ -85,3 +85,22 @@ describe('reference in use, Meri, Vaasa (D72, D75, D76)', () => {
     expect(seabed(closer).every((l) => l.status === 'OK' && l.requiredAnchorKg <= 5000)).toBe(true);
   });
 });
+
+describe('D86: the raft as a pier of its own series in a project of Premier piers', () => {
+  it('the anchoring takes the joints of the raft\'s own 4 m modules, not the project\'s', () => {
+    const raft: MainPier = { id: 'MERI', start: { x: 0, y: 0 }, end: { x: 44, y: 0 }, width: 20, locked: false, origin: 'manual', series: 'custom', moduleLengths: [4] };
+    const own = anchoringPlan({
+      layout: { piers: [raft], berths: [] },
+      site,
+      classes: [],
+      params: DEFAULT_ANCHORING,
+      priceList: parsed.priceList,
+      vatPct: 25.5,
+      pierFreeboard: 0.8,
+      moduleLengths: [19.9, 16.05, 12.2],
+    });
+    const reference = plan(0);
+    expect(seabed(own).length).toBe(seabed(reference).length);
+    expect(seabed(own).map((l) => l.fix)).toEqual(seabed(reference).map((l) => l.fix));
+  });
+});

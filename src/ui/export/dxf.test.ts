@@ -50,6 +50,20 @@ describe('DXF export with the product library (D61, I111)', () => {
     expect(summary.layers).toEqual(expect.arrayContaining(['WATER', 'PONTOONS', 'FINGERS', 'BERTHS', 'CHAINS', 'ANCHORS', 'BREAKWATERS', 'LIBRARY']));
   });
 
+  it('D86: a pier of its own series takes the modules of the price-list series of its width; with none, a per-metre pontoon', () => {
+    const raft = { id: 'RAFT', start: { x: 0, y: 150 }, end: { x: 44, y: 150 }, width: 20, locked: false, origin: 'manual' as const, series: 'custom', moduleLengths: [4] };
+    const p3300 = { id: 'P33', start: { x: 0, y: 180 }, end: { x: 19.9, y: 180 }, width: 3.3, locked: false, origin: 'manual' as const, series: 'premier3300', moduleLengths: [19.9, 16.05, 12.2] };
+    const withOwn = { ...layout, piers: [...layout.piers, raft, p3300] };
+    const s = dxfSummary(buildDxf({ project, layout: withOwn, priceList: model.priceList, choices: model.choices, vatPct: model.vatPct, date: '2026-11-16' }));
+    const perMetre = (x: ReturnType<typeof dxfSummary>) => x.inserts.filter((i) => i.startsWith('PON_PER_M')).length;
+    // The raft's per-metre block: one insert in the layout and one in the library.
+    expect(perMetre(s)).toBe(perMetre(summary) + 2);
+    const m3320 = parsed.priceList.products.find((p) => p.category === 'pontoon' && p.widthM === 3.3 && p.lengthM === 19.9 && /PE/.test(p.name))!;
+    const block = s.blocks.find((b) => b.endsWith(m3320.id.toUpperCase().slice(-7)));
+    expect(block).toBeDefined();
+    expect(s.inserts.filter((i) => i === block).length).toBe(summary.inserts.filter((i) => i === block).length + 1);
+  });
+
   it('helpers: block names, text escapes, anchor symbols', () => {
     const used = new Set<string>();
     expect(blockName('PON', 'marinetek-premier-2712', used)).toBe('PON_MARINETEK-PREMIER-2712');
