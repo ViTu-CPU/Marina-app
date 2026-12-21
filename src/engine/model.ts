@@ -252,6 +252,13 @@ export interface MainPier {
    * pier, m; adds to the wind area of the anchoring. Missing = none.
    */
   superstructureHeight?: number;
+  /**
+   * Extension (D86): the pier's own pontoon series, a preset id of engine/modules.ts or 'custom'.
+   * Missing = the project's series (`Params.pierSeries`, `pierModuleLengths`, `mainPierWidth`).
+   */
+  series?: string;
+  /** Extension (D86): module lengths of the pier's own series, m, longest first; empty = any length. Set with `series`. */
+  moduleLengths?: number[];
 }
 
 export interface Finger {

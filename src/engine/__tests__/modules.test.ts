@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEMO_PROJECTS } from '../demos';
 import { generateLayouts } from '../generate';
 import { distance } from '../geometry';
-import { combinationLength, jointPositions, moduleCombination, PIER_SERIES, pierModules } from '../modules';
+import { combinationLength, jointPositions, moduleCombination, PIER_SERIES, pierModuleLengthsOf, pierModules } from '../modules';
 
 const PREMIER = [19.9, 16.05, 12.2];
 
@@ -62,5 +62,13 @@ describe('pier modules (D44, I89)', () => {
         }
       }
     }
+  });
+});
+
+describe('D86: a pier\'s own pontoon series', () => {
+  it('a pier without its own series takes the project\'s module lengths; its own, even empty, overrides them', () => {
+    expect(pierModuleLengthsOf({}, PREMIER)).toEqual(PREMIER);
+    expect(pierModuleLengthsOf({ moduleLengths: [4] }, PREMIER)).toEqual([4]);
+    expect(pierModuleLengthsOf({ moduleLengths: [] }, PREMIER)).toEqual([]);
   });
 });

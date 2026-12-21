@@ -27,6 +27,18 @@ export const PIER_SERIES: readonly PierSeriesPreset[] = [
 
 export const DEFAULT_PIER_SERIES = 'premier2700';
 
+/** D86: a pier's own pontoon series: preset id or 'custom', width with fenders and module lengths, m. */
+export interface PierSeriesSpec {
+  series: string;
+  width: number;
+  moduleLengths: number[];
+}
+
+/** D86: the module lengths a pier is built from: its own series', else the project's. */
+export function pierModuleLengthsOf(pier: { moduleLengths?: readonly number[] }, projectLengths: readonly number[]): readonly number[] {
+  return pier.moduleLengths ?? projectLengths;
+}
+
 const EPS = 1e-6;
 
 /**

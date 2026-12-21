@@ -23,6 +23,28 @@ const fileWith = (patch: (project: Record<string, unknown>) => void): string => 
 };
 
 describe('project file (SPEC §2: JSON export/import)', () => {
+  it('D86: a pier\'s own series and module lengths are saved and read back; piers without them stay without', () => {
+    const project = generatedProject();
+    const layout = project.layouts[0]!;
+    const [first, ...rest] = layout.piers;
+    project.layouts[0] = { ...layout, piers: [{ ...first!, width: 20, series: 'custom', moduleLengths: [4] }, ...rest] };
+    const parsed = parseProject(serializeProject(project));
+    expect(parsed.ok).toBe(true);
+    const piers = parsed.ok ? parsed.project.layouts[0]!.piers : [];
+    expect(piers[0]).toMatchObject({ width: 20, series: 'custom', moduleLengths: [4] });
+    expect(piers[1]).not.toHaveProperty('series');
+    expect(piers[1]).not.toHaveProperty('moduleLengths');
+  });
+
+  it('D86: a pier\'s module lengths must be positive', () => {
+    const project = generatedProject();
+    const layout = project.layouts[0]!;
+    project.layouts[0] = { ...layout, piers: layout.piers.map((p, i) => (i === 0 ? { ...p, series: 'custom', moduleLengths: [0] } : p)) };
+    const parsed = parseProject(serializeProject(project));
+    expect(parsed.ok).toBe(false);
+    expect(parsed.ok ? '' : parsed.error).toContain('moduleLengths');
+  });
+
   it('U34: the Helsinki base map and the plan overlay are saved and read back; an unknown provider is refused', () => {
     const project = DEMO_PROJECTS[0]!.create();
     project.map = { provider: 'helsinki-ortho', lat: 60.164, lon: 24.9525, opacity: 0.7, planOverlay: true };
