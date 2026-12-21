@@ -87,7 +87,7 @@ async function waitForServer() {
     };
     const state = () => page.evaluate(() => {
       const s = window.__marina.getState();
-      return JSON.parse(JSON.stringify({ project: s.project, view: s.view, viewport: s.viewport, selectedLayoutId: s.selectedLayoutId, tool: s.tool, draft: s.draft, selection: s.selection }));
+      return JSON.parse(JSON.stringify({ project: s.project, view: s.view, viewport: s.viewport, selectedLayoutId: s.selectedLayoutId, tool: s.tool, draft: s.draft, selection: s.selection, newPierSeries: s.newPierSeries }));
     });
     /** Screen position of a world point. */
     const toScreen = (s, p) => ({
@@ -224,7 +224,11 @@ async function waitForServer() {
 
     await step('a page reload restores the autosaved project', async () => {
       await page.waitForTimeout(700); // autosave is debounced
-      await page.reload({ waitUntil: 'networkidle' });
+      // The reloaded site has a position, so the design depth is fetched (I121). The test browser does
+      // not use the network proxy and that request can hang, so networkidle may never come: wait for
+      // the page and the store instead (the project is restored synchronously at start-up).
+      await page.reload({ waitUntil: 'load' });
+      await page.waitForFunction(() => window.__marina !== undefined);
       const s = await state();
       assert.deepEqual(s.project, savedProject);
     });
@@ -532,6 +536,43 @@ async function waitForServer() {
         st.undo();
         st.undo();
         st.undo();
+      });
+      s = await state();
+      assert.ok(!s.project.layouts.some((l) => l.id === 'M1'));
+      await page.evaluate((id) => window.__marina.getState().selectLayout(id), s.project.layouts.some((l) => l.id === before) ? before : s.project.layouts[0].id);
+    });
+
+    await step('a pier of its own pontoon series: a 20 m wide raft of 4 m modules drawn with "Series for new piers" (D86)', async () => {
+      let s = await state();
+      const before = s.selectedLayoutId;
+      await page.getByRole('button', { name: 'New manual alternative', exact: true }).click();
+      await page.getByLabel('Series for new piers').selectOption('custom');
+      await page.getByLabel('Width of new piers (m)').fill('20');
+      await page.getByLabel('Pier module lengths (m; empty = any length)').last().fill('4');
+      s = await state();
+      assert.deepEqual(s.newPierSeries, { series: 'custom', width: 20, moduleLengths: [4] });
+      const pontoon = s.project.site.accessPontoons[0];
+      const edge = Math.max(pontoon.start.y, pontoon.end.y) + pontoon.width / 2;
+      const q0 = toScreen(s, { x: 120, y: edge + 0.4 });
+      await page.mouse.click(q0.x, q0.y);
+      const q1 = toScreen(s, { x: 120, y: edge + 44.6 });
+      await page.mouse.move(q1.x, q1.y);
+      await page.mouse.click(q1.x, q1.y);
+      s = await state();
+      const [raft] = s.project.layouts.find((l) => l.id === s.selectedLayoutId).piers;
+      assert.ok(raft, 'raft drawn');
+      assert.equal(raft.width, 20);
+      assert.deepEqual(raft.moduleLengths, [4]);
+      const len = Math.hypot(raft.end.x - raft.start.x, raft.end.y - raft.start.y);
+      assert.ok(Math.abs(len - 44) < 0.01, `length ${len}`);
+      assert.equal(await page.getByText('Modules (m)', { exact: true }).locator('xpath=following-sibling::*').first().textContent(), '11 × 4');
+      assert.equal(await page.getByRole('combobox', { name: /^Pontoon series/ }).inputValue(), 'custom');
+      await page.screenshot({ path: path.join(outDir, 'manual-raft.png') });
+      await page.evaluate(() => {
+        const st = window.__marina.getState();
+        st.undo();
+        st.undo();
+        st.setNewPierSeries(null);
       });
       s = await state();
       assert.ok(!s.project.layouts.some((l) => l.id === 'M1'));
