@@ -9,9 +9,12 @@ import { pierPolygon } from '../../engine/site';
 import { appStore, useAppStore, type ResultsTab } from '../../state/store';
 import type { StringKey } from '../../i18n';
 import { comparisonRows } from '../compare';
-import { formatCount, formatLength } from '../format';
+import { formatCount, formatLength, modulesText } from '../format';
+import { pierModules } from '../../engine/modules';
+import { isManual } from '../../engine/manual';
 import { useT } from '../useT';
 import { as3962NotesFor, dbw2005NotesFor } from '../as3962Notes';
+import { DRAUGHT_COLUMNS, type DraughtColumn } from '../../engine/as3962';
 import { useCostModel } from '../costModel';
 import { AnchoringAndCost } from './CostPanels';
 import { Button, NumberField, Section } from './fields';
@@ -50,6 +53,16 @@ function Alternatives() {
         </ul>
       )}
       {layouts.length === 0 && diagnostics.length === 0 && <p className="text-sm text-slate-500">{t('results.none')}</p>}
+      <div className="flex items-center gap-2">
+        <Button
+          onClick={() => {
+            if (!state().newManualLayout()) state().setNotice(t('manual.needWater'));
+          }}
+        >
+          {t('manual.new')}
+        </Button>
+        <span className="text-xs text-slate-500">{t('manual.newHint')}</span>
+      </div>
       {layouts.length > 0 && (
         <p className="text-xs text-slate-500" data-testid="feasibility-legend">
           <span className="mr-1 inline-block h-2 w-2 rounded-full bg-red-400" aria-hidden="true" />
@@ -104,7 +117,7 @@ function Alternatives() {
                     {formatCount(l.unreachableRemoved, language)} {t('results.leftOut')}
                   </span>
                 )}
-                {l.modified && <span className="rounded bg-violet-100 px-1.5 py-0.5 text-xs font-medium text-violet-800">{t('results.manuallyEdited')}</span>}
+                {l.modified && !isManual(l) && <span className="rounded bg-violet-100 px-1.5 py-0.5 text-xs font-medium text-violet-800">{t('results.manuallyEdited')}</span>}
               </div>
             </div>
           </li>
@@ -177,6 +190,7 @@ function SelectionPanel({ layout }: { layout: Layout }) {
   );
 
   let body = <p className="text-sm text-slate-500">{t('selection.none')}</p>;
+  const moduleLengths = useAppStore((s) => s.project.params.pierModuleLengths);
   const pier = selection?.kind === 'pier' ? layout.piers.find((p) => p.id === selection.id) : undefined;
   const berth = selection?.kind === 'berth' ? layout.berths.find((b) => b.id === selection.id) : undefined;
   if (pier) {
@@ -196,7 +210,36 @@ function SelectionPanel({ layout }: { layout: Layout }) {
             onChange={(length) => state().setPierLength(layout.id, pier.id, length, { coalesce: `pier-length:${pier.id}` })}
           />
         )}
-        {row(t('selection.width'), `${formatLength(pier.width, language)} m`)}
+        {moduleLengths.length > 0 &&
+          (() => {
+            // D73: the modules of the pier series it is built from.
+            const modules = pierModules(pierAxis(pier).length, moduleLengths);
+            const total = modules.reduce((a, b) => a + b, 0);
+            const exact = Math.abs(total - pierAxis(pier).length) <= 0.05;
+            return row(t('selection.modules'), modules.length === 0 ? '–' : `${modulesText(modules, language)}${exact ? '' : ` (${t('selection.notModular')})`}`);
+          })()}
+        {pier.locked ? (
+          row(t('selection.width'), `${formatLength(pier.width, language)} m`)
+        ) : (
+          <NumberField
+            key={`${pier.id}-width`}
+            label={`${t('selection.width')} (m)`}
+            value={pier.width}
+            min={0.5}
+            max={60}
+            step={0.1}
+            onChange={(width) => state().setPierWidth(layout.id, pier.id, width, { coalesce: `pier-width:${pier.id}` })}
+          />
+        )}
+        <NumberField
+          key={`${pier.id}-super`}
+          label={t('selection.superstructure')}
+          value={pier.superstructureHeight ?? 0}
+          min={0}
+          max={30}
+          step={0.5}
+          onChange={(h) => state().setPierSuperstructure(layout.id, pier.id, h, { coalesce: `pier-super:${pier.id}` })}
+        />
         {row(t('selection.berthCount'), formatCount(berths, language))}
         <div className="flex flex-wrap gap-1">
           <Button onClick={() => state().setPierLocked(layout.id, pier.id, !pier.locked)}>{pier.locked ? t('selection.unlock') : t('selection.lock')}</Button>
@@ -250,6 +293,19 @@ function SelectionPanel({ layout }: { layout: Layout }) {
         </Button>
         {tool === 'pier' && <span className="text-xs text-slate-600">{t('hint.pier')}</span>}
       </div>
+      {layout.piers.length > 0 && (
+        <div className="flex items-center gap-2">
+          <Button
+            onClick={() => {
+              const n = state().optimizeBerths(layout.id);
+              state().setNotice(t(n > 1 ? 'optimize.done' : n === 1 ? 'optimize.doneOne' : 'optimize.none').replace('{n}', formatCount(n, language)));
+            }}
+          >
+            {t('optimize.button')}
+          </Button>
+          <span className="text-xs text-slate-600">{t('optimize.hint')}</span>
+        </div>
+      )}
     </Section>
   );
 }
@@ -334,7 +390,7 @@ function Issues({ layout }: { layout: Layout }) {
   );
 }
 
-/** D52: advisory checks against AS 3962-2001 (they do not change the status). */
+/** D52, D80: advisory checks against AS 3962:2020 (they do not change the status). */
 function As3962Panel({ layout }: { layout: Layout }) {
   const t = useT();
   const project = useAppStore((s) => s.project);
@@ -354,6 +410,22 @@ function As3962Panel({ layout }: { layout: Layout }) {
           ))}
         </ul>
       )}
+      {/* D77: the yacht column of AS 3962:2020 Table 3.1 for the depth checks (owner, K1: 95th percentile). */}
+      <label className="flex items-center justify-between gap-2 text-sm text-slate-700" title={t('as3962.draughtColumnHint')}>
+        {t('as3962.draughtColumn')}
+        <select
+          className="rounded border border-slate-300 px-1 py-0.5 text-sm"
+          data-testid="draught-column"
+          value={project.anchoring.draughtColumn}
+          onChange={(e) => state().setAnchoring({ draughtColumn: e.target.value as DraughtColumn })}
+        >
+          {DRAUGHT_COLUMNS.map((x) => (
+            <option key={x} value={x}>
+              {t(`draughtColumn.${x}`)}
+            </option>
+          ))}
+        </select>
+      </label>
       <p className="text-xs text-slate-500">{t('as3962.note')}</p>
     </Section>
   );

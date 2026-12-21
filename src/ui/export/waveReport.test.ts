@@ -5,6 +5,7 @@ import type { Project } from '../../engine/model';
 import { waveAssessment } from '../../engine/waves';
 import type { WindClimate } from '../../engine/wind';
 import { translate } from '../../i18n';
+import { esc } from './htmlDoc';
 import { buildWaveReportHtml, fetchFigureSvg, waveHeightChartSvg } from './waveReport';
 
 const DISCLAIMER = translate('en', 'app.disclaimer');
@@ -95,11 +96,23 @@ describe('wave screening report (U29)', () => {
     expect(buildWaveReportHtml({ project, ...base, windRoseSvg: '<script>x</script>' })).not.toContain('<script>x</script>');
   });
 
-  it('Finnish: title, decimal commas', () => {
-    const html = buildWaveReportHtml({ project: waveOnly(), ...base, language: 'fi' });
-    expect(html).toContain(translate('fi', 'waveReport.title'));
-    expect(html).toContain('<html lang="fi">');
-    expect(html).toMatch(/<td class="n">0,\d\d<\/td>/);
+  it('AS 3962:2020 4.8.2.1: the estimated Hmax against 1.5 × the moderate criteria (D82)', () => {
+    // 3 km from the east, 12 / 16 m/s, "moderate": the Hs criteria pass, Hmax 1.85 × 0.32 m exceeds 0.56 m.
+    const p = waveOnly();
+    p.waves = { ...p.waves, wind1: 12, wind50: 16, quality: 'moderate', fetchDepth: 4, sectors: p.waves.sectors.map((s, k) => ({ ...s, fetch: k === 2 ? 3000 : 0 })) };
+    const html = buildWaveReportHtml({ ...base, project: p });
+    expect(html).toContain(translate('en', 'waves.hmaxTitle'));
+    expect(html).toContain(esc(translate('en', 'waves.hmaxExceeded')));
+    expect(html).toContain('0.59');
+    expect(html).toContain('0.56');
+    // Small waves: the check is stated as met.
+    p.waves = { ...p.waves, sectors: p.waves.sectors.map((s, k) => ({ ...s, fetch: k === 2 ? 1000 : 0 })) };
+    const ok = buildWaveReportHtml({ ...base, project: p });
+    expect(ok).toContain(esc(translate('en', 'waves.hmaxOk')));
+    expect(ok).not.toContain(esc(translate('en', 'waves.hmaxExceeded')));
+    // UFC criteria: no Hmax section.
+    p.waves = { ...p.waves, criteria: 'ufc' };
+    expect(buildWaveReportHtml({ ...base, project: p })).not.toContain(translate('en', 'waves.hmaxTitle'));
   });
 });
 

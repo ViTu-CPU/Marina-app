@@ -10,7 +10,8 @@ import { bomWorkbook } from './bomXlsx';
 import { mooringPackage } from './mooringPackage';
 import { buildReportHtml } from './report';
 import { groupNotes, notesList } from './reportSummary';
-import { localizeMessage } from '../fiMessages';
+import { esc } from './htmlDoc';
+import { screeningWaveLoad } from '../../engine/anchoring';
 import { parseProject, serializeProject } from '../../state/projectFile';
 import { createAppStore } from '../../state/store';
 import { anchoringPlanSvg, layoutPlanSvg, pierSpacings } from './planSvg';
@@ -22,6 +23,10 @@ project.name = 'Demo <script>alert(1)</script>';
 project.layouts = generateLayouts({ site: project.site, boatClasses: project.boatClasses, params: project.params, objective: project.objective }).layouts;
 const layout = project.layouts[1]!;
 const model = computeCostModel(project, layout, parsed.priceList)!;
+/** D75: the D72 case, guide piles allowed and one anchor per line. */
+const piled = computeCostModel({ ...project, anchoring: { ...project.anchoring, anchorSystem: 'chainOrPiles', maxAnchorsPerLine: 1 } }, layout, parsed.priceList)!;
+/** D75: chains only, one anchor per line: the failing lines are insufficient. */
+const short = computeCostModel({ ...project, anchoring: { ...project.anchoring, maxAnchorsPerLine: 1 } }, layout, parsed.priceList)!;
 
 describe('printable report (U24)', () => {
   const html = buildReportHtml({ project, layout, model, image: 'data:image/png;base64,AAAA', language: 'en', date: '2026-11-15' });
@@ -58,10 +63,14 @@ describe('printable report (U24)', () => {
   it('anchoring status, unpriced items, the excludes note on the totals and the friction sensitivity (D62)', () => {
     expect(html).toContain(translate('en', 'anchoring.status'));
     expect(html).toMatch(/\d+ lines with concrete anchors, \d+ with pile anchors/);
+    // D75, D76: 5 t anchors 2 m apart (also 2 in tandem) do not hold the demo's piers on clay at 22 m/s with 2 kN/m: insufficient.
+    expect(html).toMatch(/; [\d,]+ lines insufficient \(P\d/);
+    expect(html).not.toMatch(/; \d+ guide piles hold P\d/);
+    // Guide piles only when the user allows them (Anchoring system) and tandem is off.
+    expect(buildReportHtml({ project, layout, model: piled, image: null, language: 'en', date: '2026-11-15' })).toMatch(/; \d+ guide piles hold P\d/);
     expect(model.estimate.unpriced.length).toBeGreaterThan(0);
     expect(html).toContain(`${translate('en', 'cost.unpriced')}: ${model.estimate.unpriced.length}`);
     expect(html).toMatch(/Total VAT 0 % \(excludes \d+ unpriced items?, see list\)/);
-    expect(html).toContain(translate('en', 'sensitivity.title'));
     expect(html).toContain(translate('en', 'anchoring.maxAnchorsPerLine'));
     expect(html).toContain(translate('en', 'anchoring.capacityFactor'));
     // D64: the spec's required text, the load table, the governing cases and the notes.
@@ -69,14 +78,17 @@ describe('printable report (U24)', () => {
     expect(html).toContain(translate('en', 'mooring.loads'));
     expect(html).toContain(translate('en', 'mooring.governing'));
     expect(html).toContain('OTC 6033');
-    expect(html).toContain('Gravity block capacity in soft clay is highly uncertain; requires geotechnical data.');
-    const fi = buildReportHtml({ project, layout, model, image: null, language: 'fi', date: '2026-11-15' });
-    expect(fi).toMatch(/Yhteensä ALV 0 % \(ei sisällä \d+ hinnoittelematonta erää, ks\. luettelo\)/);
-    expect(fi).toContain(translate('fi', 'sensitivity.note'));
-    expect(fi).toContain('Alustava mitoitus. Ei korvaa suunnittelijan laskelmaa, pohjatutkimusta eikä valmistajan (esim. Seaflex/JFlex) mitoitusta. Jääkuormia ei mitoiteta.');
+    // The friction sensitivity needs chains: with a wave analysis of 0.5 kN/m the demo is held by them.
+    const analysed = { ...project, anchoring: { ...project.anchoring, waveMin: 0.5 } };
+    const am = computeCostModel(analysed, layout, parsed.priceList)!;
+    expect(am.anchoring.piles.filter((x) => x.kind === 'guide')).toEqual([]);
+    const ah = buildReportHtml({ project: analysed, layout, model: am, image: null, language: 'en', date: '2026-11-15' });
+    expect(ah).toContain(translate('en', 'sensitivity.title'));
+    expect(ah).toContain('Gravity block capacity in soft clay is highly uncertain; requires geotechnical data.');
+    expect(ah).toContain(esc(translate('en', 'sensitivity.note')));
   });
 
-  it('has the AS 3962-2001 advisory checks (D52)', () => {
+  it('has the AS 3962:2020 advisory checks (D52, D80)', () => {
     expect(html).toContain(translate('en', 'as3962.title'));
     expect(html).toContain('3.6.1');
   });
@@ -126,12 +138,12 @@ describe('printable report (U24)', () => {
     expect(w).toContain('3300BR');
   });
 
-  it('in Finnish; without a price list or an image', () => {
-    const fi = buildReportHtml({ project, layout, model: null, image: null, language: 'fi', date: '2026-11-15' });
-    expect(fi).toContain('Venesataman alustava layout-tarkastelu');
-    expect(fi).toContain(translate('fi', 'report.noPriceList'));
-    expect(fi).not.toContain('<img');
-    expect(fi).toContain('lang="fi"');
+  it('without a price list or an image', () => {
+    const plain = buildReportHtml({ project, layout, model: null, image: null, language: 'en', date: '2026-11-15' });
+    expect(plain).toContain(translate('en', 'report.title'));
+    expect(plain).toContain(translate('en', 'report.noPriceList'));
+    expect(plain).not.toContain('<img');
+    expect(plain).toContain('lang="en"');
   });
 });
 
@@ -156,12 +168,19 @@ describe('breakwaters in the cost model (D58, I106)', () => {
 
 describe('wave screening and the anchoring plan (D45, D64)', () => {
   it('the minimum wave line load acts on every pontoon; the screening warns where its waves exceed the criteria', () => {
-    expect(waveInput(project, layout)).toEqual({ exceeding: [] });
+    expect(waveInput(project, layout)).toEqual({ exceeding: [], hs50: null, complete: false });
     const withFetch = { ...project, waves: { ...project.waves, wind1: 15, wind50: 22, sectors: project.waves.sectors.map((x, k) => ({ ...x, fetch: k === 2 ? 3000 : k === 4 ? 200 : 0 })) } };
     expect(waveInput(withFetch, layout).exceeding).toContain('E');
     const m = computeCostModel(withFetch, layout, parsed.priceList)!;
     expect(m.anchoring.issues.some((i) => i.code === 'WAVE_LOAD_ABOVE_CRITERIA')).toBe(true);
-    // 2 kN/m across every pier, with or without a fetch (spec §3.4).
+    // D84: every direction with a fetch has its 50-year wave: the screening sets the anchoring's wave load.
+    const wi = waveInput(withFetch, layout);
+    expect(wi.complete).toBe(true);
+    for (const l of m.anchoring.loads) {
+      const pier = layout.piers.find((p) => p.id === l.id)!;
+      expect(l.cases.find((c) => c.id === 'perp+')!.wave).toBeCloseTo(screeningWaveLoad(wi.hs50!, 2, 0.3, 0.6) * Math.hypot(pier.end.x - pier.start.x, pier.end.y - pier.start.y), 6);
+    }
+    // 2 kN/m across every pier without a screening (spec §3.4).
     const plain = computeCostModel(project, layout, parsed.priceList)!;
     for (const l of plain.anchoring.loads) {
       const pier = layout.piers.find((p) => p.id === l.id)!;
@@ -244,10 +263,21 @@ describe('plan drawings (U39)', () => {
   });
 
   it('anchoring plan: chains and anchors by kind with counts', () => {
-    const svg = anchoringPlanSvg({ site: project.site, layout, lines: model.anchoring.lines, language: 'en' });
-    const piles = model.anchoring.lines.filter((l) => l.fixing === 'seabed' && l.status === 'PILE').length;
-    expect(svg).toContain(`Pile anchor (${piles})`);
-    expect((svg.match(/<line /g) ?? []).length).toBe(model.anchoring.lines.length);
+    const svg = anchoringPlanSvg({ site: project.site, layout, lines: piled.anchoring.lines, piles: piled.anchoring.piles, language: 'en' });
+    const piles = piled.anchoring.lines.filter((l) => l.fixing === 'seabed' && l.status === 'PILE').length + piled.anchoring.piles.filter((x) => x.kind === 'guide').length;
+    expect(piles).toBeGreaterThan(0);
+    expect(svg).toContain(`${translate('en', 'plan.guidePile')} (${piles})`);
+    expect((svg.match(/<line /g) ?? []).length).toBe(piled.anchoring.lines.length);
+    expect((svg.match(/<circle /g) ?? []).length).toBeGreaterThanOrEqual(piled.anchoring.piles.length);
+  });
+
+  it('anchoring plan (D75): insufficient lines in their own legend item, no guide piles', () => {
+    const n = short.anchoring.lines.filter((l) => l.status === 'INSUFFICIENT').length;
+    expect(n).toBeGreaterThan(0);
+    expect(short.anchoring.piles.filter((x) => x.kind === 'guide')).toEqual([]);
+    const svg = anchoringPlanSvg({ site: project.site, layout, lines: short.anchoring.lines, piles: short.anchoring.piles, language: 'en' });
+    expect(svg).toContain(`${translate('en', 'plan.insufficient')} (${n})`);
+    expect(svg).toContain(`${translate('en', 'plan.guidePile')} (0)`);
   });
 });
 
@@ -264,43 +294,11 @@ describe('cost of every alternative in the comparison (U40)', () => {
   });
 });
 
-describe('the report in Finnish (U42)', () => {
-  /** Text of the tool's own in English: common English words outside quotations and proper names. */
-  const english = (html: string): string[] => {
-    const text = html
-      .replace(/<svg[\s\S]*?<\/svg>/g, '')
-      .replace(/<style[\s\S]*?<\/style>/g, '')
-      .split(/<[^>]+>/)
-      .map((x) => x.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim())
-      .map((x) => x.replace(/"[^"]*"/g, '').replace(/California Department of Boating and Waterways, Layout & Design Guidelines for Marina Berthing Facilities/g, ''));
-    return text.filter((x) => x.length > 8 && /\b(the|and|of|is|are|with|not|from|than|lines?|berths?|anchors?|hour|crane|pontoon)\b/.test(x));
-  };
-
-  it('has no English text of the tool in a Finnish report (finger piers, stern buoys, an access pontoon)', () => {
-    for (const berthType of ['finger', 'sternBuoy'] as const) {
-      const p = DEMO_PROJECTS[1]!.create();
-      p.params = { ...p.params, berthType };
-      p.site = { ...p.site, accessPontoons: [{ id: 'A1', start: { x: 20, y: 6 }, end: { x: 120, y: 6 }, width: 1.6 }] };
-      p.waves = { ...p.waves, wind1: 15, wind50: 22, sectors: p.waves.sectors.map((s, k) => ({ ...s, fetch: [1200, 3000, 800, 0, 0, 0, 400, 2500][k]! })) };
-      p.layouts = generateLayouts({ site: p.site, boatClasses: p.boatClasses, params: p.params, objective: p.objective }).layouts;
-      const l = p.layouts[0]!;
-      const m = computeCostModel(p, l, parsed.priceList)!;
-      expect(english(buildReportHtml({ project: p, layout: l, model: m, image: null, language: 'fi', date: '2026-12-02' }))).toEqual([]);
-    }
-  });
-
-  it('English reports keep the engine texts', () => {
-    expect(localizeMessage('No pier can reach the shoreline.', 'en')).toBe('No pier can reach the shoreline.');
-    expect(localizeMessage('No pier can reach the shoreline.', 'fi')).toBe('Mikään laituri ei ulotu rantaan.');
-    expect(localizeMessage('Something new the rules do not know.', 'fi')).toBe('Something new the rules do not know.');
-  });
-});
-
 describe('author of the study (U43)', () => {
   it('in the meta line and the basis of both reports; kept in the project file; empty = left out', () => {
     const withAuthor = { ...project, author: 'A. Engineer, Marina Oy' };
-    const html = buildReportHtml({ project: withAuthor, layout, model, image: null, language: 'fi', date: '2026-12-02' });
-    expect(html).toContain('Laatija: A. Engineer, Marina Oy');
+    const html = buildReportHtml({ project: withAuthor, layout, model, image: null, language: 'en', date: '2026-12-02' });
+    expect(html).toContain('Prepared by: A. Engineer, Marina Oy');
     expect(buildReportHtml({ project, layout, model, image: null, language: 'en', date: '2026-12-02' })).toContain(translate('en', 'basis.noAuthor'));
     const back = parseProject(serializeProject(withAuthor));
     expect(back.ok && back.project.author).toBe('A. Engineer, Marina Oy');

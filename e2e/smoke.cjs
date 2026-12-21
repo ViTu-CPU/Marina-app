@@ -398,6 +398,14 @@ async function waitForServer() {
       assert.ok(kg(await sinker()) >= kg(byTable), 'exposed: no lighter sinkers');
       assert.ok(await page.getByTestId('anchoring-issues').getByText(/one row up for an exposed harbour/).first().isVisible());
       await page.getByLabel('Exposed harbour (one size up)').uncheck();
+      // D81: pontoons in the water over winter without an ice thickness ask for one; with 0.4 m the ice data
+      // of Väylävirasto 86/2023 (P = h² MN = 160 kN) is shown.
+      assert.ok(await page.getByTestId('anchoring-issues').getByText(/give the ice thickness to see the ice data of Väylävirasto 86\/2023/).first().isVisible());
+      await page.getByLabel('Ice thickness, reported only (m)').fill('0.4');
+      await page.getByLabel('Ice thickness, reported only (m)').press('Tab');
+      await page.waitForFunction(() => window.__marina.getState().project.anchoring.iceThickness === 0.4);
+      assert.ok(await page.getByTestId('anchoring-issues').getByText(/Ice 0\.4 m thick: .*h² MN = 160 kN/).first().isVisible());
+      await page.evaluate(() => window.__marina.getState().setAnchoring({ iceThickness: 0 }));
       await page.getByText('Anchoring parameters', { exact: true }).click();
       await page.getByRole('combobox', { name: 'Berth type', exact: true }).first().selectOption('finger');
       await page.getByRole('tab', { name: 'Alternatives', exact: true }).click();
@@ -428,6 +436,8 @@ async function waitForServer() {
       for (const p of between) assert.ok(Math.abs(p.start.y - edge) < 0.6, `pier ${p.id} starts at y = ${p.start.y}`);
       // Held off the wall by two shore chains at its gangway (D28).
       await page.waitForFunction(() => window.__marina.getState().builtInPriceList !== null, null, { timeout: 10000 });
+      // D72: with the full 2 kN/m on clay the piers are held by guide piles (no chains); a wave analysis of 0.5 kN/m keeps chains.
+      await page.evaluate(() => window.__marina.getState().setAnchoring({ waveMin: 0.5 }));
       await page.getByRole('tab', { name: 'Anchoring & cost', exact: true }).click();
       const fixings = page.getByText('Wall fixings of shore chains', { exact: true });
       await fixings.scrollIntoViewIfNeeded();
@@ -443,6 +453,7 @@ async function waitForServer() {
       // I122: the piers starting from it hold it with their chains; it has no chains of its own into the berths.
       assert.match(await page.getByTestId('anchoring-issues').textContent(), new RegExp(`Access pontoon ${pontoon.id} \\(D28\\): off the wall it is held by two shore chains at each gangway and by the piers attached to it`));
       await page.screenshot({ path: path.join(outDir, 'access-pontoon.png') });
+      await page.evaluate(() => window.__marina.getState().setAnchoring({ waveMin: 2 }));
       await page.getByRole('tab', { name: 'Alternatives', exact: true }).click();
     });
 
@@ -472,6 +483,61 @@ async function waitForServer() {
       await page.screenshot({ path: path.join(outDir, 'add-pier.png') });
     });
 
+    await step('manual alternative: a pier drawn from the access pontoon snaps to its edge, square to it, and to whole modules (D73); its berths optimized (D74)', async () => {
+      let s = await state();
+      const before = s.selectedLayoutId;
+      await page.getByRole('button', { name: 'New manual alternative', exact: true }).click();
+      s = await state();
+      assert.equal(s.selectedLayoutId, 'M1');
+      assert.equal(s.tool, 'pier');
+      const pontoon = s.project.site.accessPontoons[0];
+      const edge = Math.max(pontoon.start.y, pontoon.end.y) + pontoon.width / 2;
+      // Near the outer edge, then 37 m out and a little askew: square to the edge, 19.9 + 16.05 = 35.95 m.
+      const q0 = toScreen(s, { x: 120, y: edge + 0.4 });
+      await page.mouse.click(q0.x, q0.y);
+      const q1 = toScreen(s, { x: 121.2, y: edge + 37 });
+      await page.mouse.move(q1.x, q1.y);
+      await page.screenshot({ path: path.join(outDir, 'manual-pier-preview.png') });
+      await page.mouse.click(q1.x, q1.y);
+      s = await state();
+      const [pier] = s.project.layouts.find((l) => l.id === 'M1').piers;
+      assert.ok(pier, 'pier drawn');
+      // The pontoon was drawn by mouse and is a little askew: on its outer edge (1 cm), square to it, 35.95 m long.
+      const u = { x: pontoon.end.x - pontoon.start.x, y: pontoon.end.y - pontoon.start.y };
+      const ul = Math.hypot(u.x, u.y);
+      const off = ((pier.start.x - pontoon.start.x) * -u.y + (pier.start.y - pontoon.start.y) * u.x) / ul;
+      assert.ok(Math.abs(Math.abs(off) - pontoon.width / 2) < 0.01, `start ${off} m off the centreline`);
+      const d = { x: pier.end.x - pier.start.x, y: pier.end.y - pier.start.y };
+      const len = Math.hypot(d.x, d.y);
+      assert.ok(Math.abs((d.x * u.x + d.y * u.y) / (len * ul)) < 1e-3, 'square to the edge');
+      assert.ok(Math.abs(len - 35.95) < 0.01, `length ${len}`);
+      assert.match(await page.getByText('Modules (m)', { exact: true }).locator('xpath=following-sibling::*').first().textContent(), /^19\.9 \+ 16\.05$/);
+      await page.getByRole('button', { name: 'Fill left side', exact: true }).click();
+      s = await state();
+      assert.ok(s.project.layouts.find((l) => l.id === 'M1').berths.length > 0);
+      await page.screenshot({ path: path.join(outDir, 'manual-pier.png') });
+      // D74: optimize the berths of the drawn pier: new manual alternatives, the best selected.
+      await page.getByRole('button', { name: 'Optimize berths', exact: true }).click();
+      s = await state();
+      const optimized = s.project.layouts.filter((l) => l.name.startsWith('Manual 1 · '));
+      assert.ok(optimized.length >= 1, 'optimized alternatives');
+      assert.ok(optimized.some((l) => l.id === s.selectedLayoutId));
+      for (const l of optimized) assert.equal(l.strategy, 'Manual');
+      assert.ok(optimized.every((l) => l.berths.filter((b) => !b.removed).length >= s.project.layouts.find((x) => x.id === 'M1').berths.filter((b) => !b.removed).length));
+      await page.screenshot({ path: path.join(outDir, 'manual-optimized.png') });
+      // Back to the generated alternative for the next steps.
+      await page.evaluate(() => {
+        const st = window.__marina.getState();
+        st.undo();
+        st.undo();
+        st.undo();
+        st.undo();
+      });
+      s = await state();
+      assert.ok(!s.project.layouts.some((l) => l.id === 'M1'));
+      await page.evaluate((id) => window.__marina.getState().selectLayout(id), s.project.layouts.some((l) => l.id === before) ? before : s.project.layouts[0].id);
+    });
+
     await step('anchoring plan and cost estimate from the built-in price list; legend and grouped warnings; BOM and price list export (D23, D24, U21, U22)', async () => {
       await page.getByRole('combobox', { name: 'Load example' }).selectOption('rectBasin');
       await generate();
@@ -484,10 +550,15 @@ async function waitForServer() {
         assert.equal(pier.width, 2.7);
         assert.ok(Math.min(pier.start.y, pier.end.y) >= 3.9, `pier ${pier.id} starts ${Math.min(pier.start.y, pier.end.y)} m from the shore`);
       }
-      // D52: AS 3962-2001 advisory checks, e.g. the gangway width by the berths it serves.
-      await page.getByText(/^AS 3962-2001 checks \(advisory\)/).click();
-      assert.match(await page.getByTestId('as3962').textContent(), /Table 3\.3/);
-      await page.getByText(/^AS 3962-2001 checks \(advisory\)/).click();
+      // D52, D80: AS 3962:2020 advisory checks, e.g. the gangway width by the berths it serves.
+      await page.getByText(/^AS 3962:2020 checks \(advisory\)/).click();
+      assert.match(await page.getByTestId('as3962').textContent(), /AS 3962:2020 Table 3\.4/);
+      // D77: the yacht draughts of AS 3962:2020 Table 3.1, 95th percentile by default; the average can be chosen.
+      assert.equal(await page.getByTestId('draught-column').inputValue(), 'p95');
+      await page.getByTestId('draught-column').selectOption('average');
+      assert.equal((await state()).project.anchoring.draughtColumn, 'average');
+      await page.getByTestId('draught-column').selectOption('p95');
+      await page.getByText(/^AS 3962:2020 checks \(advisory\)/).click();
       // I132: California DBW 2005 advisory checks, e.g. the finger widths by length (Table C-1).
       await page.getByText(/^California DBW 2005 checks \(advisory\)/).click();
       assert.match(await page.getByTestId('dbw2005').textContent(), /Table C-1/);
@@ -508,11 +579,19 @@ async function waitForServer() {
       await page.getByRole('button', { name: '▾ Legend', exact: true }).click();
       const bomText = await page.getByTestId('bom-lines').textContent();
       for (const name of ['Turvaporras', 'Pelastusvälinepylväs', 'Sähköpylväs RM Platinum 4×16A + vesi']) assert.ok(bomText.includes(name), name);
-      // D64: the spec's required text, the status and the unpriced pile anchors (the demo's lines on clay need more than 5 t).
+      // D64, D75, D76: the spec's required text and the status: 5 t anchors 2 m apart (also in tandem) do not hold the demo's piers on clay with 2 kN/m.
       assert.match(await page.getByTestId('mooring-disclaimer').textContent(), /^Preliminary sizing\. Does not replace the designer's calculation/);
-      assert.match(await page.getByTestId('anchoring-status').textContent(), /^Anchoring status\d+ lines with concrete anchors, \d+ with pile anchors$/);
-      assert.match(await page.getByTestId('unpriced-items').textContent(), /Pile anchor – length and section by geotechnical design/);
-      // Grouped warnings (U21): one row for the pile lines of the many piers, expandable.
+      assert.match(await page.getByTestId('anchoring-status').textContent(), /^Anchoring status\d+ lines with concrete anchors, \d+ with pile anchors; [\d,]+ lines insufficient \(P\d/);
+      assert.equal(await page.getByTestId('anchor-system').inputValue(), 'chain');
+      // D72, D75: guide piles (unpriced) only when the user allows them and tandem is off.
+      const anchoringParams = page.locator('summary', { hasText: /^Anchoring parameters$/ });
+      await anchoringParams.click();
+      await page.getByTestId('anchor-system').selectOption('chainOrPiles');
+      await page.getByTestId('anchors-per-line').selectOption('1');
+      await anchoringParams.click();
+      assert.match(await page.getByTestId('anchoring-status').textContent(), /^Anchoring status[\d,]+ lines with concrete anchors, \d+ with pile anchors; \d+ guide piles hold P\d/);
+      assert.match(await page.getByTestId('unpriced-items').textContent(), /Guide piles with pile guides \(G\d+\) – length and section by geotechnical design/);
+      // Grouped warnings (U21): one row for the guide piles of the many piers, expandable.
       const groupToggle = page.getByTestId('anchoring-issues').getByRole('button', { name: /similar – show all$/ }).first();
       await groupToggle.scrollIntoViewIfNeeded();
       await groupToggle.click();
@@ -904,12 +983,6 @@ async function waitForServer() {
       await page.unroute('https://kartta.hel.fi/ws/geoserver/avoindata/wms?**');
       await page.unroute('https://kartta.hel.fi/ws/geoserver/avoindata/wfs?**');
       await page.unroute('https://tiles.versatiles.org/tiles/osm/**');
-    });
-
-    await step('language toggle', async () => {
-      await page.getByRole('button', { name: 'FI', exact: true }).click();
-      assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Venesataman asettelusuunnittelu');
-      await page.getByRole('button', { name: 'EN', exact: true }).click();
     });
 
     assert.deepEqual(errors, [], 'no errors in the browser console');

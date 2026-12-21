@@ -166,6 +166,8 @@ export interface MooringLoadOptions {
   leewardFactor?: number;
   rowShielding?: readonly number[];
   waveMin?: number;
+  /** D84: `waveMin` was set from a complete wave screening, not entered: no AS 3962 minimum warning. */
+  waveMinFromScreening?: boolean;
 }
 
 export interface LoadCase {
@@ -192,7 +194,7 @@ export function environmentalLoads(pontoon: MooringPontoon, berths: MooringBerth
   const leeward = opts.leewardFactor ?? 0.2; // AS 3962 4.8.3.3
   const rowSh = opts.rowShielding ?? [1, 0.5, 0.3]; // Tobiasson & Kollmeyer
   const waveMin = opts.waveMin ?? 2.0; // AS 3962 4.8.2.3, kN/m
-  if (waveMin < 2.0) {
+  if (waveMin < 2.0 && !opts.waveMinFromScreening) {
     warnings.push({ code: 'WAVE_MIN_BELOW_AS3962', message: `Minimum wave line load ${waveMin} kN/m < 2 kN/m (AS 3962 4.8.2.3): allowed only with a more specific wave analysis.` });
   }
   const q = windPressure(env.windSpeed);

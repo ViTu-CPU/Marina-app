@@ -5,7 +5,8 @@
  * so that these tests check how the plan uses them.
  */
 import { describe, expect, it } from 'vitest';
-import { anchorPieceCost, chooseBlock, groupThousands, installParams, pileProduct } from '../anchorChoice';
+import { anchorPieceCost, blockPlanSizeM, chooseBlock, installParams, pileProduct } from '../anchorChoice';
+import { distance } from '../geometry';
 import {
   anchoringPlan,
   anchoringStatus,
@@ -18,9 +19,11 @@ import {
   frictionSensitivity,
   MOORING_DISCLAIMER,
   MOORING_NOTES,
+  PILE_GUIDE_OFFSET,
   resetAnchoringFactors,
   SOFT_CLAY_NOTE,
   tributaryLengths,
+  screeningWaveLoad,
   type AnchoringInput,
   type AnchoringParams,
 } from '../anchoring';
@@ -98,11 +101,20 @@ const site: Site = {
   obstacles: [],
   zones: [],
 };
+/**
+ * D72: the layout tests run where concrete anchors hold (gravel, 15 m/s, 0.5 kN/m) and with the stations
+ * of the base pattern only, so that they check the legs; the line count and the guide piles have their
+ * own tests ('more lines, then guide piles').
+ */
+const HOLD: Partial<AnchoringParams> = { seabed: 'gravelCoarseSand', windSpeed: 15, waveMin: 0.5, autoLineCount: false };
+/** The spec's defaults (medium clay, 22 m/s, 2 kN/m) with the stations of the base pattern only. */
+const SPEC: Partial<AnchoringParams> = { seabed: 'mediumClay', windSpeed: 22, waveMin: 2, autoLineCount: false };
 const base = (over: Partial<AnchoringParams> = {}, more: Partial<AnchoringInput> = {}): AnchoringInput => ({
   layout: { piers: [pier], berths },
   site,
   classes: [boat],
-  params: { ...DEFAULT_ANCHORING, tipAnchorMinLength: 1000, ...over },
+  // The light chains of LIST: no thinnest chain (D75 has its own test).
+  params: { ...DEFAULT_ANCHORING, tipAnchorMinLength: 1000, minChainDiameter: 0, ...HOLD, ...over },
   priceList: LIST,
   vatPct: 25.5,
   pierFreeboard: 0.5,
@@ -128,7 +140,11 @@ describe('defaults (spec §2, owner D64)', () => {
       pontoonDraft: 0.5,
       leewardFactor: 0.2,
       maxAnchorMass: 5000,
-      maxAnchorsPerLine: 1,
+      // D75 (owner): two in tandem as the last resort, chains of at least 20 mm, chains and concrete anchors.
+      maxAnchorsPerLine: 2,
+      minChainDiameter: 20,
+      anchorSystem: 'chain',
+      waveLoadFullHs: 0.6,
       chainLengthFactor: 5,
       winterInWater: true,
       cohesive: null,
@@ -211,26 +227,124 @@ describe('a main pier', () => {
       expect(LIST.products.find((p) => p.id === l.anchorId)!.anchorMassKg!).toBeGreaterThanOrEqual(req);
       expect(l.governing!.anchorFoS!).toBeGreaterThanOrEqual(1.5 - 1e-9);
     }
-    expect(anchoringStatus(r.lines)).toEqual({ ok: 10, piles: 0 });
+    expect(anchoringStatus(r.lines, r.piles)).toEqual({ ok: 10, piles: 0, insufficient: 0, insufficientIds: [], guide: 0, guided: [] });
     expect(anchoringStatusText(anchoringStatus(r.lines))).toBe('10 lines with concrete anchors, 0 lines with pile anchors');
   });
 
-  it('heavier needs than 5 t take a pile anchor at the end of the chain (D64)', () => {
-    const clay = plan();
+  it('heavier needs than 5 t (D75): chains stay at the joints and the lines that do not hold are insufficient, not priced', () => {
+    // The spec's defaults with the base stations only: every line would need 18–28 t, 2 × 5 t do not hold.
+    const clay = plan(SPEC);
     const sb = clay.lines.filter((l) => l.fixing === 'seabed');
-    for (const l of sb) {
-      expect(l.requiredAnchorKg).toBeGreaterThan(5000);
-      expect(l).toMatchObject({ status: 'PILE', anchorKind: 'pile', anchorId: null, anchorCount: 1 });
-      expect(l.pileReason).toBe(`block: needs ${groupThousands(l.requiredAnchorKg)} kg, max product 5 000 kg`);
-      // The factor of safety shown is the heaviest block's (5 t; the 10 t block is beyond the limit).
-      expect(l.governing!.anchorFoS!).toBeLessThan(1.5);
-    }
-    expect(clay.issues.find((i) => i.code === 'PILE_ANCHORS')!.message).toMatch(/^P1: 10 of 10 anchor lines take a pile anchor at the end of the chain: no concrete anchor of at most 5 000 kg holds them/);
-    // With a pile anchor in the price list, it is the line's product.
-    const withPile = plan({}, { priceList: { ...LIST, products: [...LIST.products, product({ id: 'pile1', category: 'anchor', anchorKind: 'pile', price: 3000 })] } });
-    expect(withPile.lines.filter((l) => l.fixing === 'seabed').every((l) => l.anchorId === 'pile1')).toBe(true);
-    // A larger limit allows the 10 t block where it holds.
+    expect(sb).toHaveLength(10);
+    expect(clay.piles).toEqual([]);
+    const short = sb.filter((l) => l.status === 'INSUFFICIENT');
+    expect(short.length).toBeGreaterThan(0);
+    expect(short.every((l) => l.anchorKind === 'block' && l.anchorId === null && l.anchorCount === 1 && l.requiredAnchorKg > 10000)).toBe(true);
+    expect(sb.some((l) => l.anchorKind === 'pile')).toBe(false);
+    expect(clay.issues.find((i) => i.code === 'CHAIN_INSUFFICIENT')!.message).toMatch(
+      /^P1: chains with concrete anchors do not hold \d+ of its 10 lines by the friction model and 2 anchors of 5 000 kg in tandem on each line \(worst P1-A\d+: needs [\d  ]+ kg at the module joints; about [\d.]+ t of anchors per metre of pontoon; ULS [\d.]+ kN\)\. Its anchoring needs a mooring design/,
+    );
+    expect(codes(clay)).not.toContain('GUIDE_PILES');
+    expect(codes(clay)).not.toContain('PILE_ANCHORS');
+    expect(anchoringStatusText(anchoringStatus(clay.lines, clay.piles))).toBe(`${10 - short.length} lines with concrete anchors, 0 lines with pile anchors; ${short.length} lines insufficient (P1)`);
+  });
+
+  it('guide piles where the chains do not hold, when chosen (D72, D75)', () => {
+    const clay = plan({ ...SPEC, anchorSystem: 'chainOrPiles' });
+    expect(clay.lines.filter((l) => l.fixing === 'seabed')).toEqual([]);
+    expect(clay.lines.some((l) => l.anchorKind === 'pile')).toBe(false);
+    const guide = clay.piles.filter((x) => x.kind === 'guide');
+    // ULS across 107.7 kN on Marinetek's strongest standard guide (70 kN): two piles, one on each side.
+    expect(guide).toHaveLength(2);
+    expect(guide.map((x) => Math.sign(x.at.x))).toEqual([-1, 1]);
+    expect(guide.every((x) => Math.abs(Math.abs(x.at.x) - (1.5 + PILE_GUIDE_OFFSET)) < 1e-9 && x.guide === 'G700' && x.placement === 'side')).toBe(true);
+    const F = Math.max(...clay.loads[0]!.cases.map((c) => c.F_uls));
+    expect(guide[0]!.loadKn).toBeCloseTo(F / 2, 9);
+    expect(clay.issues.find((i) => i.code === 'GUIDE_PILES')!.message).toMatch(/^P1: no concrete anchor of at most 5 000 kg holds its chains and 2 in tandem \(worst P1-A\d+: block: needs [\d  ]+ kg, max product 2 × 5 000 kg\)\. It is held by 2 guide piles in pile guides on its sides instead of chains/);
+    expect(anchoringStatusText(anchoringStatus(clay.lines, clay.piles))).toBe('0 lines with concrete anchors, 0 lines with pile anchors; 2 guide piles hold P1');
+    // Through mooring wells along the middle when chosen.
+    expect(plan({ ...SPEC, anchorSystem: 'chainOrPiles', pilePlacement: 'centre' }).piles.every((x) => Math.abs(x.at.x) < 1e-9)).toBe(true);
     expect(pileProduct(LIST, 25.5)).toBeNull();
+  });
+
+  it('guide piles for every pontoon when they are the chosen anchor system (D75)', () => {
+    const r = plan({ anchorSystem: 'piles' });
+    expect(r.lines.filter((l) => l.holdsId === 'P1')).toEqual([]);
+    expect(r.piles.filter((x) => x.kind === 'guide').length).toBeGreaterThanOrEqual(2);
+    expect(r.issues.find((i) => i.code === 'GUIDE_PILES')!.message).toMatch(/^P1: guide piles are the chosen anchor system\. It is held by \d+ guide piles/);
+    expect(r.loads).toHaveLength(1);
+  });
+
+  it('a guide pile on a side with fingers stands beside a finger’s root, not in the middle of a berth (D72)', () => {
+    // Fingers on the left side (−x) of P1, 0.5 m wide, at y 7–7.5, 14–14.5 and 21–21.5.
+    const fingers = [7, 14, 21].map((y, i) => ({ id: `F${i + 1}`, pierId: 'P1', shape: [{ x: -1.5, y }, { x: -6.5, y }, { x: -6.5, y: y + 0.5 }, { x: -1.5, y: y + 0.5 }] }));
+    const r = plan({ ...SPEC, anchorSystem: 'chainOrPiles' }, { layout: { piers: [pier], berths, fingers } });
+    const guide = r.piles.filter((x) => x.kind === 'guide');
+    expect(guide).toHaveLength(2);
+    // Left: the even position 7.5 m moves to the nearest finger edge + 0.6 m (8.1 m); right (no fingers): 22.5 m.
+    expect(guide[0]!.at.x).toBeCloseTo(-(1.5 + PILE_GUIDE_OFFSET), 9);
+    expect(guide[0]!.at.y).toBeCloseTo(7.5 + PILE_GUIDE_OFFSET, 9);
+    expect(guide[1]!.at.x).toBeCloseTo(1.5 + PILE_GUIDE_OFFSET, 9);
+    expect(guide[1]!.at.y).toBeCloseTo(22.5, 9);
+  });
+
+  it('more lines between the joints until every concrete anchor is at most 5 t, never closer than the minimum spacing (D72)', () => {
+    // Stiff clay, 18 m/s: 10 lines at the joints need more than 5 t; 42 lines at about 3 m hold with 5 t.
+    const few = plan({ seabed: 'stiffClay', windSpeed: 18, waveMin: 2, maxAnchorsPerLine: 1, anchorSystem: 'chainOrPiles' });
+    expect(few.piles.filter((x) => x.kind === 'guide')).toHaveLength(2);
+    // Without the D76 clearance between the anchors (packed as in D72).
+    const more = plan({ seabed: 'stiffClay', windSpeed: 18, waveMin: 2, autoLineCount: true, minAnchorClearance: 0 });
+    const sb = more.lines.filter((l) => l.fixing === 'seabed');
+    expect(sb.length).toBeGreaterThan(10);
+    expect(sb.every((l) => l.status === 'OK' && l.anchorKind === 'block' && l.requiredAnchorKg <= 5000)).toBe(true);
+    expect(more.piles).toEqual([]);
+    expect(more.issues.find((i) => i.code === 'LINES_ADDED')!.message).toMatch(new RegExp(`^P1: ${sb.length} anchor lines from \\d+ stations about [\\d.]+ m apart`));
+    // No two stations closer than the minimum spacing.
+    const t = [...new Set(sb.map((l) => Math.round(l.fix.y * 1000) / 1000))].sort((a, b) => a - b);
+    for (let i = 1; i < t.length; i++) expect(t[i]! - t[i - 1]!).toBeGreaterThanOrEqual(2 - 1e-6);
+    // The spec's defaults: even every 2 m a line would need just over 5 t: guide piles.
+    expect(plan({ ...SPEC, autoLineCount: true, maxAnchorsPerLine: 1, anchorSystem: 'chainOrPiles', minAnchorClearance: 0 }).issues.find((i) => i.code === 'GUIDE_PILES')!.message).toContain('even with more stations (at least 2.0 m apart, 0.0 m between concrete anchors)');
+  });
+
+  it('concrete anchors at least 2 m apart, concrete to concrete: rows on each side, tandems along the chain (owner, D76)', () => {
+    const o = { seabed: 'stiffClay', windSpeed: 18, waveMin: 2, autoLineCount: true } as const;
+    const packed = plan({ ...o, minAnchorClearance: 0 });
+    const spaced = plan(o);
+    const sb = (r: ReturnType<typeof plan>) => r.lines.filter((l) => l.fixing === 'seabed');
+    // Fewer stations than packed: on each side the anchors fit in a row, 1.41 m wide 5 t blocks + 2 m.
+    expect(sb(spaced).length).toBeLessThan(sb(packed).length);
+    expect(sb(spaced).every((l) => l.status === 'OK')).toBe(true);
+    for (const side of [1, -1]) {
+      const row = sb(spaced).filter((l) => Math.sign(l.anchor.x) === side);
+      const ts = row.map((l) => l.anchor.y);
+      const width = row.map((l) => blockPlanSizeM(LIST.products.find((x) => x.id === l.anchorId)!).width);
+      expect(width.reduce((a, w) => a + w + 2, 0) - 2).toBeLessThanOrEqual(Math.max(...ts) - Math.min(...ts) + Math.max(...width) + 1e-6);
+    }
+    // Tandem: the second anchor further out on the same chain, 2 m concrete to concrete, chain added.
+    const t = plan({ seabed: 'stiffClay', windSpeed: 12, waveMin: 0.5, maxAnchorMass: 3000 });
+    const pair = t.lines.find((l) => l.anchorCount === 2)!;
+    const size = blockPlanSizeM(LIST.products.find((x) => x.id === pair.anchorId)!);
+    expect(distance(pair.anchor, pair.tandem!)).toBeCloseTo(size.length + 2, 9);
+    expect(distance(pair.fix, pair.tandem!)).toBeCloseTo(distance(pair.fix, pair.anchor) + size.length + 2, 9);
+    const single = plan({ seabed: 'stiffClay', windSpeed: 12, waveMin: 0.5, maxAnchorMass: 3000, maxAnchorsPerLine: 1 }).lines.find((l) => l.id === pair.id)!;
+    expect(pair.chainLength).toBeCloseTo(Math.round((single.chainLength + size.length + 2) * 10) / 10, 9);
+    expect(t.issues.find((i) => i.code === 'TANDEM_ANCHORS')!.message).toContain('They lie 2.0 m apart concrete to concrete along the chain (owner, D76).');
+  });
+
+  it('the plan size of a concrete anchor: the price list’s, else Savorak’s 3 t block scaled by mass (D76)', () => {
+    expect(blockPlanSizeM({ lengthM: 2.0, widthM: 1.2, anchorMassKg: 3000 })).toEqual({ length: 2.0, width: 1.2 });
+    const s5 = blockPlanSizeM({ lengthM: null, widthM: null, anchorMassKg: 5000 });
+    expect(s5.length).toBeCloseTo(2.39 * Math.cbrt(5 / 3), 9);
+    expect(s5.width).toBeCloseTo(1.19 * Math.cbrt(5 / 3), 9);
+    expect(blockPlanSizeM({ lengthM: null, widthM: null, anchorMassKg: 3000 })).toEqual({ length: 2.39, width: 1.19 });
+  });
+
+  it('a superstructure on the pier adds its height to the wind area (D72)', () => {
+    const plain = plan();
+    const built = plan({}, { layout: { piers: [{ ...pier, superstructureHeight: 3 }], berths } });
+    const across = (r: typeof plain) => r.loads[0]!.cases.find((c) => c.id === 'perp+')!.wind;
+    // q · Cd(2.0) · 30 m · 3 m more across.
+    expect(across(built) - across(plain)).toBeCloseTo(windPressure(15) * 2 * 30 * 3, 6);
   });
 
   it('soft clay / mud: no friction model, pile anchors until the cohesive model is given', () => {
@@ -256,16 +370,94 @@ describe('a main pier', () => {
     expect(l2.requiredAnchorKg).toBeLessThan(l1.requiredAnchorKg);
   });
 
-  it('two blocks per line only as the user’s tandem choice, with a warning', () => {
-    const t = plan({ seabed: 'stiffClay', windSpeed: 15, waveMin: 0.5, maxAnchorsPerLine: 2, maxAnchorMass: 3000 });
+  it('two blocks in tandem only as the last resort, after more lines; never with one per line chosen (D75)', () => {
+    // 3 t pieces, base stations only: one does not hold, two in tandem do.
+    const t = plan({ seabed: 'stiffClay', windSpeed: 12, waveMin: 0.5, maxAnchorMass: 3000 });
     const pairs = t.lines.filter((l) => l.anchorCount === 2);
     expect(pairs.length).toBeGreaterThan(0);
-    expect(codes(t)).toContain('TANDEM_ANCHORS');
-    expect(codes(plan({ seabed: 'stiffClay', windSpeed: 15, waveMin: 0.5, maxAnchorMass: 3000 }))).not.toContain('TANDEM_ANCHORS');
+    expect(pairs.every((l) => l.status === 'OK' && l.anchorKind === 'block')).toBe(true);
+    expect(t.issues.find((i) => i.code === 'TANDEM_ANCHORS')!.message).toMatch(/^\d+ lines have 2 anchors in tandem, joined by chain, where one anchor of at most 3 000 kg does not hold even at the minimum line spacing \(D75; /);
+    expect(codes(plan({ seabed: 'stiffClay', windSpeed: 12, waveMin: 0.5, maxAnchorMass: 3000, maxAnchorsPerLine: 1 }))).not.toContain('TANDEM_ANCHORS');
+    // With more lines allowed, one 3 t anchor per line holds at a closer spacing first: no tandem.
+    const more = plan({ seabed: 'stiffClay', windSpeed: 12, waveMin: 0.5, maxAnchorMass: 3000, autoLineCount: true });
+    expect(more.lines.filter((l) => l.fixing === 'seabed').every((l) => l.status === 'OK' && l.anchorCount === 1)).toBe(true);
+    expect(codes(more)).toContain('LINES_ADDED');
+    expect(codes(more)).not.toContain('TANDEM_ANCHORS');
   });
 
+  it('the thinnest chain of the pontoons: 20 mm by default (owner, D75)', () => {
+    const thick = plan({ minChainDiameter: 20 });
+    const ids = new Set(thick.lines.filter((l) => l.fixing === 'seabed').map((l) => l.chainId));
+    expect([...ids]).toEqual(['c22']);
+    expect(new Set(seabed.map((l) => l.chainId)).has('c22')).toBe(false);
+  });
+
+  it('D84: a complete screening sets the anchoring’s wave load: none up to 0.3 m, linear to 2 kN/m at 0.6 m, in proportion above', () => {
+    const perp = (r: ReturnType<typeof plan>) => r.loads[0]!.cases.find((c) => c.id === 'perp+')!.wave;
+    const at = (hs50: number, over: Partial<AnchoringParams> = {}, complete = true) => plan({ waveMin: 2, ...over }, { waves: { exceeding: [], hs50, complete } });
+    expect(perp(at(0.25))).toBe(0);
+    expect(perp(at(0.3))).toBe(0);
+    expect(perp(at(0.45))).toBeCloseTo(1 * 30, 9);
+    expect(perp(at(0.6))).toBeCloseTo(2 * 30, 9);
+    expect(perp(at(0.9))).toBeCloseTo(3 * 30, 9);
+    // No AS 3962 minimum warning: the load is the screening's, not a value entered below 2 kN/m.
+    expect(codes(at(0.25))).toContain('WAVE_LOAD_FROM_SCREENING');
+    expect(codes(at(0.25))).not.toContain('WAVE_MIN_BELOW_AS3962');
+    expect(at(0.25).issues.find((i) => i.code === 'WAVE_LOAD_FROM_SCREENING')!.message).toBe(
+      'Wave line load on the anchoring 0.00 kN/m from the wave screening: largest 50-year Hm0 0.25 m, at most 0.30 m: no wave load on the anchoring (UFC 4-152-07 6-3.4.7.2: waves of 1 ft or less are generally not significant; UFC 4-159-03 Table 3-9: waves neglected in quasi-static mooring design). The 2 kN/m of AS 3962:2020 4.8.2.3 still applies to the pontoons and their connections; the static wave load here is not a dynamic analysis (mean drift and wave-frequency forces) and a wave analysis should set it.',
+    );
+    expect(at(0.45).issues.find((i) => i.code === 'WAVE_LOAD_FROM_SCREENING')!.message).toContain('2.0 kN/m × (0.45 − 0.30) / (0.60 − 0.30), linear (D84, an assumption)');
+    // UFC 4-159-03 Table 3-10: special analysis above 0.46 m for small craft.
+    expect(codes(at(0.45))).not.toContain('WAVE_DYNAMIC_ANALYSIS');
+    expect(codes(at(0.5))).toContain('WAVE_DYNAMIC_ANALYSIS');
+    // 'minimum' keeps D76; an incomplete screening falls back to it, with a note.
+    expect(perp(at(0.25, { anchorWaveLoad: 'minimum' }))).toBeCloseTo(2 * 30, 9);
+    expect(codes(at(0.25, { anchorWaveLoad: 'minimum' }))).not.toContain('WAVE_LOAD_MINIMUM_USED');
+    expect(perp(at(0.25, {}, false))).toBeCloseTo(2 * 30, 9);
+    expect(codes(at(0.25, {}, false))).toContain('WAVE_LOAD_MINIMUM_USED');
+    expect(codes(plan({ waveMin: 2 }))).toContain('WAVE_LOAD_MINIMUM_USED');
+    // A minimum entered below 2 kN/m is a wave analysis: used as given; a wave analysis' line load counts.
+    expect(perp(at(0.25, { waveMin: 0.5 }))).toBeCloseTo(0.5 * 30, 9);
+    expect(perp(at(0.25, { waveLineLoad: 1.2 }))).toBeCloseTo(1.2 * 30, 9);
+    // Another zero point.
+    expect(perp(at(0.25, { waveLoadZeroHs: 0.15 }))).toBeCloseTo(((2 * 0.1) / 0.45) * 30, 9);
+  });
+
+  it('D84: screeningWaveLoad', () => {
+    expect(screeningWaveLoad(0.3, 2, 0.3, 0.6)).toBe(0);
+    expect(screeningWaveLoad(0.4, 2, 0.3, 0.6)).toBeCloseTo(2 / 3, 12);
+    expect(screeningWaveLoad(1.2, 2, 0.3, 0.6)).toBeCloseTo(4, 12);
+    // Zero point at or above the full one: none up to it, then the D76 proportion (at least the minimum).
+    expect(screeningWaveLoad(0.5, 2, 0.6, 0.6)).toBe(0);
+    expect(screeningWaveLoad(0.7, 2, 0.6, 0.6)).toBeCloseTo((2 * 0.7) / 0.6, 12);
+    expect(screeningWaveLoad(0.7, 2, 0.3, 0)).toBe(2);
+  });
+
+  it('the wave minimum is never below 2 kN/m and grows with the screening’s 50-year wave above 0.6 m (AS 3962:2020 4.8.2.3, D76)', () => {
+    const perp = (r: ReturnType<typeof plan>) => r.loads[0]!.cases.find((c) => c.id === 'perp+')!.wave;
+    const at = (hs50: number | null, over: Partial<AnchoringParams> = {}) => plan({ waveMin: 2, ...over }, { waves: { exceeding: [], hs50 } });
+    expect(perp(at(0.15))).toBeCloseTo(2 * 30, 9);
+    expect(perp(at(0.6))).toBeCloseTo(2 * 30, 9);
+    expect(perp(at(null))).toBeCloseTo(2 * 30, 9);
+    expect(perp(at(0.9))).toBeCloseTo(3 * 30, 9);
+    expect(perp(at(1.2))).toBeCloseTo(4 * 30, 9);
+    expect(perp(at(0.9, { waveLoadFullHs: 0 }))).toBeCloseTo(2 * 30, 9);
+    expect(codes(at(0.3))).not.toContain('WAVE_LOAD_FROM_SCREENING');
+    const high = at(0.9);
+    expect(high.issues.find((i) => i.code === 'WAVE_LOAD_FROM_SCREENING')!.message).toBe(
+      "Wave line load at least 3.00 kN/m: 2.0 kN/m × 0.90 m / 0.60 m. The screening's largest 50-year wave is above the 0.60 m of AS 3962:2020 Table 4.2, for which the 2 kN/m minimum is given; the minimum is raised in proportion to the wave height (D76, an assumption). A wave analysis should set the wave load.",
+    );
+    // A minimum below 2 kN/m from a more specific analysis is used as given (and warned), not raised.
+    const analysed = plan({ waveMin: 0.5 }, { waves: { exceeding: [], hs50: 0.9 } });
+    expect(perp(analysed)).toBeCloseTo(0.5 * 30, 9);
+    expect(codes(analysed)).toContain('WAVE_MIN_BELOW_AS3962');
+    // A wave analysis' own line load still counts when larger.
+    expect(perp(plan({ waveMin: 2, waveLineLoad: 3.5 }, { waves: { exceeding: [], hs50: 0.9 } }))).toBeCloseTo(3.5 * 30, 9);
+  });
+
+
   it('square legs (0°) leave the load along the pier unresisted: an error', () => {
-    const square = plan({ splayAngle: 0 });
+    const square = plan({ splayAngle: 0, windSpeed: 8 });
     const errs = square.issues.filter((i) => i.code === 'NO_LEG_FOR_DIRECTION');
     expect(errs.map((e) => e.severity)).toEqual(['error', 'error']);
     expect(errs.map((e) => e.message.slice(0, 7))).toEqual(['P1 par+', 'P1 par-']);
@@ -279,6 +471,15 @@ describe('a main pier', () => {
   it('warnings: winter use (D17), boats outside Table 4.4, over 25 m, waves above the criteria', () => {
     expect(codes(r)).toContain('WINTER_IN_WATER');
     expect(codes(plan({ winterInWater: false }))).not.toContain('WINTER_IN_WATER');
+    // D81: without an ice thickness the D17 case asks for one; with one the ice data names the 30 m pier.
+    expect(codes(r)).toContain('ICE_THICKNESS_NOT_GIVEN');
+    expect(codes(plan({ winterInWater: false }))).not.toContain('ICE_THICKNESS_NOT_GIVEN');
+    const ice = plan({ iceThickness: 0.4 }).issues.filter((i) => i.code.startsWith('ICE_'));
+    expect(ice.map((i) => i.code)).toEqual(['ICE_DATA']);
+    expect(ice[0]!.message).toContain('h² MN = 160 kN');
+    expect(ice[0]!.message).toContain('not a load on their anchors');
+    expect(plan({ iceThickness: 0.4, anchorSystem: 'piles' }).issues.find((i) => i.code === 'ICE_DATA')!.message).toMatch(/the plan has \d+ piles/);
+    expect(DEFAULT_ANCHORING.iceThickness).toBe(0);
     const small = { ...boat, length: 6 };
     expect(codes(plan({}, { classes: [small] }))).toContain('VESSEL_OUTSIDE_TABLE_4_4');
     expect(codes(plan({}, { classes: [{ ...boat, length: 30 }] }))).toContain('VESSEL_OVER_25M_TODO');
@@ -380,19 +581,21 @@ describe('the layout of other legs', () => {
 
   it('a breakwater: outward pairs at both ends, sized as a wave attenuator with the FCG 2022 rules (D58)', () => {
     const bw: Site = { ...site, breakwaters: [{ id: 'BW1', start: { x: -40, y: 80 }, end: { x: 40, y: 80 }, product: '4300K' }] };
-    const r = anchoringPlan({ ...base(), layout: { piers: [], berths: [] }, site: bw, classes: [] });
+    const r = anchoringPlan({ ...base({ autoLineCount: true }), layout: { piers: [], berths: [] }, site: bw, classes: [] });
     const own = r.lines.filter((l) => l.holdsId === 'BW1');
     expect(own.filter((l) => l.role === 'tip')).toHaveLength(4);
     expect(r.loads[0]!.kind).toBe('breakwater');
-    expect(r.issues.map((i) => i.code)).toEqual(expect.arrayContaining(['BREAKWATER_ANCHORING', 'FCG_CHAIN', 'FCG_ANCHOR_MASS_PER_METRE']));
+    // D72: with the lines added for 5 t anchors the FCG anchor mass per metre is met.
+    expect(r.issues.map((i) => i.code)).toEqual(expect.arrayContaining(['BREAKWATER_ANCHORING', 'FCG_CHAIN', 'LINES_ADDED']));
+    expect(r.issues.map((i) => i.code)).not.toContain('FCG_ANCHOR_MASS_PER_METRE');
   });
 
   it('a finger longer than the limit gets an end pile: half the full broadside wind of its boats (D31)', () => {
     // A thin finger between P1-L1 (ends at y 5) and P1-L2 (starts at y 5).
     const finger = { id: 'F1', pierId: 'P1', shape: [{ x: -1.5, y: 5 }, { x: -1.5, y: 5.02 }, { x: -15, y: 5.02 }, { x: -15, y: 5 }] };
     const big = { ...boat, length: 14 };
-    const r = plan({}, { layout: { piers: [pier], berths, fingers: [finger] }, classes: [big] });
-    expect(r.piles).toHaveLength(1);
+    const r = plan({ windSpeed: 22, autoLineCount: true }, { layout: { piers: [pier], berths, fingers: [finger] }, classes: [big] });
+    expect(r.piles.filter((x) => x.kind !== 'guide')).toHaveLength(1);
     // The berths each side of the finger (P1-L1 ends at y 5, P1-L2 starts at 5): 2 boats.
     const q = windPressure(22);
     expect(r.piles[0]!.loadKn).toBeCloseTo((2 * q * 1.1 * vesselWindArea('motor', 14).beam) / 2, 9);
@@ -447,7 +650,7 @@ describe('the block of one line (D62, D64)', () => {
 
 describe('friction sensitivity (D62)', () => {
   it('block masses for μ 0.2 / 0.3 / 0.5 over every load case of each line', () => {
-    const r = plan();
+    const r = plan({ seabed: 'mediumClay', windSpeed: 12, autoLineCount: true });
     const s = frictionSensitivity(r.lines, DEFAULT_ANCHORING, LIST);
     expect(s.rows.map((x) => [x.friction, x.current])).toEqual([
       [0.2, false],

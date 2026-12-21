@@ -17,7 +17,6 @@ import { esc, printDocument, tableHelpers } from './htmlDoc';
 import { pierSummaries } from './berthList';
 import { anchoringPlanSvg, layoutPlanSvg } from './planSvg';
 import { basisRows, notesList, summaryHtml } from './reportSummary';
-import { localizeMessage, mooringNoteText, priceParameterSource, priceParameterText } from '../fiMessages';
 import { fairwayWidthFor } from '../../engine/fill';
 import { waveScreeningParts } from './waveReport';
 import { pierAxis } from '../../engine/rows';
@@ -72,10 +71,13 @@ const ANCHORING: (keyof AnchoringParams)[] = [
   'leewardFactor',
   'waveLineLoad',
   'waveMin',
+  'waveLoadFullHs',
+  'waveLoadZeroHs',
   'currentSpeed',
   'pontoonDraft',
   'extraStatic',
   'iceLineLoad',
+  'iceThickness',
   'unevenFactor',
   'slopeDeg',
   'capacityFactor',
@@ -96,12 +98,11 @@ export function buildReportHtml(input: ReportInput): string {
   const t = (key: StringKey) => translate(language, key);
   const { table, kv } = tableHelpers(t);
   /** U42: engine messages in the report's language. */
-  const L = (text: string) => localizeMessage(text, language);
   const issues = (list: Layout['issues']) =>
     list.length === 0
       ? `<p class="small">${esc(t('results.noIssues'))}</p>`
       : `<ul>${groupIssues(list)
-          .map((g) => `<li><b>${esc(t(`severity.${g.severity}`))}</b>: ${esc(L(g.issues[0]!.message))}${g.issues.length > 1 ? ` <i>(+${g.issues.length - 1} ${esc(t('issues.similar'))})</i>` : ''}</li>`)
+          .map((g) => `<li><b>${esc(t(`severity.${g.severity}`))}</b>: ${esc(g.issues[0]!.message)}${g.issues.length > 1 ? ` <i>(+${g.issues.length - 1} ${esc(t('issues.similar'))})</i>` : ''}</li>`)
           .join('')}</ul>`;
   const parts: string[] = [];
 
@@ -151,7 +152,8 @@ export function buildReportHtml(input: ReportInput): string {
         unit: '',
         values: cell((m) => {
           const seabed = m.anchoring.lines.filter((l) => l.fixing === 'seabed' && l.role !== 'buoy');
-          return `${formatCount(seabed.filter((l) => l.status === 'PILE').length, language)} / ${formatCount(seabed.length, language)}`;
+          const guide = m.anchoring.piles.filter((x) => x.kind === 'guide').length;
+          return `${formatCount(seabed.filter((l) => l.status !== 'OK').length, language)} / ${formatCount(seabed.length, language)}${guide > 0 ? ` · ${t('compare.guidePiles').replace('{n}', formatCount(guide, language))}` : ''}`;
         }),
         best: [],
       },
@@ -255,7 +257,7 @@ export function buildReportHtml(input: ReportInput): string {
   // D40, D41, D47: wave screening, when a fetch and a wind are entered.
   parts.push(...waveScreeningParts(project, layout.piers, language));
 
-  // D52: AS 3962-2001 advisory checks, notes of one kind grouped (U38).
+  // D52, D80: AS 3962:2020 advisory checks, notes of one kind grouped (U38).
   parts.push(`<h2>${esc(t('as3962.title'))}</h2>`);
   parts.push(asNotes.length === 0 ? `<p>${esc(t('as3962.none'))}</p>` : notesList(asNotes, language));
   parts.push(`<p class="small">${esc(t('as3962.note'))}</p>`);
@@ -280,7 +282,7 @@ export function buildReportHtml(input: ReportInput): string {
     parts.push(
       kv([
         [t('anchoring.lines'), formatCount(anchoring.lines.length, language)],
-        [t('anchoring.status'), anchoringStatusLabel(t, anchoring.lines, language)],
+        [t('anchoring.status'), anchoringStatusLabel(t, anchoring, language)],
         [t('anchoring.maxLine'), `${formatKn(anchoring.lines.reduce((m, l) => Math.max(m, l.horizontalKn), 0), language)} kN`],
         [t('anchoring.maxMass'), `${formatCount(anchoring.lines.filter((l) => l.role !== 'buoy' && Number.isFinite(l.requiredAnchorKg)).reduce((m, l) => Math.max(m, l.requiredAnchorKg), 0), language)} kg`],
         ...(anchoring.lines.some((l) => l.role === 'buoy')
@@ -291,16 +293,19 @@ export function buildReportHtml(input: ReportInput): string {
           : []),
         ...sum((l) => name(l.chainId), (l) => l.chainLength).map(([n, m]): [string, string] => [`${t('anchoring.chains')}: ${n}`, `${formatLength(m, language)} m`]),
         ...sum(
-          (l) => (l.status === 'PILE' && !l.anchorId ? t('anchoring.pileAnchor') : name(l.anchorId)),
+          (l) => (l.status === 'INSUFFICIENT' ? t('anchoring.insufficientAnchor') : l.status === 'PILE' && !l.anchorId ? t('anchoring.pileAnchor') : name(l.anchorId)),
           (l) => l.anchorCount,
           anchoring.lines.filter((l) => l.fixing === 'seabed'),
         ).map(([n, c]): [string, string] => [`${t('anchoring.anchors')}: ${n}`, formatCount(c, language)]),
         ...(anchoring.lines.some((l) => l.fixing === 'wall') ? [[t('anchoring.wallFixings'), formatCount(anchoring.lines.filter((l) => l.fixing === 'wall').length, language)] as [string, string]] : []),
-        ...(anchoring.piles.length > 0 ? [[t('anchoring.endPiles'), formatCount(anchoring.piles.length, language)] as [string, string]] : []),
+        ...(anchoring.piles.some((x) => x.kind !== 'guide') ? [[t('anchoring.endPiles'), formatCount(anchoring.piles.filter((x) => x.kind !== 'guide').length, language)] as [string, string]] : []),
+        ...(anchoring.piles.some((x) => x.kind === 'guide')
+          ? [[t('anchoring.guidePiles'), `${formatCount(anchoring.piles.filter((x) => x.kind === 'guide').length, language)} (${[...new Set(anchoring.piles.filter((x) => x.kind === 'guide').map((x) => x.holdsId))].join(', ')})`] as [string, string]]
+          : []),
       ]),
     );
     // U39: the anchoring plan as a drawing.
-    parts.push(`<div class="chart"><h3>${esc(t('plan.anchoringTitle'))}</h3>${anchoringPlanSvg({ site: project.site, layout, lines: anchoring.lines, language })}<p class="small">${esc(t('plan.anchoringCaption'))}</p></div>`);
+    parts.push(`<div class="chart"><h3>${esc(t('plan.anchoringTitle'))}</h3>${anchoringPlanSvg({ site: project.site, layout, lines: anchoring.lines, piles: anchoring.piles, language })}<p class="small">${esc(t('plan.anchoringCaption'))}</p></div>`);
     // D64: the spec's required text, the load table and the governing cases.
     parts.push(`<p class="disclaimer">${esc(t('mooring.disclaimer'))}</p>`);
     const n2 = (x: number) => formatKn(x, language);
@@ -318,7 +323,7 @@ export function buildReportHtml(input: ReportInput): string {
     parts.push(`<h3>${esc(t('mooring.governing'))}</h3>`);
     // Factor of safety with its colour of the spec (§8): ● target met, ◐ at least 1, ○ below 1.
     const fosText = (x: number | null | undefined, goal: number) =>
-      x === null || x === undefined || !Number.isFinite(x) ? '–' : `${x.toFixed(2).replace('.', language === 'fi' ? ',' : '.')} ${x >= goal - 1e-9 ? '●' : x >= 1 ? '◐' : '○'}`;
+      x === null || x === undefined || !Number.isFinite(x) ? '–' : `${x.toFixed(2)} ${x >= goal - 1e-9 ? '●' : x >= 1 ? '◐' : '○'}`;
     parts.push(
       table(
         [t('mooring.pontoon'), t('anchoring.lines'), t('mooring.case'), 'Th (kN)', 'Fv (kN)', t('mooring.chainFoS'), t('mooring.anchorFoS'), t('mooring.massReq'), t('mooring.anchors')],
@@ -327,7 +332,8 @@ export function buildReportHtml(input: ReportInput): string {
           const worst = own.reduce<(typeof own)[number] | null>((w, l) => (!w || (l.governing?.anchorFoS ?? Infinity) < (w.governing?.anchorFoS ?? Infinity) ? l : w), null);
           const g = worst?.governing ?? null;
           const masses = own.map((l) => l.requiredAnchorKg).filter((x) => Number.isFinite(x));
-          const piles = own.filter((l) => l.status === 'PILE').length;
+          const piles = own.filter((l) => l.status !== 'OK').length;
+          const guide = anchoring.piles.filter((x) => x.kind === 'guide' && x.holdsId === pl.id).length;
           return [
             esc(pl.id),
             esc(formatCount(own.length, language)),
@@ -337,7 +343,7 @@ export function buildReportHtml(input: ReportInput): string {
             esc(fosText(own.reduce((m, l) => Math.min(m, l.chainFoS ?? Infinity), Infinity), project.anchoring.chainSafetyFactor)),
             esc(fosText(g?.anchorFoS, project.anchoring.slidingSafetyFactor)),
             esc(masses.length > 0 ? `${formatCount(Math.max(...masses), language)} kg` : '–'),
-            esc(`${formatCount(own.length - piles, language)} / ${formatCount(piles, language)}`),
+            esc(guide > 0 ? t('compare.guidePiles').replace('{n}', formatCount(guide, language)) : `${formatCount(own.length - piles, language)} / ${formatCount(piles, language)}`),
           ];
         }),
         [1, 3, 4, 5, 6, 7],
@@ -345,11 +351,11 @@ export function buildReportHtml(input: ReportInput): string {
     );
     parts.push(`<p class="small">${esc(t('mooring.legend'))}</p>`);
     parts.push(issues(anchoring.issues));
-    appendix.push(`<h3>${esc(t('mooring.notes'))}</h3><ul class="small">${MOORING_NOTES.map((n) => `<li>${esc(mooringNoteText(n, language))}</li>`).join('')}</ul>`);
+    appendix.push(`<h3>${esc(t('mooring.notes'))}</h3><ul class="small">${MOORING_NOTES.map((n) => `<li>${esc(n.text)}</li>`).join('')}</ul>`);
     // D62: block masses for other friction coefficients.
     const sens = frictionSensitivity(anchoring.lines, project.anchoring, priceList);
     if (sens.lines > 0) {
-      const dec = (x: number) => String(x).replace('.', language === 'fi' ? ',' : '.');
+      const dec = (x: number) => String(x);
       appendix.push(`<h3>${esc(t('sensitivity.title'))}</h3>`);
       appendix.push(
         table(
@@ -377,7 +383,7 @@ export function buildReportHtml(input: ReportInput): string {
         [t('cost.overhead'), euro(estimate.overhead)],
         [t('cost.contingency'), euro(estimate.contingency)],
         [`${t('cost.totalVat0')}${excludes}`, euro(estimate.totalVat0)],
-        [`${t('cost.vat')} ${String(estimate.vatPct).replace('.', language === 'fi' ? ',' : '.')} %`, euro(estimate.vat)],
+        [`${t('cost.vat')} ${String(estimate.vatPct)} %`, euro(estimate.vat)],
         [`${t('cost.totalWithVat')}${excludes}`, euro(estimate.totalWithVat)],
         [t('cost.range'), `${euro(estimate.range[0])} … ${euro(estimate.range[1])}`],
         [t('cost.perBerth'), euro(estimate.perBerth)],
@@ -390,7 +396,7 @@ export function buildReportHtml(input: ReportInput): string {
       parts.push(
         table(
           [t('cost.product'), t('cost.quantity'), t('report.basis')],
-          estimate.unpriced.map((u) => [esc(L(u.name)), `${esc(String(Math.round(u.quantity * 10) / 10).replace('.', language === 'fi' ? ',' : '.'))} ${esc(u.unit)}`, `<span class="small">${esc(L(u.reason))}</span>`]),
+          estimate.unpriced.map((u) => [esc(u.name), `${esc(String(Math.round(u.quantity * 10) / 10))} ${esc(u.unit)}`, `<span class="small">${esc(u.reason)}</span>`]),
           [1],
         ),
       );
@@ -408,17 +414,17 @@ export function buildReportHtml(input: ReportInput): string {
     );
     parts.push(`<p class="small">${esc(t('equipment.note'))}</p>`);
     parts.push(`<p class="small">${esc(t('cost.note'))} ${esc(t('cost.benchmark'))}</p>`);
-    if (estimate.notes.length > 0) parts.push(`<ul class="small">${estimate.notes.map((n) => `<li>${esc(L(n))}</li>`).join('')}</ul>`);
+    if (estimate.notes.length > 0) parts.push(`<ul class="small">${estimate.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`);
     parts.push(`<h3>${esc(t('cost.bom'))}</h3>`);
     parts.push(
       table(
         [t('cost.product'), t('cost.quantity'), t('report.unitPrice'), t('report.total'), t('report.basis')],
         estimate.lines.map((l) => [
-          `${esc(L(l.name))}<br><span class="small">${esc(l.supplier)}</span>`,
-          `${esc(String(l.orderQuantity).replace('.', language === 'fi' ? ',' : '.'))} ${esc(l.unit)}`,
+          `${esc(l.name)}<br><span class="small">${esc(l.supplier)}</span>`,
+          `${esc(String(l.orderQuantity))} ${esc(l.unit)}`,
           l.unitPrice === null ? '–' : esc(euro(l.unitPrice)),
           l.total === null ? '–' : esc(euro(l.total)),
-          `<span class="small">${esc(l.basis.split('; ').map(L).join('; '))}</span>`,
+          `<span class="small">${esc(l.basis)}</span>`,
         ]),
         [1, 2, 3],
       ),
@@ -431,7 +437,7 @@ export function buildReportHtml(input: ReportInput): string {
     appendix.push(
       table(
         [t('report.item'), t('report.value'), t('report.source')],
-        priceList.parameters.map((x) => [esc(priceParameterText(x.key, x.description, language)), esc(`${x.value} ${x.unit}`.trim()), `<span class="small">${esc(priceParameterSource(x.key, x.source, language))}</span>`]),
+        priceList.parameters.map((x) => [esc(x.description || x.key), esc(`${x.value} ${x.unit}`.trim()), `<span class="small">${esc(x.source)}</span>`]),
         [1],
       ),
     );
@@ -441,7 +447,7 @@ export function buildReportHtml(input: ReportInput): string {
       table(
         [t('cost.product'), t('report.source'), t('report.date')],
         used.map((l) => [
-          `${esc(L(l.name))}${/ESTIMATE|Assumption/.test(l.note) ? `<br><span class="small">${esc(L(l.note))}</span>` : ''}`,
+          `${esc(l.name)}${/ESTIMATE|Assumption/.test(l.note) ? `<br><span class="small">${esc(l.note)}</span>` : ''}`,
           l.sourceUrl ? `<a href="${esc(l.sourceUrl)}">${esc(l.sourceUrl)}</a>` : '–',
           esc(l.sourceDate),
         ]),

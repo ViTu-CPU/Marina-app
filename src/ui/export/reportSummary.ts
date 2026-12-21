@@ -9,7 +9,6 @@ import { WAVE_SECTORS } from '../../engine/waves';
 import { translate, type Language, type StringKey } from '../../i18n';
 import type { CostModel } from '../costModel';
 import { formatCount, formatEuro, formatLength } from '../format';
-import { localizeMessage } from '../fiMessages';
 import { esc } from './htmlDoc';
 
 export interface NoteGroup {
@@ -40,7 +39,7 @@ export function notesList(notes: readonly As3962Note[], language: Language): str
   return `<ul>${groupNotes(notes)
     .map(
       (g) =>
-        `<li${g.note.severity === 'warning' ? ' class="warn"' : ''}><strong>${esc(g.note.clause)}</strong> ${esc(localizeMessage(g.note.message, language))}${
+        `<li${g.note.severity === 'warning' ? ' class="warn"' : ''}><strong>${esc(g.note.clause)}</strong> ${esc(g.note.message)}${
           g.count > 1 ? ` <i>(+${g.count - 1} ${esc(t('issues.similar'))}${g.others.length > 0 ? `: ${esc(g.others.join(', '))}` : ''})</i>` : ''
         }</li>`,
     )
@@ -74,16 +73,22 @@ export function openItems(input: SummaryInput): OpenItem[] {
   const fill = (key: StringKey, values: Record<string, string>) => Object.entries(values).reduce((s, [k, v]) => s.replace(`{${k}}`, v), t(key));
   const items: OpenItem[] = [];
   const errors = layout.issues.filter((i) => i.severity === 'error');
-  if (errors.length > 0) items.push({ bad: true, text: fill('summary.errors', { n: n(errors.length), first: localizeMessage(errors[0]!.message, language) }) });
+  if (errors.length > 0) items.push({ bad: true, text: fill('summary.errors', { n: n(errors.length), first: errors[0]!.message }) });
   const leftOut = layout.issues.filter((i) => i.code === 'BERTHS_LEFT_OUT_UNREACHABLE');
-  if (leftOut.length > 0) items.push({ bad: true, text: localizeMessage(leftOut[0]!.message, language) });
+  if (leftOut.length > 0) items.push({ bad: true, text: leftOut[0]!.message });
   if (model) {
     const seabed = model.anchoring.lines.filter((l) => l.fixing === 'seabed' && l.role !== 'buoy');
     const piles = seabed.filter((l) => l.status === 'PILE').length;
     if (piles > 0) items.push({ bad: true, text: fill('summary.piles', { n: n(piles), total: n(seabed.length) }) });
-    const weak = seabed.filter((l) => l.status !== 'PILE' && (l.governing?.anchorFoS ?? Infinity) < 1).length;
+    // D75: chain lines that concrete anchors of the allowed mass do not hold.
+    const short = seabed.filter((l) => l.status === 'INSUFFICIENT');
+    if (short.length > 0) items.push({ bad: true, text: fill('summary.insufficient', { n: n(short.length), total: n(seabed.length), ids: [...new Set(short.map((l) => l.holdsId))].join(', ') }) });
+    // D72: pontoons held by guide piles because no concrete anchor holds them.
+    const guide = model.anchoring.piles.filter((x) => x.kind === 'guide');
+    if (guide.length > 0) items.push({ bad: true, text: fill('summary.guidePiles', { n: n(guide.length), ids: [...new Set(guide.map((x) => x.holdsId))].join(', ') }) });
+    const weak = seabed.filter((l) => l.status === 'OK' && (l.governing?.anchorFoS ?? Infinity) < 1).length;
     if (weak > 0) items.push({ bad: true, text: fill('summary.weakAnchors', { n: n(weak) }) });
-    if (model.estimate.unpriced.length > 0) items.push({ bad: false, text: fill('summary.unpriced', { n: n(model.estimate.unpriced.length), names: model.estimate.unpriced.map((u) => localizeMessage(u.name, language)).join('; ') }) });
+    if (model.estimate.unpriced.length > 0) items.push({ bad: false, text: fill('summary.unpriced', { n: n(model.estimate.unpriced.length), names: model.estimate.unpriced.map((u) => u.name).join('; ') }) });
   }
   if (waves && waves.bad.length > 0) {
     items.push({ bad: true, text: `${fill('summary.waves', { dirs: waves.bad.map((k) => WAVE_SECTORS[k]!).join(', ') })} ${t(`waveAdvice.${waves.advice}`)}` });

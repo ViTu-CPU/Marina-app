@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BOAT_CLASSES, DEFAULT_PARAMS } from '../defaults';
+import { monohullBeam } from '../as3962';
 import { DEMO_PROJECTS, IRREGULAR_BAY_SITE, RECT_BASIN_SITE } from '../demos';
 import {
   distance,
@@ -64,13 +65,14 @@ describe('demo sites (SPEC §9)', () => {
 });
 
 describe('defaults', () => {
-  it('default boat mix is the SPEC §9 mix and the shares sum to 1', () => {
+  it('default boat mix: SPEC §9 lengths and shares, beams of AS 3962:2020 Table 3.2 (D78); shares sum to 1', () => {
     expect(DEFAULT_BOAT_CLASSES.map((c) => [c.length, c.beam, c.share])).toEqual([
-      [5.0, 2.0, 0.3],
-      [7.0, 2.5, 0.35],
-      [9.0, 3.0, 0.25],
-      [12.0, 3.5, 0.1],
+      [5.0, 3.0, 0.3], // below the table: its 6 m beam
+      [7.0, 3.2, 0.35],
+      [9.0, 3.7, 0.25],
+      [12.0, 4.3, 0.1],
     ]);
+    for (const c of DEFAULT_BOAT_CLASSES) expect(c.beam).toBe(monohullBeam(c.length));
     expect(DEFAULT_BOAT_CLASSES.reduce((s, c) => s + c.share, 0)).toBeCloseTo(1, 12);
   });
 

@@ -994,6 +994,37 @@ taut chain of length c·h lets the buoy move √(c² − 1)·h towards the pier 
   FINCHART). Licence CC BY 4.0 with Traficom's attribution
   ([bathymetric data](https://traficom.fi/en/hydrography/hydrographic-data-services/bathymetric-data)).
 
+### 10.3 Maximum wave height against significant wave height (read 2026-12-20/21, DECISIONS D82)
+
+- **AS 3962:2020 *Marina design*** (owner's PDF, not kept in the repo, D42). 4.8.2.1 "Limitation on
+  wave height in marinas", note after Table 4.2: *"Maximum wave height shall not exceed 1.5 times the
+  moderate conditions Hs criteria."* Table 4.2 note: *"for a “moderate” wave climate multiply wave
+  height by 1.25"*. Commentary C4.8.2.2: Hm0 *"being an approximation for Hs although typically slightly
+  larger by a factor of 1.0 to 1.05"*; *"In open ocean conditions, wind-generated waves tend towards a
+  Rayleigh distributed wave spectrum, which has the following relationships … H10 = 1.27 × Hs, H1 = 1.67
+  × Hs, Hmax = 1.85Hs"*, and *"These general relationships vary according to the meteorological and
+  oceanographic conditions … water depth, fetch length …, storm duration"*. 1.3.38: Hs is the average
+  of the highest third of the waves of a *"“Rayleigh distributed” spectrum of wave heights"*.
+- **USACE, Coastal Engineering Manual EM 1110-2-1100, Part II, Chapter 1 "Water Wave Mechanics"
+  (30 April 2002)** ([PDF copy](https://pdhonline.com/courses/c772/Part-II-Chap_1entire.pdf); equations
+  checked on the page image, p. II-1-74). §II-1-3.c(7): Rayleigh distribution under the narrow-band
+  condition (Longuet-Higgins 1952); Eq. II-1-132 *"Hmax = 1.86 H1/3 (for 1000 wave cycles in the
+  record)"*; Eq. II-1-133, *"most probable maximum wave height in a record containing N waves"*: Hmax =
+  [√log N + 0.2886/√log N − 0.247/(log N)^3/2] Hrms with H1/3 = 1.416 Hrms. (g): *"In general, the
+  Rayleigh distribution tends to overpredict the larger wave heights in all depths."* (h): near the
+  coast *"it may overestimate the number of large waves"*. §II-1-4 (5), p. II-1-88: *"In general in deep
+  water H1/3 and Hm0 are very close in value"*. Own check: Eq. II-1-133 with N = 1000 (natural
+  logarithm) gives 2.724 Hrms = 1.92 H1/3, not 1.86; 1.86 is the mode √(ln N / 2) = 1.858 and the
+  0.2886 term (γ/2) belongs to the expected value, so the equation's label and the 1.86 do not quite
+  agree. Not used beyond the comparison.
+- **Janssen, P.A.E.M. (2015), *Notes on the maximum wave height distribution*, ECMWF Technical
+  Memorandum 755** ([ecmwf.int](https://www.ecmwf.int/sites/default/files/elibrary/2015/10185-notes-maximum-wave-height-distribution.pdf)):
+  heights normalised by Hs = 4√m0; for a series of 100 waves the expected maximum *"only increases from
+  1.8 until 1.9 for an increase in ∆ from 0 to 0.1"* (steepness); a freak wave exceeds Hs *"by a factor
+  2"*.
+- Not read: DNV-RP-C205 (the copy at home.hvl.no answered 404; dnv.com needs a login) and Goda,
+  *Random Seas and Design of Maritime Structures* (2000, not online).
+
 ## 11. AS 3962-2001 *Guidelines for design of marinas* (read 2026-11-15)
 
 The owner supplied a copy of AS 3962-2001 and asked that it be used to check and update the
@@ -1189,4 +1220,46 @@ date 14.11.2014), read for the breakwater proposal (DECISIONS D48):
   equipment is on the piers but give no distances. A Merenkulkulaitos guideline (3/2007) with ladders
   every 25 m and a life ring within 50 m appeared only in a search excerpt; the document was not read and
   is not used. pargas.fi and doria.fi did not answer from this environment (DNS).
+
+## 16. Wave load on the anchoring of floating pontoons (read 2026-12-21, DECISIONS D84)
+
+Question (owner, 2026-12-21): why does the plan ask for pile anchors where chains and concrete anchors
+are used in practice, and is the wave load of a floating pontoon the same as on a quay wall? Findings:
+
+- **AS 3962:2020** (owner's PDF, not kept in the repo, D42). 4.8.2.3: *"In the absence of more specific
+  analysis, all floating elements of a marina shall be designed for a minimum horizontal force of 2 kN/m
+  for the wave criteria given in Table 4.2. The longitudinal strength of floating structures due to wave
+  action shall also be checked."* 4.8.2.4: *"Wave loads are cyclic, with the drag component being out of
+  phase with the inertial component. In addition, both these loads change direction throughout the
+  passage of the wave."* 4.11: *"Floating structures should be designed to include the effect of the
+  elasticity in the anchorage system."* Read: the 2 kN/m is a design force for the floating elements; the
+  standard does not say it is a static load that the anchors take on every pontoon at the same time.
+- **UFC 4-159-03** *Design: Moorings* (12 March 2020, www.wbdg.org/FFC/DOD/UFC/ufc_4_159_03_2020.pdf),
+  ship moorings, used here by analogy. Table 3-9 *Quasi-Static Design Notes*: *"Waves: Neglected. If waves
+  are believed to be important, then dynamic analyses are recommended."* Table 3-10 *Conditions Requiring
+  Special Analysis*: *"Wind waves > 1.5 ft (0.46 m) for small craft"*, *"Wind > 39 knots (20 m/s) for small craft"*.
+- **UFC 4-152-07** *Design: Small Craft Berthing Facilities* (14 July 2009, Change 1, 1 September 2012,
+  www.wbdg.org/FFC/DOD/UFC/ufc_4_152_07_2009_c1.pdf). 6-3.4.7.1: *"Structural designers often use the
+  maximum wave height to size members and connections, while the significant waveheight is used to
+  estimate floating dock motions and cyclic loads for fatigue analyses."* 6-3.4.7.2: *"Generally, when the
+  design wave height exceeds 1 foot, it could be a significant factor in design and a rational method
+  should be used to determine the wave forces"*. 6-3.4.8: *"Inadequate anchorage is probably the most
+  frequent cause of failure"*. 6-4.2.3.2: *"where the extreme wave exposure favors a more compliant
+  anchorage to reduce peak loads, anchor lines are often used"*. Which wave height 6-3.4.7.2 means is not
+  stated; D84 reads it as Hs (6-3.4.7.1: Hs for dock motions): an interpretation.
+- **Aliprantis, A. & Jarlgren, E. (2026)**, master's thesis, Chalmers (odr.chalmers.se; the owner's
+  upload is the same file, md5 b2cc5c99…), on SF Marina's anchoring: *"For typical sheltered pontoon
+  installations, the environmental load is often strongly influenced by wind acting on the projected area
+  above the water surface."* And, against neglecting waves: *"low expected wave heights do not mean that
+  wave loading can always be neglected. Wave loading is dynamic and may introduce both wave-frequency
+  loads and low-frequency drift effects, which can increase pontoon motion and line tension"* (Ma et al.
+  2019). Its anchor capacity model (Lin & Nakamura 1993, embedment about one third of the anchor height)
+  is not used yet: a separate decision.
+- **Measured in the tool** (defaults, Iisalmi reference I102: 100 m, the drawing 20 × 3.2 t): with 2 kN/m
+  the wave is about 80 % of the design load and the plan asks for 43 t per line; with no wave load the
+  20 lines need about 4.1 t (1.3 × the drawing). With a complete screening (D84): 50-year Hm0 0.25 m →
+  20 lines of about 4.1 t, all holding; 0.40 m (0.67 kN/m) → 40 lines, tandem, about 340 t; 0.60 m → as D76.
+  The remaining difference is the friction-only anchor capacity (spec), not the wave load.
+- Not found / not used: a sourced formula for the mean wave drift force on a pontoon (⅛ρgH²R² was not
+  checked against a source); a threshold between 0.3 and 0.6 m (the linear ramp of D84 is an assumption).
 

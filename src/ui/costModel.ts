@@ -29,9 +29,28 @@ export interface CostModel {
  * load of the anchoring is max(wave line load, 2 kN/m) on every pontoon (spec §3.4); the screening
  * only tells where the minimum is not enough.
  */
-export function waveInput(project: Project, layout: Layout): { exceeding: string[] } {
+export function waveInput(project: Project, layout: Layout): { exceeding: string[]; hs50: number | null; complete: boolean } {
   const assessment = waveAssessment(project.waves, project.anchoring.depth, layout.piers.map((p) => ({ id: p.id, bearing: bearingOf(pierAxis(p).along) })));
-  return { exceeding: (assessment?.bad ?? []).map((k) => WAVE_SECTORS[k]!) };
+  return { exceeding: (assessment?.bad ?? []).map((k) => WAVE_SECTORS[k]!), hs50: largestFiftyYearWave(project.waves, assessment), complete: screeningComplete(assessment) };
+}
+
+/**
+ * D84: every direction with a fetch has a 50-year estimate, so the screening's largest 50-year Hm0 can
+ * set the anchoring's wave load. A direction without a fetch (0) is taken as closed by land.
+ */
+export function screeningComplete(assessment: ReturnType<typeof waveAssessment>): boolean {
+  return !!assessment && assessment.sectors.length > 0 && assessment.sectors.every((x) => x.events.some((e) => e.event === 'fiftyYear'));
+}
+
+/**
+ * D75, D76: the largest 50-year Hm0 of the screening, m, over the directions that have a 50-year
+ * estimate; null when none has. Without a complete screening (D84) it only ever raises the minimum
+ * wave load (D76), so a direction without an estimate does not hold the others back.
+ */
+export function largestFiftyYearWave(_settings: Project['waves'], assessment: ReturnType<typeof waveAssessment>): number | null {
+  if (!assessment) return null;
+  const heights = assessment.sectors.flatMap((x) => x.events.filter((e) => e.event === 'fiftyYear').map((e) => e.waves.hm0));
+  return heights.length > 0 ? Math.max(...heights) : null;
 }
 
 /** D62: " (excludes 3 unpriced items, see list)" after a total's label, or "". */
@@ -41,9 +60,11 @@ export function excludesLabel(t: (key: StringKey) => string, unpriced: number): 
 }
 
 /** D64: "12 lines with concrete anchors, 140 with pile anchors" in the language of `t`. */
-export function anchoringStatusLabel(t: (key: StringKey) => string, lines: AnchoringResult['lines'], language: Language): string {
-  const s = anchoringStatus(lines);
-  return t('anchoring.statusValue').replace('{ok}', formatCount(s.ok, language)).replace('{bad}', formatCount(s.piles, language));
+export function anchoringStatusLabel(t: (key: StringKey) => string, anchoring: Pick<AnchoringResult, 'lines' | 'piles'>, language: Language): string {
+  const s = anchoringStatus(anchoring.lines, anchoring.piles);
+  const base = t('anchoring.statusValue').replace('{ok}', formatCount(s.ok, language)).replace('{bad}', formatCount(s.piles, language));
+  const short = s.insufficient > 0 ? t('anchoring.statusInsufficient').replace('{n}', formatCount(s.insufficient, language)).replace('{ids}', s.insufficientIds.join(', ')) : '';
+  return s.guide > 0 ? `${base}${short}${t('anchoring.statusGuide').replace('{n}', formatCount(s.guide, language)).replace('{ids}', s.guided.join(', '))}` : `${base}${short}`;
 }
 
 /** The price list in use: the project's imported one, else the built-in one. */

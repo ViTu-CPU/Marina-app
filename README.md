@@ -195,7 +195,7 @@ fairway in front of every berth, connection to the entrance, pier connected to t
   inserts and the whole product library beside the drawing (DECISIONS I111).
 - PNG export of the canvas and CSV export of the comparison and the berth list. Both
   carry the disclaimer.
-- Undo/redo. English and Finnish UI.
+- Undo/redo. The UI and the reports are in English (the Finnish translation was removed, DECISIONS D83).
 
 ## Assumptions behind the default parameters
 
@@ -269,7 +269,6 @@ class mix is followed, and others) are listed in [docs/DECISIONS.md](docs/DECISI
 - The Helsinki maps and plans cover the City of Helsinki only and need kartta.hel.fi online. A
   plan area's water comes from OpenStreetMap, not from the plan's own water areas (only in the
   plan image); the plan map is for orientation, the legally binding plan is the plan document.
-- Issue messages and a few notices are in English also in the Finnish UI.
 - Layout generation runs in a Web Worker (about one second for the examples in the test
   environment); the page stays responsive and the run can be cancelled, but there is no
   progress percentage.
@@ -301,7 +300,7 @@ src/
   engine/   pure TypeScript, no React, no DOM: model, geometry, generator, validation, scoring
   state/    store, undo/redo, project file, autosave, view transform
   ui/       React components: canvas, tools, panels, exports
-  i18n/     en.ts (complete), fi.ts
+  i18n/     en.ts (all UI and report texts)
 docs/       SPEC.md, DECISIONS.md, ALGORITHM.md
 e2e/        browser smoke test
 ```
@@ -316,5 +315,4 @@ Not started; listed in the specification as later phases.
 - Manual editing: rotate and resize piers, add and remove fingers, T- and L-heads.
 - Turning-basin check; better optimisation; local refinement of angle and offset.
 - GeoJSON import in a projected metric CRS; DXF export.
-- Full Finnish localisation, including issue messages.
 - Bathymetry and draught per boat class; exposure. See docs/HANDOFF.md for the current list.

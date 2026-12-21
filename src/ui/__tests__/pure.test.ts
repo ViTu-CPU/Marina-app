@@ -21,11 +21,6 @@ describe('number formatting (SPEC §3)', () => {
     expect(formatRatio(1.29870)).toBe('1.30');
     expect(formatPercent(0.35)).toBe('35 %');
   });
-
-  it('Finnish uses a decimal comma', () => {
-    expect(formatLength(148.04, 'fi')).toBe('148,0');
-    expect(formatArea(950, 'fi')).toBe('950');
-  });
 });
 
 describe('view transform (SPEC §8: pan, zoom to cursor)', () => {

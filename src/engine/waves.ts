@@ -126,11 +126,12 @@ export function designWaves(u: number, observedS: number, x: number, d: number):
 // ---------------------------------------------------------------------------
 // Wave climate criteria (D47). Significant wave height for the wave exceeded once a year and
 // once in 50 years; "excellent" × 0.75, "moderate" × 1.25.
-//  - 'as3962' (default): AS 3962-2001, Table 4.2 "Criteria for a 'good' wave climate in small
-//    craft harbours" (adapted from Mercer, Isaacson & Mulcahy 1982): head seas > 2 s 0.6 / 0.3 m,
+//  - 'as3962' (default): AS 3962:2020 Table 4.2 "Criteria for a 'good' wave climate in marinas",
+//    the same values as AS 3962-2001 Table 4.2 "… in small craft harbours" (D80; adapted from
+//    Mercer, Isaacson & Mulcahy 1982): head seas > 2 s 0.6 / 0.3 m,
 //    oblique seas > 2 s 0.4 / 0.3 m, beam seas > 2 s 0.25 / 0.15 m, head and beam seas < 2 s:
 //    1-year 0.3 m, 50-year "Conditions not likely to occur during this event". Headings by
-//    AS 3962 1.3.32–1.3.34: head within 22.5° of the boat's centre-line, beam within 22.5° of
+//    AS 3962:2020 1.3.27–1.3.29 (2001: 1.3.32–1.3.34): head within 22.5° of the boat's centre-line, beam within 22.5° of
 //    abeam, oblique between. Oblique seas below 2 s are not in the table; they take the value
 //    of head and beam seas below 2 s, which is the same for both (assumption, I90).
 //  - 'ufc': UFC 4-152-07 Change 1 (2012), Figure 4-1 (head/beam only: 2 ft, 1 ft; 0.8 ft,
@@ -146,7 +147,7 @@ export const QUALITY_FACTOR: Record<WaveQuality, number> = { excellent: 0.75, go
 
 const FT = 0.3048;
 
-/** AS 3962-2001 Table 4.2, 'good' climate, m: [1-year, 50-year] for periods above 2 s; below 2 s 1-year 0.3 m, 50-year none. */
+/** AS 3962:2020 (and 2001) Table 4.2, 'good' climate, m: [1-year, 50-year] for periods above 2 s; below 2 s 1-year 0.3 m, 50-year none. */
 const AS3962_LIMITS: Record<WaveHeading, readonly [number, number]> = { head: [0.3, 0.6], oblique: [0.3, 0.4], beam: [0.15, 0.25] };
 const AS3962_SHORT_ONE_YEAR = 0.3;
 
@@ -165,6 +166,39 @@ export function waveLimitM(event: WaveEvent, heading: WaveHeading, tp: number, q
   }
   if (tp <= 2) return event === 'oneYear' ? AS3962_SHORT_ONE_YEAR * f : null;
   return AS3962_LIMITS[heading][event === 'oneYear' ? 0 : 1] * f;
+}
+
+/**
+ * AS 3962:2020 C4.8.2.2: in open ocean conditions, with a Rayleigh distribution of wave heights,
+ * "Hmax = 1.85Hs"; the commentary adds that the relationships vary with depth, fetch, storm
+ * duration and other conditions. USACE CEM EM 1110-2-1100 Part II-1 (2002), Eq. II-1-132, gives
+ * 1.86 H1/3 for 1000 waves and says the Rayleigh distribution "tends to overpredict the larger wave
+ * heights in all depths" (D82).
+ */
+export const HMAX_HS_RATIO = 1.85;
+/** AS 3962:2020 4.8.2.1, note to Table 4.2: "Maximum wave height shall not exceed 1.5 times the moderate conditions Hs criteria." */
+export const HMAX_MODERATE_FACTOR = 1.5;
+
+/**
+ * Highest allowed maximum wave height, m (AS 3962:2020 4.8.2.1, D82): 1.5 × the Table 4.2
+ * "moderate" Hs criterion (the "good" value × 1.25) for the event and heading, whatever quality is
+ * chosen; null where the table gives none (50-year waves of 2 s or less).
+ */
+export function hmaxLimitM(event: WaveEvent, heading: WaveHeading, tp: number): number | null {
+  const moderate = waveLimitM(event, heading, tp, 'moderate', 'as3962');
+  return moderate === null ? null : HMAX_MODERATE_FACTOR * moderate;
+}
+
+/** Estimated maximum wave height against the AS 3962:2020 4.8.2.1 limit (D82). */
+export interface HmaxCheck {
+  event: WaveEvent;
+  heading: WaveHeading;
+  /** Significant wave height of the screening, m. */
+  hm0: number;
+  /** HMAX_HS_RATIO × hm0, m. */
+  hmax: number;
+  limit: number;
+  ok: boolean;
 }
 
 /** Compass bearing (degrees clockwise from north) of a direction in local metres (x east, y north). */
@@ -271,7 +305,7 @@ export interface WaveSettings {
   /** Averaging time of the entered winds, s (600 = 10-min mean, 3600 = hourly mean). */
   windAveragingS: number;
   quality: WaveQuality;
-  /** Criteria set (D47); default AS 3962-2001 Table 4.2. */
+  /** Criteria set (D47); default AS 3962:2020 Table 4.2. */
   criteria: WaveCriteria;
   /** Position for the wind data, degrees; null = the centre of the site on the map. */
   location: { lat: number; lon: number } | null;
@@ -373,6 +407,11 @@ export interface SectorAssessment {
   checks: WaveCheck[];
   /** 'exceeds' when any check fails, 'ok' when all judged checks pass, 'unknown' when none is judged. */
   status: 'ok' | 'exceeds' | 'unknown';
+  /**
+   * D82: estimated Hmax against AS 3962:2020 4.8.2.1, for the AS 3962 criteria only (empty with
+   * UFC). A warning: it does not change `checks`, `status` or the protection advice.
+   */
+  hmaxChecks: HmaxCheck[];
 }
 
 export interface WaveAssessment {
@@ -390,6 +429,8 @@ export interface WaveAssessment {
    * (1-year waves above 0.3 m, or 50-year head seas above 0.4 m).
    */
   doubleBerthPiles: boolean;
+  /** D82: sectors whose estimated Hmax exceeds AS 3962:2020 4.8.2.1. */
+  hmaxExceeded: number[];
 }
 
 /** The screening for the settings, the anchoring design depth and the piers' bearings. */
@@ -416,7 +457,18 @@ export function waveAssessment(s: WaveSettings, designDepth: number, piers: read
     }
     const judged = checks.filter((c) => c.ok !== null);
     const status = judged.length === 0 ? 'unknown' : judged.some((c) => c.ok === false) ? 'exceeds' : 'ok';
-    sectors.push({ sector: k, bearing, fetch: sector.fetch, depth, events, headings, checks, status });
+    const hmaxChecks: HmaxCheck[] = [];
+    if (s.criteria === 'as3962') {
+      for (const heading of headings) {
+        for (const e of events) {
+          const limit = hmaxLimitM(e.event, heading, e.waves.tp);
+          if (limit === null) continue;
+          const hmax = HMAX_HS_RATIO * e.waves.hm0;
+          hmaxChecks.push({ event: e.event, heading, hm0: e.waves.hm0, hmax, limit, ok: hmax <= limit + 1e-9 });
+        }
+      }
+    }
+    sectors.push({ sector: k, bearing, fetch: sector.fetch, depth, events, headings, checks, status, hmaxChecks });
   });
   if (sectors.length === 0) return null;
   const checks = sectors.flatMap((x) => x.checks);
@@ -431,5 +483,6 @@ export function waveAssessment(s: WaveSettings, designDepth: number, piers: read
     checks,
     advice: protectionAdvice(checks),
     doubleBerthPiles,
+    hmaxExceeded: sectors.filter((x) => x.hmaxChecks.some((c) => !c.ok)).map((x) => x.sector),
   };
 }

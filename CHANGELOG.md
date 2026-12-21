@@ -3,6 +3,145 @@
 Notable changes to Marina Layout Planner. Decisions and assumptions behind each change are in
 [docs/DECISIONS.md](docs/DECISIONS.md); earlier changes are in the git history and in DECISIONS.
 
+## 2026-12-21 — Ice comparison reworded (D85)
+
+### Changed
+- The ice note no longer gives the bridge-foundation ice pressure in kN along the longest pontoon, which
+  read as an anchor load; it says the value is a comparison per metre, not a load on the anchors.
+
+## 2026-12-21 — The anchoring's wave load from the wave screening (D84)
+
+### Changed
+- The anchoring no longer puts AS 3962:2020's 2 kN/m structural minimum on every pontoon when a
+  complete wave screening shows small waves: no wave load up to a 50-year Hm0 of 0.30 m (UFC 4-152-07
+  6-3.4.7.2), linear to 2 kN/m at 0.60 m, in proportion above. The 2 kN/m is noted as applying to the
+  pontoons and their connections. Without a complete screening, or with "minimum on every pontoon", the
+  earlier rule (D76). A note asks for dynamic analysis above 0.46 m (UFC 4-159-03 Table 3-10).
+- New anchoring inputs: "Wave load on the anchoring" and "50-year wave up to which the anchoring takes no
+  wave load"; both in the project file (older files take the new defaults) and the manufacturer's package.
+
+## 2026-12-21 — English only: Finnish translation removed (D83)
+
+### Removed
+- The Finnish UI and report translation (`i18n/fi.ts`, `ui/fiMessages.ts`, about 117 kB of source) and the
+  EN/FI toggle in the toolbar. The UI, the reports and the exports are in English. Projects saved
+  earlier open unchanged (the language was never stored in the project file).
+
+## 2026-12-21 — Maximum wave height note, AS 3962:2020 4.8.2.1 (D82)
+
+### Added
+- The wave screening estimates the maximum wave height Hmax = 1.85 × Hm0 (AS 3962:2020 C4.8.2.2) and
+  warns where it exceeds 1.5 × the "moderate" Hs criteria of Table 4.2 (4.8.2.1), by direction, heading
+  and event. Shown in the Waves window and the wave report; the Hs checks and the protection advice
+  are unchanged. AS 3962 criteria only.
+
+## 2026-12-20 — Ice data, reported only (D81)
+
+### Added
+- Ice thickness in the anchoring parameters. With a thickness the anchoring plan shows orders of
+  magnitude from Väylävirasto 86/2023: vertical ice load on a pile P = h² MN, thermal ice pressure on
+  bridge foundations 50–100 kN/m for comparison, wind-driven ice about 1 kN/m per km of open water, and
+  how ice acts on floating pontoons. Nothing of it enters the sizing.
+- With the pontoons in the water over winter and no thickness, the plan asks for one and gives
+  reference thicknesses (FMI 2022/23, Väylävirasto 86/2023).
+
+## 2026-12-18 — AS 3962 checks on the 2020 edition (D80)
+
+### Changed
+- Gangway widths follow AS 3962:2020 Table 3.4 (at least 1.0 m up to 10 berths) in the check and the
+  bill of materials; gangway slope at most 1:4 (Table 3.5); double berths 2 × beam + 1.5 m from 20 m and
+  + 2.0 m from 30 m.
+- The entrance note says the preferred width is the greater of 30 m and 6 B, and gives the narrowed
+  section allowed at breakwaters (15 m or 3 B).
+- The AS 3962 panel is titled AS 3962:2020 and says the checks cover the geometry only.
+
+### Removed
+- The DBW note on 36-inch gangways (AS 3962:2020 already asks for 1.0 m).
+
+## 2026-12-18 — Walkway widths from AS 3962:2020, primary and secondary (D79)
+
+### Changed
+- The AS 3962 walkway check follows AS 3962:2020 Table 3.3: berth piers reached from an access pontoon
+  are secondary walkways (1.8 m over 200 m), access pontoons and piers with their own gangway primary
+  (2.4 m over 200 m), and a primary walkway is at least as wide as its gangway. The 2001 rule of 1.8 m
+  over 100 m is gone.
+
+## 2026-12-18 — Boat beams from AS 3962:2020 (D78)
+
+### Changed
+- The default boat classes take the monohull beams of AS 3962:2020 Table 3.2 (7 m 3.2 m, 9 m 3.7 m,
+  12 m 4.3 m; 5 m 3.0 m, the table's 6 m value). Fewer berths fit: the demo projects' best
+  alternatives drop from 373 to 299 and from 351 to 306 berths. Saved projects keep their beams.
+- A new boat class starts with the table's beam, and the AS 3962 panel notes classes narrower than it.
+
+## 2026-12-18 — Depth checks: yacht draughts from AS 3962:2020, 95th percentile (D77)
+
+### Changed
+- The depth checks at the berths and in the fairways take the yacht draughts of AS 3962:2020
+  Table 3.1, 95th percentile column (12 m yacht 2.4 m, before 2.0 m from the 2001 edition). The
+  average column can be chosen in the AS 3962 panel.
+
+## 2026-12-18 — Test: demo timing measured without the parallel load (I133)
+
+### Fixed
+- The test that the demo projects generate in under 2 seconds no longer fails at random when all
+  tests run at once: it takes the fastest of up to three runs. The 2-second limit is unchanged.
+
+## 2026-12-18 — Anchoring: AS 3962:2020 wave minimum, 2 m between concrete anchors (D76)
+
+### Changed
+- The minimum wave load is never below 2 kN/m (AS 3962:2020 4.8.2.3); where the wave screening's
+  50-year wave is above 0.6 m it is raised in proportion. A lower value only from your own analysis.
+- Concrete anchors stay **2 m apart** concrete to concrete (setting): tandem anchors lie 2 m apart on
+  their chain, and lines are added or tandems used only where the anchors fit. Anchors that still
+  come too close are warned about.
+- Lines that chains do not hold are listed in the bill of materials as anchors to be designed (no
+  longer as pile anchors).
+
+## 2026-12-17 — Anchoring: tandem anchors, insufficient lines, user-chosen guide piles (D75)
+
+### Changed
+- **Anchoring system** (Anchoring panel): chains with concrete anchors (default), chains or guide
+  piles, or guide piles only. Guide piles are no longer added automatically.
+- Where one 5 t anchor does not hold even with lines every 2 m, each line gets **2 anchors in
+  tandem** joined by chain (warned; their capacity is an untested upper bound).
+- Lines that chains do not hold even then are shown as **insufficient** (red, not priced, in the
+  anchoring status and the summary) with the reason and the anchor mass per metre of pontoon.
+- The minimum wave load scales with the wave screening's 50-year wave height (full 2 kN/m from
+  0.6 m), when every direction with open water has an estimate.
+- Anchor chains are at least 20 mm (setting).
+
+## 2026-12-13 — Manual design, phase 3 (D74)
+
+### Added
+- **Optimize berths** (Selection panel, for a layout with piers): fills every side of the piers
+  again as new manual alternatives — the most metres of boats, and the largest boat class that fits
+  each side — ranked by the project's objective. The piers stay where they are.
+
+## 2026-12-13 — Manual design, phase 1 (D73)
+
+### Added
+- **New manual alternative**: an empty alternative to draw piers in; kept when the layouts are
+  generated again and saved in the project file.
+- Drawing a pier snaps its shore end to the shoreline or an access pontoon's edge, its direction
+  square to the edge (or parallel to another pier, or in 5° steps) and its length to whole modules
+  of the pier series; the pier being drawn shows its modules, length and angle.
+- Module joints on every pier, and the modules in the pier panel.
+
+## 2026-12-03 — Anchoring: more lines first, guide piles only when needed (D72)
+
+### Changed
+- Chains with **concrete anchors are the default**: where one anchor would be over 5 t the tool adds
+  lines between the module joints (down to a minimum spacing, default 2 m) instead of heavier anchors.
+- Where no 5 t anchor holds even then, the pontoon is held by **guide piles on its sides** (or along
+  its middle) instead of chains; piles are no longer put at the ends of chains. Guide piles are
+  shown on the plans, in the summary, the anchoring status and as an unpriced line.
+
+### Added
+- Anchoring settings: automatic line count, minimum line spacing, pile placement.
+- Pier panel: **width** and **superstructure height** (buildings add wind area).
+- Reference tests against Iisalmi's drawing and Meri (Vaasa).
+
 ## 2026-12-02 — Reports in Finnish; prepared by (U42–U43)
 
 ### Added

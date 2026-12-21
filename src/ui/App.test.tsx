@@ -42,16 +42,6 @@ describe('app shell (SPEC §8)', () => {
     expect(screen.getByRole('combobox', { name: 'Load example' })).toBeTruthy();
   });
 
-  it('the language toggle switches the UI to Finnish and back', () => {
-    renderShell();
-    fireEvent.click(screen.getByRole('button', { name: 'FI' }));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Venesataman asettelusuunnittelu');
-    expect(screen.getByRole('button', { name: 'Generoi' })).toBeTruthy();
-    expect(screen.getByRole('note').textContent).toContain('Alustava geometrinen tarkastelu');
-    fireEvent.click(screen.getByRole('button', { name: 'EN' }));
-    expect(screen.getByRole('button', { name: 'Generate' })).toBeTruthy();
-  });
-
   it('loading an example and generating lists alternatives with a comparison table', () => {
     renderShell();
     fireEvent.change(screen.getByRole('combobox', { name: 'Load example' }), { target: { value: 'rectBasin' } });
@@ -180,11 +170,23 @@ describe('app shell (SPEC §8)', () => {
     expect(appStore.getState().layers.boats).toBe(false);
     expect(screen.getAllByText('Loading the price list …').length).toBeGreaterThan(0);
     act(() => appStore.getState().setBuiltInPriceList(parsed.ok ? parsed.priceList : null));
-    // D62: the demo's lines on clay need more than the heaviest block: the totals say what they leave out.
+    // D62: the totals say what they leave out.
     expect(screen.getByText(/^Total VAT 0 % \(excludes \d+ unpriced items?, see list\)$/)).toBeTruthy();
     expect(screen.getByText('Anchor lines')).toBeTruthy();
-    expect(screen.getByTestId('anchoring-status').textContent).toMatch(/^Anchoring status\d+ lines with concrete anchors, \d+ with pile anchors$/);
-    expect(screen.getByTestId('unpriced-items').textContent).toContain('Pile anchor – length and section by geotechnical design');
+    // D75, D76: 5 t anchors 2 m apart (also 2 in tandem) do not hold the demo's piers on clay with the
+    // 2 kN/m minimum: the lines are insufficient, to be designed; no guide piles.
+    expect(screen.getByTestId('anchoring-status').textContent).toMatch(/^Anchoring status\d+ lines with concrete anchors, \d+ with pile anchors; [\d,]+ lines insufficient \(P\d/);
+    expect(screen.getByTestId('unpriced-items').textContent).toMatch(/Anchors to be designed – chains with concrete anchors do not hold/);
+    expect((screen.getByTestId('anchor-system') as HTMLSelectElement).value).toBe('chain');
+    // Guide piles when the user allows them and turns tandem off (D72 case).
+    fireEvent.change(screen.getByTestId('anchor-system'), { target: { value: 'chainOrPiles' } });
+    expect(appStore.getState().project.anchoring.anchorSystem).toBe('chainOrPiles');
+    act(() => appStore.getState().setAnchoring({ maxAnchorsPerLine: 1 }));
+    expect(screen.getByTestId('anchoring-status').textContent).toMatch(/; \d+ guide piles hold P\d/);
+    expect(screen.getByTestId('unpriced-items').textContent).toMatch(/Guide piles with pile guides \(G\d+\) – length and section by geotechnical design/);
+    act(() => appStore.getState().undo());
+    act(() => appStore.getState().undo());
+    expect(appStore.getState().project.anchoring.anchorSystem).toBe('chain');
     // D64: the spec's required text in the result view.
     expect(screen.getByTestId('mooring-disclaimer').textContent).toBe("Preliminary sizing. Does not replace the designer's calculation, a geotechnical survey or the manufacturer's (e.g. Seaflex/JFlex) design. Ice loads are not designed.");
     // Choosing another pontoon series changes the project's choice (one undo step).

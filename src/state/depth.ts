@@ -1,5 +1,5 @@
 /**
- * Mean depth along the wave fetches (DECISIONS I110; AS 3962-2001 2.3.2.2: "average depths along
+ * Mean depth along the wave fetches (DECISIONS I110; AS 3962:2020 and 2001 2.3.2.2: "average depths along
  * each of the major fetch directions"):
  *  - Sea: EMODnet Bathymetry REST service `depth_profile` (1 000 samples along a line, metres, negative
  *    under water, positive on land; in Finnish waters from the FINCHART survey data). Response checked

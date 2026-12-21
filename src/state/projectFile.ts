@@ -1,7 +1,8 @@
 /**
  * JSON project file: export and import with structural validation (SPEC §2, persistence).
  */
-import { DEFAULT_ANCHORING, MAX_SPLAY_ANGLE, type AnchoringParams, type CohesiveBlock, type FrictionSeabed, type Seabed } from '../engine/anchoring';
+import { ANCHOR_SYSTEMS, ANCHOR_WAVE_LOADS, DEFAULT_ANCHORING, MAX_SPLAY_ANGLE, type AnchoringParams, type CohesiveBlock, type FrictionSeabed, type Seabed } from '../engine/anchoring';
+import { DRAUGHT_COLUMNS } from '../engine/as3962';
 import { SEABED_KEYS } from '../engine/mooring';
 import { BREAKWATERS } from '../engine/breakwater';
 import type { CharacteristicLevels, WaterLevelInfo } from '../engine/waterLevels';
@@ -270,6 +271,7 @@ function layout(v: unknown, i: number): Layout {
       width: num(e.width, `${q}.width`),
       locked: bool(e.locked, `${q}.locked`),
       origin: oneOf(e.origin, ['generated', 'manual'] as const, `${q}.origin`),
+      ...(e.superstructureHeight === undefined ? {} : { superstructureHeight: num(e.superstructureHeight, `${q}.superstructureHeight`) }),
     };
   });
   const fingers = arr(o.fingers, `${p}.fingers`).map((item, k): Finger => {
@@ -572,14 +574,31 @@ function anchoring(v: unknown): AnchoringParams {
     leewardFactor: pick('leewardFactor'),
     waveLineLoad: pick('waveLineLoad'),
     waveMin: pick('waveMin'),
+    // D75, D76: missing in older files: the default (0.6 m, AS 3962:2020 Table 4.2).
+    waveLoadFullHs: pick('waveLoadFullHs'),
+    // D84: missing in older files: the wave load of the anchoring from the screening, none up to 0.3 m.
+    anchorWaveLoad: o.anchorWaveLoad === undefined ? d.anchorWaveLoad : oneOf(o.anchorWaveLoad, ANCHOR_WAVE_LOADS, 'anchoring.anchorWaveLoad'),
+    waveLoadZeroHs: pick('waveLoadZeroHs'),
+    // D76: missing in older files: the owner's 2 m between concrete anchors.
+    minAnchorClearance: pick('minAnchorClearance'),
     currentSpeed: pick('currentSpeed'),
     extraStatic: pick('extraStatic'),
     iceLineLoad: pick('iceLineLoad'),
     winterInWater: o.winterInWater === undefined ? d.winterInWater : bool(o.winterInWater, 'anchoring.winterInWater'),
+    // D81: missing in older files: 0 (not given).
+    iceThickness: pick('iceThickness'),
     unevenFactor: pick('unevenFactor'),
     pontoonFreeboard: pick('pontoonFreeboard'),
     pontoonDraft: pick('pontoonDraft'),
     lineSpacing: pick('lineSpacing'),
+    // D72: missing in older files: the defaults (more lines before piles; piles on the sides).
+    minLineSpacing: pick('minLineSpacing'),
+    autoLineCount: o.autoLineCount === undefined ? d.autoLineCount : bool(o.autoLineCount, 'anchoring.autoLineCount'),
+    // D75: missing in older files: chains and concrete anchors (D72's automatic guide piles are 'chainOrPiles').
+    anchorSystem: o.anchorSystem === undefined ? d.anchorSystem : oneOf(o.anchorSystem, ANCHOR_SYSTEMS, 'anchoring.anchorSystem'),
+    // D77: missing in older files: the 95th percentile of AS 3962:2020 Table 3.1 (owner, K1).
+    draughtColumn: o.draughtColumn === undefined ? d.draughtColumn : oneOf(o.draughtColumn, DRAUGHT_COLUMNS, 'anchoring.draughtColumn'),
+    pilePlacement: o.pilePlacement === undefined ? d.pilePlacement : oneOf(o.pilePlacement, ['side', 'centre'] as const, 'anchoring.pilePlacement'),
     splayAngle: pick('splayAngle'),
     chainSafetyFactor: pick('chainSafetyFactor'),
     corrosionAllowance: pick('corrosionAllowance'),
@@ -587,6 +606,7 @@ function anchoring(v: unknown): AnchoringParams {
     chainLengthFactor: pick('chainLengthFactor'),
     maxAnchorMass: pick('maxAnchorMass'),
     maxAnchorsPerLine: pick('maxAnchorsPerLine'),
+    minChainDiameter: pick('minChainDiameter'),
     tipAnchorMinLength: pick('tipAnchorMinLength'),
     // D66: missing in older files: the default (a block at the foot of the wall).
     landAnchors: o.landAnchors === undefined ? d.landAnchors : oneOf(o.landAnchors, ['wall', 'blockAtWall'] as const, 'anchoring.landAnchors'),
@@ -604,12 +624,18 @@ function anchoring(v: unknown): AnchoringParams {
   };
   if (result.depth <= 0) fail('anchoring.depth must be positive');
   if (result.lineSpacing <= 0) fail('anchoring.lineSpacing must be positive');
+  if (!(result.minLineSpacing > 0)) fail('anchoring.minLineSpacing must be positive');
   if (result.splayAngle < 0 || result.splayAngle > MAX_SPLAY_ANGLE) fail(`anchoring.splayAngle must be between 0 and ${MAX_SPLAY_ANGLE}`);
   if (result.maxAnchorMass <= 0) fail('anchoring.maxAnchorMass must be positive');
   if (result.maxAnchorsPerLine !== 1 && result.maxAnchorsPerLine !== 2) fail('anchoring.maxAnchorsPerLine must be 1 or 2');
   if (!(result.capacityFactor > 0)) fail('anchoring.capacityFactor must be positive');
   if (!(result.windSpeed >= 0)) fail('anchoring.windSpeed must not be negative');
   if (!(result.waveMin >= 0) || !(result.waveLineLoad >= 0)) fail('anchoring wave loads must not be negative');
+  if (!(result.waveLoadFullHs >= 0)) fail('anchoring.waveLoadFullHs must not be negative');
+  if (!(result.waveLoadZeroHs >= 0)) fail('anchoring.waveLoadZeroHs must not be negative');
+  if (!(result.minAnchorClearance >= 0)) fail('anchoring.minAnchorClearance must not be negative');
+  if (!(result.minChainDiameter >= 0)) fail('anchoring.minChainDiameter must not be negative');
+  if (!(result.iceThickness >= 0)) fail('anchoring.iceThickness must not be negative');
   if (!(result.unevenFactor >= 1)) fail('anchoring.unevenFactor must be at least 1');
   if (!(result.chainSafetyFactor >= 1) || !(result.slidingSafetyFactor >= 1)) fail('anchoring factors of safety must be at least 1');
   if (result.tipAnchorMinLength < 0) fail('anchoring.tipAnchorMinLength must not be negative');

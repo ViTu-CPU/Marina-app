@@ -1,6 +1,7 @@
 /** Left sidebar (SPEC §8): project, site tools, boat classes, parameters, objective, layers. */
 import { useRef, useState } from 'react';
 import { estimateBoatWeight } from '../../engine/anchoring';
+import { monohullBeam } from '../../engine/as3962';
 import { BREAKWATERS } from '../../engine/breakwater';
 import { distance } from '../../engine/geometry';
 import type { BerthTarget, BerthType, BoatClass, ObjectiveId, ObstacleKind, Params, ZoneKind } from '../../engine/model';
@@ -527,7 +528,8 @@ function BoatClassesSection() {
         id: `class-${n}`,
         name: '6 m',
         length: 6,
-        beam: 2.3,
+        // D78: the monohull beam of AS 3962:2020 Table 3.2.
+        beam: monohullBeam(6),
         color: CLASS_COLORS[classes.length % CLASS_COLORS.length]!,
         share: 0.1,
         count: 10,

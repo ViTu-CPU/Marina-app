@@ -219,14 +219,6 @@ export function Toolbar() {
         {t('toolbar.waves')}
       </Button>
 
-      <div className="ml-auto flex items-center gap-1" role="group" aria-label={t('toolbar.language')}>
-        <Button active={language === 'en'} onClick={() => state().setLanguage('en')}>
-          EN
-        </Button>
-        <Button active={language === 'fi'} onClick={() => state().setLanguage('fi')}>
-          FI
-        </Button>
-      </div>
     </header>
   );
 }

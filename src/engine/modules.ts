@@ -43,7 +43,7 @@ const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
  * Every combination of the module lengths up to `max` m with at most `maxShort` modules shorter
  * than the longest, as sorted lists, longest first.
  */
-function combinations(lengths: readonly number[], max: number, maxShort = MAX_SHORT_MODULES): number[][] {
+export function combinations(lengths: readonly number[], max: number, maxShort = MAX_SHORT_MODULES): number[][] {
   const sorted = [...new Set(lengths.filter((l) => l > 0))].sort((a, b) => b - a);
   const out: number[][] = [];
   const walk = (i: number, acc: number[], total: number, short: number) => {

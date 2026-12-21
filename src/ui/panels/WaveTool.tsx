@@ -1,7 +1,7 @@
 /**
  * Wave screening window (D40, D47): estimates wind waves at the site for eight direction sectors
  * from the fetch of each (0 = no open water), the depth and extreme winds, compares them with the
- * wave climate criteria (AS 3962-2001 Table 4.2 or UFC 4-152-07) and tells which directions
+ * wave climate criteria (AS 3962:2020 Table 4.2, the same values as 2001, or UFC 4-152-07) and tells which directions
  * exceed them and whether the berths look to need a wave attenuator or a breakwater.
  * Preliminary only.
  */
@@ -44,7 +44,7 @@ const CRITERIA: WaveCriteria[] = ['as3962', 'ufc'];
 const AVERAGING = [600, 3600] as const;
 
 /** Wave heights with two decimals: the criteria are 0.15–0.61 m (U25). */
-const formatHeight = (m: number, language: 'en' | 'fi') => new Intl.NumberFormat(language === 'fi' ? 'fi-FI' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(m);
+const formatHeight = (m: number, _language: 'en') => new Intl.NumberFormat('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(m);
 
 /** UI_REVIEW 3: method and source texts folded away behind one line; the printed report keeps them in full. */
 function Note({ children, testId }: { children: ReactNode; testId?: string }) {
@@ -955,6 +955,30 @@ export function WaveTool() {
                 <p className="mt-1 text-xs text-slate-500">
                   {result.piers.length === 0 ? t('waves.noPiers') : `${t('waves.piers')}: ${result.piers.map((p) => p.id).join(', ')}`}
                 </p>
+                {result.criteria === 'as3962' && result.sectors.some((x) => x.hmaxChecks.length > 0) && (
+                  <div className="mt-1 text-xs" data-testid="wave-hmax">
+                    {result.hmaxExceeded.length === 0 ? (
+                      <p className="text-slate-600">{t('waves.hmaxOk')}</p>
+                    ) : (
+                      <>
+                        <p className="text-amber-800">{t('waves.hmaxExceeded')}</p>
+                        <ul className="list-disc pl-5 text-amber-800" aria-label={t('waves.hmaxTitle')}>
+                          {result.sectors
+                            .filter((x) => result.hmaxExceeded.includes(x.sector))
+                            .map((x) => (
+                              <li key={x.sector}>
+                                <span className="font-medium">{WAVE_SECTORS[x.sector]}</span>:{' '}
+                                {x.hmaxChecks
+                                  .filter((c) => !c.ok)
+                                  .map((c) => `${t(`waveHeading.${c.heading}`).toLowerCase()}, ${t(`waveEvent.${c.event}`).toLowerCase()} Hmax ${h(c.hmax)} > ${h(c.limit)} m`)
+                                  .join('; ')}
+                              </li>
+                            ))}
+                        </ul>
+                      </>
+                    )}
+                  </div>
+                )}
                 {result.doubleBerthPiles && boatsPerBay === 2 && <p className="text-xs text-amber-800">{t('waves.piles')}</p>}
               </div>
             )}

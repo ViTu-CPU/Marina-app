@@ -145,6 +145,7 @@ Tuuli on jo murtorajatilan arvo, joten sen kerroin on 1.0. Aallot lasketaan väh
 - Ohjelma **ei mitoita** jääkuormaa. Jos `iceLineLoad > 0`, raportoidaan `F_ice = iceLineLoad·length` (poikittain) ja `·width` (pitkittäin) ja näytetään varoitus.
 - Vertailuarvo FCG 2022 (Pielavesi, aallonvaimennin): jääkuorma vesirajassa 30 kN/m. Arvo on todennäköisesti paikallinen rakennekuorma (tulkinta, ei lähteen toteamus). 40 metrillä se tekisi 1200 kN, mikä on moninkertainen painoankkureiden kapasiteettiin nähden.
 - Suomalainen lähde jääkuormille: RIL 201-3-2013.
+- D81: jään paksuus h raportoidaan Väylävirasto 86/2023:n suuruusluokin (paalun pystykuorma P = h² MN, terminen jäänpaine siltojen perustuksiin 50–100 kN/m vertailuna); ei mitoitusta.
 
 ### 3.7 Ei toteutettu (näytä TODO tai varoitus)
 - Kiinnittymisen törmäysenergia (AS 3962 4.9: vähintään 0.3 m/s, uppoumat taulukosta 4.6). Toistaiseksi käyttäjä voi antaa ekvivalentin staattisen kuorman kenttään `extraStatic_kN`.
