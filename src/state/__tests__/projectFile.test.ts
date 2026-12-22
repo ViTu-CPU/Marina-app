@@ -36,6 +36,19 @@ describe('project file (SPEC §2: JSON export/import)', () => {
     expect(piers[1]).not.toHaveProperty('moduleLengths');
   });
 
+  it('D86: a pier of a preset series saved without module lengths takes the preset\'s', () => {
+    const text = fileWith((p) => {
+      const layouts = (p.layouts ?? []) as { piers: Record<string, unknown>[] }[];
+      layouts.push({ ...(JSON.parse(serializeProject(generatedProject())) as { project: { layouts: { piers: Record<string, unknown>[] }[] } }).project.layouts[0]! });
+      layouts[layouts.length - 1]!.piers[0]!.series = 'premier3300';
+      p.layouts = layouts;
+    });
+    const parsed = parseProject(text);
+    expect(parsed.ok).toBe(true);
+    const pier = parsed.ok ? parsed.project.layouts[parsed.project.layouts.length - 1]!.piers[0]! : null;
+    expect(pier).toMatchObject({ series: 'premier3300', moduleLengths: [19.9, 16.05, 12.2] });
+  });
+
   it('D86: a pier\'s module lengths must be positive', () => {
     const project = generatedProject();
     const layout = project.layouts[0]!;

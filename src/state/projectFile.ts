@@ -11,6 +11,7 @@ import { SECTORS, type WindClimate } from '../engine/wind';
 import { ANCHOR_KINDS, CAPACITY_BASES, PRODUCT_CATEGORIES, PRODUCT_UNITS, SEABED_TYPES, type PriceList, type Product } from '../engine/catalog';
 import { DEFAULT_COST, DEFAULT_OBJECTIVE, DEFAULT_PARAMS, DEFAULT_SITE_DEPTH } from '../engine/defaults';
 import { normalizeProducts } from '../engine/patterns/fingerPier';
+import { PIER_SERIES } from '../engine/modules';
 import {
   PROJECT_SCHEMA_VERSION,
   type AccessPontoon,
@@ -254,18 +255,19 @@ function objective(v: unknown): ObjectiveSettings {
   };
 }
 
-/**
- * Only the elements of a layout are read. Fairways, issues, feasibility and statistics
- * are derived data and are recomputed when the project is loaded.
- */
-/** D86: a pier's own series and module lengths (both or neither). */
+/** D86: a pier's own series and module lengths (both or neither; a preset without lengths takes the preset's). */
 function pierSeries(e: Json, q: string): Pick<MainPier, 'series' | 'moduleLengths'> {
   if (e.series === undefined && e.moduleLengths === undefined) return {};
-  const lengths = arr(e.moduleLengths ?? [], `${q}.moduleLengths`).map((x, i) => num(x, `${q}.moduleLengths[${i}]`));
+  const preset = typeof e.series === 'string' ? PIER_SERIES.find((x) => x.id === e.series) : undefined;
+  const lengths = arr(e.moduleLengths ?? preset?.lengths ?? [], `${q}.moduleLengths`).map((x, i) => num(x, `${q}.moduleLengths[${i}]`));
   if (lengths.some((x) => !(x > 0))) fail(`${q}.moduleLengths must be positive lengths`);
   return { series: e.series === undefined ? 'custom' : str(e.series, `${q}.series`), moduleLengths: [...new Set(lengths)].sort((a, b) => b - a) };
 }
 
+/**
+ * Only the elements of a layout are read. Fairways, issues, feasibility and statistics
+ * are derived data and are recomputed when the project is loaded.
+ */
 function layout(v: unknown, i: number): Layout {
   const p = `layouts[${i}]`;
   const o = obj(v, p);

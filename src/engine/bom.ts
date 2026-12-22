@@ -349,7 +349,7 @@ export function costEstimate(input: CostInput): CostEstimate {
   });
   const held = [
     // D86: a pier of its own series is priced from the price-list series of its width.
-    ...layout.piers.map((p) => ({ id: p.id, length: distance(p.start, p.end), width: p.width, ownSeries: p.series !== undefined, seriesName: presetName(p.series) })),
+    ...layout.piers.map((p) => ({ id: p.id, length: distance(p.start, p.end), width: p.width, ownSeries: p.series !== undefined, seriesName: presetName(p.series), moduleLengths: p.moduleLengths ?? [] })),
     ...accessPontoonsOf(site).map((a) => ({ id: a.id, length: distance(a.start, a.end), width: a.width })),
     ...pontoonFingers,
   ];
@@ -368,6 +368,12 @@ export function costEstimate(input: CostInput): CostEstimate {
       if (!products) {
         leaveOut(`Pontoons of ${h.id}`, Math.round(h.length * 10) / 10, 'm', `No pontoon series ${fmt(h.width)} m wide in the price list.`);
         continue;
+      }
+      // D86: a pier of its own modules priced with the chosen series' modules says so.
+      const ownLengths: readonly number[] = 'moduleLengths' in h && Array.isArray(h.moduleLengths) ? (h.moduleLengths as number[]) : [];
+      const chosenLengths = new Set(pontoonProducts.flatMap((p) => (p.lengthM === null ? [] : [p.lengthM])));
+      if (own && products === pontoonProducts && ownLengths.length > 0 && ownLengths.some((l) => !chosenLengths.has(l))) {
+        notes.push(`${h.id} is drawn with its own modules (${ownLengths.map(fmt).join(' / ')} m); it is priced with the modules of the pontoon series "${choices.pontoonSeries}".`);
       }
       if (!own && width !== undefined && width !== null && Math.abs(width - h.width) > 0.05) {
         notes.push(`${h.id} is ${fmt(h.width)} m wide in the layout; the pontoon series "${choices.pontoonSeries}" is ${fmt(width!)} m wide.`);

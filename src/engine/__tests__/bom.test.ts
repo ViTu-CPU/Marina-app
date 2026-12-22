@@ -211,6 +211,13 @@ describe('cost estimate, hand-calculated', () => {
     expect(plain.notes.some((n) => n.startsWith('P2 is 2.4 m wide'))).toBe(true);
   });
 
+  it('D86: a pier of its own modules but of the chosen series\' width is priced with that series and says so', () => {
+    const own: MainPier = { ...pier, series: 'custom', moduleLengths: [4] };
+    const e = costEstimate({ layout: { piers: [own], fingers, berths }, site, priceList: LIST, choices, anchoring });
+    expect(e.byGroup.pontoons).toBe(30000);
+    expect(e.notes).toContain('P1 is drawn with its own modules (4 m); it is priced with the modules of the pontoon series "S3".');
+  });
+
   it('pontoons: 30 m → 2 × 12 m + 1 × 8 m = 30 000 €', () => {
     expect(lineFor('p12').orderQuantity).toBe(2);
     expect(lineFor('p8').orderQuantity).toBe(1);

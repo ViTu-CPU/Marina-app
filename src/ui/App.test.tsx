@@ -206,6 +206,22 @@ describe('app shell (SPEC §8)', () => {
     act(() => appStore.getState().setNewPierSeries(null));
   });
 
+  it('D86: a locked pier of a custom series shows its module lengths read-only', () => {
+    renderShell();
+    act(() => {
+      appStore.getState().loadDemo('rectBasin');
+      appStore.getState().generate();
+    });
+    const layout = appStore.getState().project.layouts.find((l) => l.id === appStore.getState().selectedLayoutId)!;
+    const pier = layout.piers[0]!;
+    act(() => {
+      appStore.getState().setPierSeries(layout.id, pier.id, { series: 'custom', width: pier.width, moduleLengths: [] });
+      appStore.getState().setPierLocked(layout.id, pier.id, true);
+      appStore.getState().select({ kind: 'pier', id: pier.id });
+    });
+    expect(screen.getByTestId('pier-series-lengths').textContent).toBe('any length');
+  });
+
   it('shows the anchoring plan and the cost estimate once the price list is loaded (D23, D24)', async () => {
     const { readFileSync } = await import('node:fs');
     const { parsePriceListFile } = await import('../catalog/priceList');

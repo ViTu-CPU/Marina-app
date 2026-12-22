@@ -180,6 +180,7 @@ export const en = {
   'pierSeries.free': 'Free length (no modules)',
   'pierSeries.custom': 'Custom',
   'pierSeries.project': 'Project series ({name})',
+  'pierSeries.anyLength': 'any length',
   'selection.series': 'Pontoon series',
   'selection.newPierSeries': 'Series for new piers',
   'selection.newPierWidth': 'Width of new piers (m)',
