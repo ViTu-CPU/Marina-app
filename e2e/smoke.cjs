@@ -71,6 +71,12 @@ async function waitForServer() {
   let browser;
   try {
     await waitForServer();
+    await step('the exports are loaded only when used: not in the start-up bundle (proposal D15)', async () => {
+      const html = fs.readFileSync(path.join(__dirname, '..', 'dist', 'index.html'), 'utf8');
+      const entry = html.match(/src="[^"]*(assets\/index-[^"]+\.js)"/)[1];
+      const main = fs.readFileSync(path.join(__dirname, '..', 'dist', entry), 'utf8');
+      for (const marker of ['PRODUCT LIBRARY', 'Access pontoons (m)', 'Boat beam (m)']) assert.ok(!main.includes(marker), `"${marker}" is in ${entry}`);
+    });
     // A dead proxy for every host but localhost: a request no route answers fails instead of reaching the network.
     browser = await chromium.launch({ proxy: { server: 'http://127.0.0.1:9', bypass: 'localhost' } });
     const context = await browser.newContext({ viewport: { width: 1500, height: 900 }, acceptDownloads: true });
