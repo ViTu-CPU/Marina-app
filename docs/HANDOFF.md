@@ -15,6 +15,15 @@ https://vitu-cpu.github.io/Marina-app/). Aloita uusi työ mainista uuteen haaraa
 e2e 23 vaihetta. (D82-kohdan "696/696, e2e 24" mitattiin ennen D83:n uudelleenpohjausta; D83 poisti
 suomen testit ja e2e-vaiheen.)
 
+## Kehitysehdotukset, 1. kierros (2026-12-22)
+`docs/KEHITYSEHDOTUKSET.md` listaa 20 ehdotusta. Toteutettu haarassa `claude/admiring-fermi-y6konm`:
+A1 (e2e ilman verkkoa, I134), A2 (aikarajatesti omaan tiedostoon, CI rinnakkain, I135), A6 (D86:n
+jäännökset, I138), B9 (lauseke kerran, U44), B11 (muuttuneet syötteet bannerissa, U45), C13 (DXF käyttää
+kustannusmallin ankkurointia, I136), C14 ensimmäinen askel ja D16 perusteltu tekemättä (I139), D15 (viennit
+laiskasti, I137). Odottavat omistajan aineistoa tai linjausta: A3–A5, B7, B8, B10, C12, E17, E18.
+Huom: tässä kontissa generoinnin e2e-aika on 1,4–2,4 s myös mainilla (kuorma), joten e2e:n 2 s:n raja
+voi ylittyä satunnaisesti; aja uudelleen ennen kuin epäilet koodia.
+
 ## Omistajan avoimet tehtävät (2026-12-21, D84–D85:n jälkeen)
 1. **Betonipainon pitomalli.** Nyt vain kitka Fh = (W' − Fv)·μ (speksi), ei upotusta. Aliprantis & Jarlgren 2026
    (Chalmers) käyttää Pearl Harbor -mallia (Lin & Nakamura 1993), mutta maaparametrit ja ηα puuttuvat eikä
@@ -32,7 +41,7 @@ Julkaisu tarkistettu 2026-12-21: sivun JS-paketti `index-NJbqrN4v.js` on tavulle
 ## Työtavat (CLAUDE.md + omat toiveeni)
 - Yksi vaihe kerrallaan; committaa ja pushaa, kun `npx tsc --noEmit`, `npx vitest run` ja
   tarvittaessa `npm run build && node e2e/smoke.cjs` menevät läpi.
-- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D87, I134, U44**).
+- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D87, I140, U46**).
 - Yksiköt: pituudet m 1 desimaalilla, pinta-alat m² ja lukumäärät kokonaislukuina. Poikkeus
   (vahvistettu, D54): aallonkorkeudet 2 desimaalilla.
 - Älä koskaan väitä teknistä tai turvallisuusvaatimustenmukaisuutta (RIL 201-3-2013, AS 3962).
@@ -268,7 +277,7 @@ Saumat, moduuliluettelo, ankkurilinjat saumoissa, BOM ja DXF käyttävät laitur
 levyistä sarjaa hinnastossa ei ole (esim. Merin 20 m lautta), jää hinnoittelematta. Generaattori ja
 ponttonisormet käyttävät yhä projektin sarjaa. Suunnitelma: `docs/superpowers/plans/2026-12-21-per-pier-series.md`.
 E2e: uudelleenlataus odottaa nyt `load`-tapahtumaa, koska syvyyshaku EMODnetiin voi jäädä testiselaimessa
-roikkumaan (sama vika mainissa 2026-12-21). Testit 705/705, e2e 24 vaihetta. Seuraavat vapaat: **D87, I134, U44**.
+roikkumaan (sama vika mainissa 2026-12-21). Testit 705/705, e2e 24 vaihetta. Seuraavat vapaat: **D87, I140, U46**.
 
 ## Käsin suunnittelu, vaihe 1 (2026-12-13, D73)
 "New manual alternative" luo tyhjän vaihtoehdon (M1, M2 …), johon laiturit piirretään. Piirrossa

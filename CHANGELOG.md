@@ -3,6 +3,24 @@
 Notable changes to Marina Layout Planner. Decisions and assumptions behind each change are in
 [docs/DECISIONS.md](docs/DECISIONS.md); earlier changes are in the git history and in DECISIONS.
 
+## 2026-12-22 — Development proposals, first round (I134–I139, U44–U45)
+
+### Changed
+- The disclaimer is shown once on screen (the footer); exported images still carry it (U44).
+- The "Regenerate" hint names the inputs that changed, e.g. "Obstacles, Min fairway width (m)" (U45).
+- Exports (CSV, DXF, berth list, report, BOM, mooring package, wave report) are loaded when used:
+  the start-up bundle is 134 kB gzip instead of 186 kB (I137).
+- The DXF draws the anchoring plan of the cost model instead of computing its own (I136).
+- A pier saved with a preset series but no module lengths takes the preset's lengths (I138).
+
+### Added
+- Cost estimate note when a pier of its own modules is priced with the chosen series' modules (I138).
+- A locked pier of a custom series shows its module lengths (I138).
+
+### Tests
+- The e2e uses no network: default answers for the services, a dead proxy for anything else (I134).
+- CI runs the unit tests in parallel and the generation timing test alone (I135).
+
 ## 2026-12-21 — A pier's own pontoon series (D86)
 
 ### Added
