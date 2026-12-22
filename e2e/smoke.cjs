@@ -261,7 +261,25 @@ async function waitForServer() {
     });
 
     await step('export PNG, CSV and DXF', async () => {
+      // UI_REVIEW 11: the screen shows the disclaimer once (the footer); the canvas copy is drawn only
+      // into the exported image.
+      const disclaimerOnCanvas = () => page.evaluate((text) => {
+        const stage = window.Konva.stages[0];
+        const node = stage.find('Text').find((n) => n.text() === text);
+        return node ? node.isVisible() : null;
+      }, DISCLAIMER);
+      assert.equal(await disclaimerOnCanvas(), false);
+      await page.evaluate((text) => {
+        const stage = window.Konva.stages[0];
+        const original = stage.toDataURL.bind(stage);
+        stage.toDataURL = (o) => {
+          window.__disclaimerInPng = stage.find('Text').some((n) => n.text() === text && n.isVisible());
+          return original(o);
+        };
+      }, DISCLAIMER);
       const png = fs.readFileSync(await download('Export PNG'));
+      assert.equal(await page.evaluate(() => window.__disclaimerInPng), true, 'the disclaimer is in the PNG');
+      assert.equal(await disclaimerOnCanvas(), false);
       assert.equal(png.subarray(1, 4).toString(), 'PNG');
       assert.ok(png.length > 20000, `PNG is ${png.length} bytes`);
       const csv = fs.readFileSync(await download('Export CSV'), 'utf8');
