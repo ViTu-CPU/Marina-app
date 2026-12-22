@@ -117,7 +117,7 @@ export function Toolbar() {
       return;
     }
     const model = computeCostModel(s.project, layout, s.builtInPriceList);
-    const text = buildDxf({ project: s.project, layout, priceList: model?.priceList ?? null, choices: model?.choices ?? null, vatPct: model?.vatPct ?? 0, date: new Date().toISOString().slice(0, 10) });
+    const text = buildDxf({ project: s.project, layout, priceList: model?.priceList ?? null, choices: model?.choices ?? null, vatPct: model?.vatPct ?? 0, anchoring: model?.anchoring ?? null, date: new Date().toISOString().slice(0, 10) });
     downloadText(`${safeFileName(`${s.project.name}-${layout.name.split(' ')[0]}`)}.dxf`, text, 'application/dxf');
   };
 

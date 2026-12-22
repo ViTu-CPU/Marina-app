@@ -14,7 +14,7 @@ project.layouts = generateLayouts({ site: project.site, boatClasses: project.boa
 const layout = project.layouts[0]!;
 project.site = { ...project.site, breakwaters: [{ id: 'breakwater-1', start: { x: 0, y: 135 }, end: { x: 60, y: 135 }, product: '3300BR' }] };
 const model = computeCostModel(project, layout, parsed.priceList)!;
-const text = buildDxf({ project, layout, priceList: model.priceList, choices: model.choices, vatPct: model.vatPct, date: '2026-11-16' });
+const text = buildDxf({ project, layout, priceList: model.priceList, choices: model.choices, vatPct: model.vatPct, anchoring: model.anchoring, date: '2026-11-16' });
 const summary = dxfSummary(text);
 
 describe('DXF export with the product library (D61, I111)', () => {
@@ -54,7 +54,7 @@ describe('DXF export with the product library (D61, I111)', () => {
     const raft = { id: 'RAFT', start: { x: 0, y: 150 }, end: { x: 44, y: 150 }, width: 20, locked: false, origin: 'manual' as const, series: 'custom', moduleLengths: [4] };
     const p3300 = { id: 'P33', start: { x: 0, y: 180 }, end: { x: 19.9, y: 180 }, width: 3.3, locked: false, origin: 'manual' as const, series: 'premier3300', moduleLengths: [19.9, 16.05, 12.2] };
     const withOwn = { ...layout, piers: [...layout.piers, raft, p3300] };
-    const s = dxfSummary(buildDxf({ project, layout: withOwn, priceList: model.priceList, choices: model.choices, vatPct: model.vatPct, date: '2026-11-16' }));
+    const s = dxfSummary(buildDxf({ project, layout: withOwn, priceList: model.priceList, choices: model.choices, vatPct: model.vatPct, anchoring: model.anchoring, date: '2026-11-16' }));
     const perMetre = (x: ReturnType<typeof dxfSummary>) => x.inserts.filter((i) => i.startsWith('PON_PER_M')).length;
     // The raft's per-metre block: one insert in the layout and one in the library.
     expect(perMetre(s)).toBe(perMetre(summary) + 2);
@@ -62,6 +62,13 @@ describe('DXF export with the product library (D61, I111)', () => {
     const block = s.blocks.find((b) => b.endsWith(m3320.id.toUpperCase().slice(-7)));
     expect(block).toBeDefined();
     expect(s.inserts.filter((i) => i === block).length).toBe(summary.inserts.filter((i) => i === block).length + 1);
+  });
+
+  it('proposal C13: the anchoring is the cost model\'s, not computed again', () => {
+    const chains = (t: string) => t.split('\r\n8\r\nCHAINS\r\n').length - 1;
+    const none = buildDxf({ project, layout, priceList: model.priceList, choices: model.choices, vatPct: model.vatPct, anchoring: { ...model.anchoring, lines: [] }, date: '2026-11-16' });
+    expect(chains(text)).toBeGreaterThanOrEqual(model.anchoring.lines.length);
+    expect(chains(none)).toBe(0);
   });
 
   it('helpers: block names, text escapes, anchor symbols', () => {
@@ -74,7 +81,7 @@ describe('DXF export with the product library (D61, I111)', () => {
   });
 
   it('without a price list: outlines and per-metre pontoons only', () => {
-    const bare = buildDxf({ project, layout, priceList: null, choices: null, vatPct: 0, date: '2026-11-16' });
+    const bare = buildDxf({ project, layout, priceList: null, choices: null, vatPct: 0, anchoring: null, date: '2026-11-16' });
     const s = dxfSummary(bare);
     expect(s.inserts.some((i) => i.startsWith('PON_PER_M'))).toBe(true);
     expect(s.inserts.some((i) => i.startsWith('ANC_'))).toBe(false);

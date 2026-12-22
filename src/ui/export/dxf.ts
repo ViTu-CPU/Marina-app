@@ -7,8 +7,7 @@
  * product library is placed beside the drawing. Coordinates are the drawing's local metres (x east,
  * y north); 1 drawing unit = 1 m. Text outside ASCII is written as \U+XXXX.
  */
-import { anchoringPlan } from '../../engine/anchoring';
-import { waveInput } from '../costModel';
+import type { AnchoringResult } from '../../engine/anchoring';
 import { BREAKWATERS, breakwaterModules, breakwaterProductOf, breakwatersOf } from '../../engine/breakwater';
 import { chooseGangway, moduleCombination, pickByLength, pontoonProductsFor, presetName, seriesOf, type ResolvedChoices } from '../../engine/bom';
 import type { PriceList, Product } from '../../engine/catalog';
@@ -151,6 +150,8 @@ export interface DxfInput {
   priceList: PriceList | null;
   choices: ResolvedChoices | null;
   vatPct: number;
+  /** The cost model's anchoring plan (null without a price list): drawn as it is, not computed again. */
+  anchoring: AnchoringResult | null;
   date: string;
 }
 
@@ -290,20 +291,8 @@ export function buildDxf(input: DxfInput): string {
   }
 
   // --- Anchoring: chains as lines, anchors as inserts ---
-  if (list) {
-    const plan = anchoringPlan({
-      layout,
-      site,
-      classes: project.boatClasses,
-      params: project.anchoring,
-      priceList: list,
-      vatPct,
-      pierFreeboard: choices?.pontoonFreeboard ?? null,
-      buoyDepthFactor: project.params.buoyDepthFactor,
-      moduleLengths: project.params.pierModuleLengths,
-      gangwayReach: reach,
-      waves: waveInput(project, layout),
-    });
+  const plan = input.anchoring;
+  if (list && plan) {
     const byId = new Map(list.products.map((p) => [p.id, p]));
     for (const l of plan.lines) {
       e.line('CHAINS', l.fix, l.tandem ?? l.anchor);
