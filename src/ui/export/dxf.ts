@@ -9,7 +9,7 @@
  */
 import type { AnchoringResult } from '../../engine/anchoring';
 import { BREAKWATERS, breakwaterModules, breakwaterProductOf, breakwatersOf } from '../../engine/breakwater';
-import { chooseGangway, moduleCombination, pickByLength, pontoonProductsFor, presetName, seriesOf, type ResolvedChoices } from '../../engine/bom';
+import { chooseGangway, moduleCombination, pickByLength, pierPontoonSpec, pontoonProductsFor, seriesOf, type ResolvedChoices } from '../../engine/bom';
 import type { PriceList, Product } from '../../engine/catalog';
 import { add, distance, scale, sub } from '../../engine/geometry';
 import type { Layout, Project, Vec2 } from '../../engine/model';
@@ -199,7 +199,7 @@ export function buildDxf(input: DxfInput): string {
   // --- Pontoons: piers and access pontoons, as module inserts where the price list has modules ---
   const pontoonProducts = list && choices?.pontoonSeries ? seriesOf(list, 'pontoon', choices.pontoonSeries) : [];
   const pontoons = [
-    ...layout.piers.map((p) => ({ id: p.id, start: p.start, end: p.end, width: p.width, ownSeries: p.series !== undefined, ...(presetName(p.series) ? { seriesName: presetName(p.series)! } : {}) })),
+    ...layout.piers.map((p) => ({ id: p.id, start: p.start, end: p.end, ...pierPontoonSpec(p) })),
     ...accessPontoonsOf(site).map((a) => ({ id: a.id, start: a.start, end: a.end, width: a.width, ownSeries: false })),
   ];
   for (const h of pontoons) {

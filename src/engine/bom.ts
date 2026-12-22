@@ -13,7 +13,7 @@ import { anchorPieceMassKg, groupThousands, installParams } from './anchorChoice
 import type { AnchoringResult, AnchorLine } from './anchoring';
 import { DEFAULT_VAT_PCT, installedPriceVat0, parameter, unitPriceVat0, type PriceList, type Product, type ProductUnit } from './catalog';
 import { distance, distancePointToPolyline } from './geometry';
-import type { CostSettings, DividerProduct, Layout, Params, Site } from './model';
+import type { CostSettings, DividerProduct, Layout, MainPier, Params, Site } from './model';
 import { rowFrame, toLocalRect } from './rows';
 import { EQUIPMENT_DEFAULTS, equipmentPlan, type EquipmentKind, type EquipmentPlan, type EquipmentSpacing } from './equipment';
 import { accessPontoonsOf, DEFAULT_GANGWAY_LENGTH, gangwayPositions, pierPolygon, pierShoreLink, SHORE_TOLERANCE } from './site';
@@ -170,6 +170,15 @@ export function presetName(series: string | undefined): string | undefined {
  * (`seriesName`, a preset's name) if it is as wide, else the series of the pier's width (within 0.05 m;
  * closest, tie the lower price per metre), or null when there is none (not priced).
  */
+/**
+ * D86, proposal C14: what pricing and drawing need of a pier's pontoons, in one place: its width,
+ * whether it has a series of its own, the preset's price-list name and its own module lengths.
+ */
+export function pierPontoonSpec(pier: MainPier): { width: number; ownSeries: boolean; seriesName?: string; moduleLengths: readonly number[] } {
+  const seriesName = presetName(pier.series);
+  return { width: pier.width, ownSeries: pier.series !== undefined, ...(seriesName ? { seriesName } : {}), moduleLengths: pier.moduleLengths ?? [] };
+}
+
 export function pontoonProductsFor(list: PriceList, chosen: Product[], item: { width: number; ownSeries: boolean; seriesName?: string }, vat: number): Product[] | null {
   const width = chosen.find((p) => p.widthM !== null)?.widthM;
   if (!item.ownSeries || width === undefined || width === null || Math.abs(width - item.width) <= 0.05) return chosen;
@@ -349,7 +358,7 @@ export function costEstimate(input: CostInput): CostEstimate {
   });
   const held = [
     // D86: a pier of its own series is priced from the price-list series of its width.
-    ...layout.piers.map((p) => ({ id: p.id, length: distance(p.start, p.end), width: p.width, ownSeries: p.series !== undefined, seriesName: presetName(p.series), moduleLengths: p.moduleLengths ?? [] })),
+    ...layout.piers.map((p) => ({ id: p.id, length: distance(p.start, p.end), ...pierPontoonSpec(p) })),
     ...accessPontoonsOf(site).map((a) => ({ id: a.id, length: distance(a.start, a.end), width: a.width })),
     ...pontoonFingers,
   ];
