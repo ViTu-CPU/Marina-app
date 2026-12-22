@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { appStore, emptyProject } from '../state/store';
 import { AppShell } from './App';
@@ -82,8 +82,14 @@ describe('app shell (SPEC §8)', () => {
     expect(screen.queryByRole('status')).toBeNull();
     fireEvent.change(screen.getByLabelText('Min fairway width (m)'), { target: { value: '10' } });
     expect(appStore.getState().project.params.fairwayMin).toBe(10);
-    expect(screen.getByRole('status').textContent).toBe('Inputs have changed since the layouts were generated.');
+    // Proposal B11: the hint names what changed.
+    expect(screen.getByRole('status').textContent).toBe('Inputs have changed since the layouts were generated: Min fairway width (m).');
     expect(screen.getByRole('button', { name: 'Regenerate' })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Beam clearance (m)'), { target: { value: '0.8' } });
+    act(() => appStore.getState().updateSite((site) => ({ ...site, obstacles: [...site.obstacles, { id: 'o9', kind: 'rock', shape: [{ x: 1, y: 1 }, { x: 2, y: 1 }, { x: 2, y: 2 }] }] })));
+    expect(screen.getByRole('status').textContent).toBe('Inputs have changed since the layouts were generated: Obstacles, Beam clearance (m), Min fairway width (m).');
+    act(() => appStore.getState().undo());
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(screen.queryByRole('status')).toBeNull();
   });
@@ -206,6 +212,22 @@ describe('app shell (SPEC §8)', () => {
     act(() => appStore.getState().setNewPierSeries(null));
   });
 
+  it('D86: a locked pier of a custom series shows its module lengths read-only', () => {
+    renderShell();
+    act(() => {
+      appStore.getState().loadDemo('rectBasin');
+      appStore.getState().generate();
+    });
+    const layout = appStore.getState().project.layouts.find((l) => l.id === appStore.getState().selectedLayoutId)!;
+    const pier = layout.piers[0]!;
+    act(() => {
+      appStore.getState().setPierSeries(layout.id, pier.id, { series: 'custom', width: pier.width, moduleLengths: [] });
+      appStore.getState().setPierLocked(layout.id, pier.id, true);
+      appStore.getState().select({ kind: 'pier', id: pier.id });
+    });
+    expect(screen.getByTestId('pier-series-lengths').textContent).toBe('any length');
+  });
+
   it('shows the anchoring plan and the cost estimate once the price list is loaded (D23, D24)', async () => {
     const { readFileSync } = await import('node:fs');
     const { parsePriceListFile } = await import('../catalog/priceList');
@@ -313,7 +335,7 @@ describe('app shell (SPEC §8)', () => {
 });
 
 describe('wave window print (U29)', () => {
-  it('prints the wave screening report from the wave window, without a layout', () => {
+  it('prints the wave screening report from the wave window, without a layout', async () => {
     renderShell();
     act(() => {
       const s = appStore.getState();
@@ -328,7 +350,12 @@ describe('wave window print (U29)', () => {
     Object.defineProperty(original, 'contentWindow', { configurable: true, get: () => ({ print: () => printed.push('print') }) });
     try {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Print' }));
-      const frame = document.querySelector('iframe[data-testid="report-frame"]') as HTMLIFrameElement;
+      // The wave report is loaded when printed (proposal D15).
+      const frame = await waitFor(() => {
+        const f = document.querySelector('iframe[data-testid="report-frame"]');
+        if (!f) throw new Error('no report frame yet');
+        return f as HTMLIFrameElement;
+      });
       const html = frame.contentDocument!.documentElement.outerHTML;
       expect(html).toContain('Wave screening report (preliminary)');
       expect(html).toContain(DISCLAIMER);

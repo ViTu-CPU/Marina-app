@@ -27,17 +27,31 @@ export const registerStage = (s: Konva.Stage | null): void => {
 };
 
 /**
- * PNG of the canvas as currently shown, at twice the screen resolution. The disclaimer
- * and the scale bar are drawn on the canvas itself, so they are part of the image.
+ * PNG of the canvas as currently shown, at twice the screen resolution. The scale bar is drawn on the
+ * canvas, and the disclaimer is drawn into the image only (UI_REVIEW 11).
  */
 export function exportPng(filename: string): boolean {
   if (!stage) return false;
-  downloadUrl(filename, stage.toDataURL({ pixelRatio: 2, mimeType: 'image/png' }));
+  downloadUrl(filename, stageImage(stage));
   return true;
 }
 
 /** The canvas as shown, as a PNG data URL at twice the screen resolution; null without a canvas. */
-export const canvasImage = (): string | null => (stage ? stage.toDataURL({ pixelRatio: 2, mimeType: 'image/png' }) : null);
+export const canvasImage = (): string | null => (stage ? stageImage(stage) : null);
+
+/** Konva name of the canvas nodes drawn only into exported images (UI_REVIEW 11: the disclaimer). */
+export const EXPORT_ONLY = 'export-only';
+
+/** A PNG data URL of the stage with its export-only nodes shown for the moment of the snapshot. */
+export function stageImage(s: Pick<Konva.Stage, 'find' | 'toDataURL'>): string {
+  const nodes = s.find(`.${EXPORT_ONLY}`);
+  nodes.forEach((n) => n.show());
+  try {
+    return s.toDataURL({ pixelRatio: 2, mimeType: 'image/png' });
+  } finally {
+    nodes.forEach((n) => n.hide());
+  }
+}
 
 /**
  * Prints an HTML document from a hidden frame (U24): the browser's print dialog, where the

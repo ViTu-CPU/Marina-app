@@ -47,7 +47,7 @@ toteuttajan arvioita, eivät mittauksia.
    johdonmukainen värijärjestys (punainen = fail, keltainen = varoituksia, vihreä = constraints met).
 10. **Karttatasojen esiasetukset (S).** Ankkurilinjat (punaiset katkoviivat ja merkit) ovat oletuksena
     näkyvissä ja peittävät layoutin. Tasojen esiasetus "Layout" / "Anchoring" / "Waves".
-11. **Vastuuvapauslauseke kerran (S, harkittava).** Kanvaasin oma kopio tarvitaan PNG-vientiin (SPEC §1).
+11. **Vastuuvapauslauseke kerran (S, harkittava). Toteutettu 2026-12-22 (U44).** Kanvaasin oma kopio tarvitaan PNG-vientiin (SPEC §1).
     Sen voisi piirtää vain vientikuvaan, jolloin näytöllä olisi yksi lauseke. Vaatimus pysyy: lauseke
     näkyy UI:ssa ja kaikissa vienneissä.
 

@@ -153,6 +153,10 @@ describe('a pier\'s own pontoon series (D86)', () => {
     expect(raft).toMatchObject({ width: 20, series: 'custom', moduleLengths: [4] });
   });
 
+  it('addPier rounds the width of the series to 0.01 m, as setPierSeries', () => {
+    expect(addPier(empty, { x: 50, y: 0 }, { x: 50, y: 20 }, ctx, { series: 'custom', width: 2.333, moduleLengths: [] }).piers[0]!.width).toBe(2.33);
+  });
+
   it('a series of another width removes that pier\'s berths and fingers, keeps its length and the other piers', () => {
     const two = fillPierSide(addPier(both, { x: 15, y: 0 }, { x: 15, y: 40 }, ctx), 'P2', 'right', { classId: 'c5', emptyLength: 0 }, ctx);
     const changed = setPierSeries(two, 'P1', P3300, ctx);

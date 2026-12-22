@@ -42,6 +42,8 @@ async function lakeTile(z, x, y) {
 }
 
 const PORT = 4173;
+/** A transparent 1 × 1 PNG for map tiles and WMS images. */
+const TRANSPARENT_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=', 'base64');
 const URL_BASE = `http://localhost:${PORT}/`;
 const DISCLAIMER = 'Preliminary geometric study. Not an engineering design. Requires verification by a qualified marina engineer.';
 const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'marina-e2e-'));
@@ -69,13 +71,31 @@ async function waitForServer() {
   let browser;
   try {
     await waitForServer();
-    browser = await chromium.launch();
+    await step('the exports are loaded only when used: not in the start-up bundle (proposal D15)', async () => {
+      const html = fs.readFileSync(path.join(__dirname, '..', 'dist', 'index.html'), 'utf8');
+      const entry = html.match(/src="[^"]*(assets\/index-[^"]+\.js)"/)[1];
+      const main = fs.readFileSync(path.join(__dirname, '..', 'dist', entry), 'utf8');
+      for (const marker of ['PRODUCT LIBRARY', 'Access pontoons (m)', 'Boat beam (m)']) assert.ok(!main.includes(marker), `"${marker}" is in ${entry}`);
+    });
+    // A dead proxy for every host but localhost: a request no route answers fails instead of reaching the network.
+    browser = await chromium.launch({ proxy: { server: 'http://127.0.0.1:9', bypass: 'localhost' } });
     const context = await browser.newContext({ viewport: { width: 1500, height: 900 }, acceptDownloads: true });
     const page = await context.newPage();
     const errors = [];
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('dialog', (d) => d.accept());
+    // No request leaves the machine: the services the app asks on its own get "no data" answers, steps
+    // that test a service route it themselves (later routes win), and any other host fails the run.
+    const unexpectedHosts = new Set();
+    await page.route((url) => url.hostname !== 'localhost', (route) => {
+      const u = new URL(route.request().url());
+      if (u.hostname === 'tile.openstreetmap.org' || u.pathname.endsWith('/wms')) return route.fulfill({ contentType: 'image/png', body: TRANSPARENT_PNG });
+      if (u.hostname === 'rest.emodnet-bathymetry.eu') return route.fulfill({ json: new Array(1000).fill(null) });
+      if (u.hostname === 'paikkatiedot.ymparisto.fi') return route.fulfill({ json: { type: 'FeatureCollection', features: [] } });
+      unexpectedHosts.add(u.hostname);
+      return route.fulfill({ json: {} });
+    });
     await page.goto(URL_BASE, { waitUntil: 'networkidle' });
 
     const canvas = page.getByTestId('canvas');
@@ -224,11 +244,7 @@ async function waitForServer() {
 
     await step('a page reload restores the autosaved project', async () => {
       await page.waitForTimeout(700); // autosave is debounced
-      // The reloaded site has a position, so the design depth is fetched (I121). The test browser does
-      // not use the network proxy and that request can hang, so networkidle may never come: wait for
-      // the page and the store instead (the project is restored synchronously at start-up).
-      await page.reload({ waitUntil: 'load' });
-      await page.waitForFunction(() => window.__marina !== undefined);
+      await page.reload({ waitUntil: 'networkidle' });
       const s = await state();
       assert.deepEqual(s.project, savedProject);
     });
@@ -245,7 +261,25 @@ async function waitForServer() {
     });
 
     await step('export PNG, CSV and DXF', async () => {
+      // UI_REVIEW 11: the screen shows the disclaimer once (the footer); the canvas copy is drawn only
+      // into the exported image.
+      const disclaimerOnCanvas = () => page.evaluate((text) => {
+        const stage = window.Konva.stages[0];
+        const node = stage.find('Text').find((n) => n.text() === text);
+        return node ? node.isVisible() : null;
+      }, DISCLAIMER);
+      assert.equal(await disclaimerOnCanvas(), false);
+      await page.evaluate((text) => {
+        const stage = window.Konva.stages[0];
+        const original = stage.toDataURL.bind(stage);
+        stage.toDataURL = (o) => {
+          window.__disclaimerInPng = stage.find('Text').some((n) => n.text() === text && n.isVisible());
+          return original(o);
+        };
+      }, DISCLAIMER);
       const png = fs.readFileSync(await download('Export PNG'));
+      assert.equal(await page.evaluate(() => window.__disclaimerInPng), true, 'the disclaimer is in the PNG');
+      assert.equal(await disclaimerOnCanvas(), false);
       assert.equal(png.subarray(1, 4).toString(), 'PNG');
       assert.ok(png.length > 20000, `PNG is ${png.length} bytes`);
       const csv = fs.readFileSync(await download('Export CSV'), 'utf8');
@@ -1027,6 +1061,7 @@ async function waitForServer() {
     });
 
     assert.deepEqual(errors, [], 'no errors in the browser console');
+    assert.deepEqual([...unexpectedHosts], [], 'no requests to hosts the test does not answer');
     console.log(`\n${steps.length} steps passed. Files written to ${outDir}`);
   } finally {
     if (browser) await browser.close();

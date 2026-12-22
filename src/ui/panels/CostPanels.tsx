@@ -9,8 +9,6 @@ import type { Layout } from '../../engine/model';
 import { parsePriceListFile, priceListToXlsx } from '../../catalog/priceList';
 import { appStore, useAppStore } from '../../state/store';
 import { anchoringStatusLabel, excludesLabel, useCostModel, type CostModel } from '../costModel';
-import { mooringPackage } from '../export/mooringPackage';
-import { bomWorkbook } from '../export/bomXlsx';
 import { downloadBytes, readFileAsBytes, safeFileName, XLSX_MIME } from '../export/download';
 import { formatCount, formatEuro, formatKn, formatLength } from '../format';
 import { gaugeLevels, findGauges, type Gauge } from '../../state/waterLevels';
@@ -535,9 +533,10 @@ export function AnchoringSummary({ model }: { model: CostModel | null }) {
   const seabedLines = anchoring.lines.filter((l) => l.fixing === 'seabed' && l.role !== 'buoy');
   const worstAnchor = seabedLines.reduce((m, l) => Math.min(m, l.governing?.anchorFoS ?? Infinity), Infinity);
   const worstChain = anchoring.lines.reduce((m, l) => Math.min(m, l.chainFoS ?? Infinity), Infinity);
-  const exportPackage = () => {
+  const exportPackage = async () => {
     const layout = project.layouts.find((l) => l.id === state().selectedLayoutId);
     if (!layout) return;
+    const { mooringPackage } = await import('../export/mooringPackage');
     const json = mooringPackage(project, layout, anchoring, new Date().toISOString().slice(0, 10), model.choices.pontoonFreeboard);
     downloadBytes(`${safeFileName(`${project.name}-${layout.id}-mooring-data`).normalize('NFKD').replace(/[^\w.-]+/g, '-')}.json`, new TextEncoder().encode(json), 'application/json');
   };
@@ -897,14 +896,15 @@ export function CostSection({ layout, model }: { layout: Layout; model: CostMode
         </table>
       </details>
       <Button
-        onClick={() =>
+        onClick={async () => {
+          const { bomWorkbook } = await import('../export/bomXlsx');
           downloadBytes(
             // ASCII only: Chromium falls back to "download" for some characters (e.g. the en dash).
             `${safeFileName(`${projectName}-${layout.id}-bom`).normalize('NFKD').replace(/[^\w.-]+/g, '-')}.xlsx`,
             bomWorkbook(state().project, layout, model, new Date().toISOString().slice(0, 10)),
             XLSX_MIME,
-          )
-        }
+          );
+        }}
       >
         {t('cost.exportBom')}
       </Button>

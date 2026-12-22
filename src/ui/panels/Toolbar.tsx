@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { DEMO_PROJECTS } from '../../engine/demos';
 import { serializeProject } from '../../state/projectFile';
-import { appStore, needsRegeneration, useAppStore } from '../../state/store';
-import { buildCsv } from '../export/csv';
+import { appStore, needsRegeneration, regenerationChanges, useAppStore } from '../../state/store';
+import { isStringKey } from '../../i18n';
+import { changedList, inputLabel } from '../inputLabels';
 import { canvasImage, downloadBytes, downloadText, exportPng, printHtml, readFileAsText, safeFileName, XLSX_MIME } from '../export/download';
-import { berthListWorkbook } from '../export/berthList';
-import { buildReportHtml } from '../export/report';
-import { buildDxf } from '../export/dxf';
 import { computeCostModel } from '../costModel';
 import { useT } from '../useT';
 import { Button } from './fields';
@@ -84,10 +82,14 @@ export function Toolbar() {
   const canUndo = useAppStore((s) => s.past.length > 0);
   const canRedo = useAppStore((s) => s.future.length > 0);
   const stale = useAppStore((s) => needsRegeneration(s.project));
+  const project = useAppStore((s) => s.project);
+  const generatedInputs = useAppStore((s) => s.generatedInputs);
+  const changes = stale ? regenerationChanges(project, generatedInputs) : null;
   const generating = useAppStore((s) => s.generating);
   const waveOpen = useAppStore((s) => s.waveToolOpen);
   /** U24: report of the selected alternative, printed from a hidden frame ("Save as PDF"). */
-  const printReport = () => {
+  // Proposal D15: the exports are loaded when used, not with the app.
+  const printReport = async () => {
     const s = state();
     const layout = s.project.layouts.find((l) => l.id === s.selectedLayoutId);
     if (!layout) {
@@ -95,21 +97,23 @@ export function Toolbar() {
       return;
     }
     const model = computeCostModel(s.project, layout, s.builtInPriceList);
+    const { buildReportHtml } = await import('../export/report');
     printHtml(buildReportHtml({ project: s.project, layout, model, image: canvasImage(), language: s.language, date: new Date().toISOString().slice(0, 10) }));
   };
   const hasLayouts = useAppStore((s) => s.project.layouts.length > 0);
   /** U41: the berth list of the selected alternative as an Excel workbook. */
-  const exportBerths = () => {
+  const exportBerths = async () => {
     const s = state();
     const layout = s.project.layouts.find((l) => l.id === s.selectedLayoutId);
     if (!layout) {
       s.setNotice(t('report.noLayout'));
       return;
     }
+    const { berthListWorkbook } = await import('../export/berthList');
     downloadBytes(`${safeFileName(`${s.project.name}-${layout.name.split(' ')[0]}`)}-berths.xlsx`, berthListWorkbook(s.project, layout, new Date().toISOString().slice(0, 10)), XLSX_MIME);
   };
   /** D61, I111: the selected alternative as DXF with the product library as blocks. */
-  const exportDxf = () => {
+  const exportDxf = async () => {
     const s = state();
     const layout = s.project.layouts.find((l) => l.id === s.selectedLayoutId);
     if (!layout) {
@@ -117,7 +121,8 @@ export function Toolbar() {
       return;
     }
     const model = computeCostModel(s.project, layout, s.builtInPriceList);
-    const text = buildDxf({ project: s.project, layout, priceList: model?.priceList ?? null, choices: model?.choices ?? null, vatPct: model?.vatPct ?? 0, date: new Date().toISOString().slice(0, 10) });
+    const { buildDxf } = await import('../export/dxf');
+    const text = buildDxf({ project: s.project, layout, priceList: model?.priceList ?? null, choices: model?.choices ?? null, vatPct: model?.vatPct ?? 0, anchoring: model?.anchoring ?? null, date: new Date().toISOString().slice(0, 10) });
     downloadText(`${safeFileName(`${s.project.name}-${layout.name.split(' ')[0]}`)}.dxf`, text, 'application/dxf');
   };
 
@@ -193,7 +198,15 @@ export function Toolbar() {
       )}
       {stale && !generating && (
         <span role="status" className="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-900">
-          {t('toolbar.regenerateHint')}
+          {changes && changes.length > 0
+            ? t('toolbar.regenerateChanged').replace(
+                '{list}',
+                changedList(
+                  changes.map((k) => inputLabel(k, t, isStringKey)),
+                  (n) => t('toolbar.regenerateMore').replace('{n}', String(n)),
+                ),
+              )
+            : t('toolbar.regenerateHint')}
         </span>
       )}
 
@@ -206,7 +219,10 @@ export function Toolbar() {
             label: t('toolbar.exportCsv'),
             disabled: !hasLayouts,
             // The byte-order mark makes spreadsheet programs read the file as UTF-8.
-            onClick: () => downloadText(`${baseName()}.csv`, `﻿${buildCsv(state().project, state().selectedLayoutId, language)}`, 'text/csv'),
+            onClick: async () => {
+              const { buildCsv } = await import('../export/csv');
+              downloadText(`${baseName()}.csv`, `﻿${buildCsv(state().project, state().selectedLayoutId, language)}`, 'text/csv');
+            },
           },
           { label: t('toolbar.exportDxf'), title: t('toolbar.exportDxfHint'), disabled: !hasLayouts, onClick: exportDxf },
           { label: t('toolbar.exportBerths'), title: t('toolbar.exportBerthsHint'), disabled: !hasLayouts, onClick: exportBerths },

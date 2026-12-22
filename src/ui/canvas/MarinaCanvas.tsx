@@ -25,7 +25,7 @@ import type { Language } from '../../i18n';
 import { jointPositions, pierModuleLengthsOf } from '../../engine/modules';
 import { pickWavePoint } from '../tools/wavePoint';
 import { gridStep, panBy, scaleBar, screenToWorld, visibleBounds, worldToScreen, zoomAt, type Size, type View } from '../../state/view';
-import { loadImage, registerStage } from '../export/download';
+import { EXPORT_ONLY, loadImage, registerStage } from '../export/download';
 import { formatLength, modulesText } from '../format';
 import { deleteVertex, hasEntrance, insertVertex, moveVertex, normalizeSite, sitePaths } from '../tools/sitePaths';
 import { siteSnapTargets, snapPoint } from '../tools/snap';
@@ -927,7 +927,7 @@ export function MarinaCanvas() {
             return handles;
           })}
 
-          {/* Scale bar, north arrow and the disclaimer are part of the picture (and of the PNG export). */}
+          {/* Scale bar and north arrow are part of the picture (and of the PNG export). */}
           <Group x={16} y={viewport.height - 44} listening={false}>
             <Rect x={-6} y={-18} width={bar.pixels + 12} height={30} fill="rgba(255,255,255,0.85)" cornerRadius={3} />
             <Line points={[0, 0, 0, 6, bar.pixels, 6, bar.pixels, 0]} stroke="#0f172a" strokeWidth={1.5} />
@@ -953,7 +953,8 @@ export function MarinaCanvas() {
               })}
             </Group>
           )}
-          <Group x={0} y={viewport.height - 16} listening={false}>
+          {/* UI_REVIEW 11: the footer shows the disclaimer on screen; this copy is drawn only into exported images. */}
+          <Group name={EXPORT_ONLY} visible={false} x={0} y={viewport.height - 16} listening={false}>
             <Rect x={0} y={-2} width={viewport.width} height={18} fill="rgba(255,251,235,0.92)" />
             <Text x={8} y={1} width={viewport.width - 16} text={t('app.disclaimer')} fontSize={11} fill="#78350f" wrap="none" ellipsis />
           </Group>

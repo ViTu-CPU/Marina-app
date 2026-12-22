@@ -69,6 +69,14 @@ export function PierSeriesPicker({ label, value, project, width, onChange, width
           />
         </>
       )}
+      {selected === 'custom' && disabled && (
+        <div className="flex justify-between gap-2 text-sm">
+          <span className="text-slate-600">{t('param.pierModuleLengths')}</span>
+          <span className="text-slate-900" data-testid="pier-series-lengths">
+            {current.moduleLengths.length === 0 ? t('pierSeries.anyLength') : [...current.moduleLengths].sort((a, b) => a - b).join('; ')}
+          </span>
+        </div>
+      )}
     </>
   );
 }

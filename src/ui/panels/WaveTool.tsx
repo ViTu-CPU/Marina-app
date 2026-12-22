@@ -30,8 +30,6 @@ import { fetchWindHistory } from '../../state/openMeteo';
 import { completeYears, fetchStationWind, findWindStations, FMI_WIND_SOURCE, MIN_YEAR_COVERAGE, type WindStation } from '../../state/fmiWind';
 import { appStore, useAppStore } from '../../state/store';
 import { printHtml } from '../export/download';
-import { closeUpRadius, renderWaveMap, waveMapPlan } from '../export/waveMap';
-import { buildWaveReportHtml } from '../export/waveReport';
 import { formatCount, formatLength, formatPercent } from '../format';
 import { useSitePosition } from '../sitePosition';
 import { useT } from '../useT';
@@ -793,6 +791,7 @@ export function WaveTool() {
       };
       setPrinting(true);
       try {
+        const { closeUpRadius, renderWaveMap, waveMapPlan } = await import('../export/waveMap');
         mapImage = await renderWaveMap(waveMapPlan({ autoFetch: af, result: assessment }), text, osmTileUrl);
         const radius = closeUpRadius(af);
         if (radius !== null) mapCloseUp = await renderWaveMap(waveMapPlan({ autoFetch: af, result: assessment, clipRadius: radius, height: 700 }), text, osmTileUrl);
@@ -800,6 +799,7 @@ export function WaveTool() {
         setPrinting(false);
       }
     }
+    const { buildWaveReportHtml } = await import('../export/waveReport');
     printHtml(
       buildWaveReportHtml({
         mapImage,

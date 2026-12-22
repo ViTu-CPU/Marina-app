@@ -349,7 +349,7 @@ export function addPier(layout: Layout, start: Vec2, end: Vec2, ctx: EditContext
     id: `P${n}`,
     start: roundVec(start),
     end: roundVec(end),
-    width: spec ? spec.width : ctx.params.mainPierWidth,
+    width: spec ? Math.round(spec.width * 100) / 100 : ctx.params.mainPierWidth,
     locked: false,
     origin: 'manual',
     // D86: the series chosen for new piers.
