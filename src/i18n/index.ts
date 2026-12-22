@@ -11,3 +11,6 @@ export type { StringKey };
 export function translate(_language: Language, key: StringKey): string {
   return en[key];
 }
+
+/** True for a key of the UI strings (for keys built at run time). */
+export const isStringKey = (key: string): key is StringKey => Object.hasOwn(en, key);

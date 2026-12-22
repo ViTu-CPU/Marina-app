@@ -82,8 +82,14 @@ describe('app shell (SPEC §8)', () => {
     expect(screen.queryByRole('status')).toBeNull();
     fireEvent.change(screen.getByLabelText('Min fairway width (m)'), { target: { value: '10' } });
     expect(appStore.getState().project.params.fairwayMin).toBe(10);
-    expect(screen.getByRole('status').textContent).toBe('Inputs have changed since the layouts were generated.');
+    // Proposal B11: the hint names what changed.
+    expect(screen.getByRole('status').textContent).toBe('Inputs have changed since the layouts were generated: Min fairway width (m).');
     expect(screen.getByRole('button', { name: 'Regenerate' })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Beam clearance (m)'), { target: { value: '0.8' } });
+    act(() => appStore.getState().updateSite((site) => ({ ...site, obstacles: [...site.obstacles, { id: 'o9', kind: 'rock', shape: [{ x: 1, y: 1 }, { x: 2, y: 1 }, { x: 2, y: 2 }] }] })));
+    expect(screen.getByRole('status').textContent).toBe('Inputs have changed since the layouts were generated: Obstacles, Beam clearance (m), Min fairway width (m).');
+    act(() => appStore.getState().undo());
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(screen.queryByRole('status')).toBeNull();
   });

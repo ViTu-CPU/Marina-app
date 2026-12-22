@@ -5,6 +5,7 @@
  * immutable snapshots for undo/redo. Everything else (selection, active tool, language,
  * layers) is session state and is not undoable.
  */
+import { changedInputs, snapshotInputs, type InputSnapshot } from './inputChanges';
 import { useStore } from 'zustand';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { DEFAULT_ANCHORING, type AnchoringParams } from '../engine/anchoring';
@@ -207,6 +208,13 @@ export function inputFingerprint(project: Pick<Project, 'site' | 'boatClasses' |
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
+/**
+ * Proposal B11: what changed since the layouts were generated, when this session knows the inputs
+ * they were generated from (a loaded project does not); empty when nothing did.
+ */
+export const regenerationChanges = (project: Project, generated: InputSnapshot | null): string[] | null =>
+  generated && inputFingerprint({ ...generated, anchoring: { depth: generated.depth } }) === project.generatedFrom ? changedInputs(generated, project) : null;
+
 /** True when the layouts were generated from inputs that have since changed. */
 export const needsRegeneration = (project: Project): boolean =>
   project.layouts.length > 0 && project.generatedFrom !== inputFingerprint(project);
@@ -231,6 +239,8 @@ export interface AppState {
   tool: ToolId;
   /** D86: the pontoon series of piers drawn next; null = the project's (session only, not saved). */
   newPierSeries: PierSeriesSpec | null;
+  /** Proposal B11: the inputs of the last generation in this session (not saved), for the "Regenerate" hint. */
+  generatedInputs: InputSnapshot | null;
   layers: Record<LayerId, boolean>;
   selectedLayoutId: string | null;
   selection: Selection;
@@ -424,6 +434,7 @@ export function createAppStore(initial: Project = emptyProject()): StoreApi<AppS
       waveToolOpen: false,
       tool: 'select' as ToolId,
       newPierSeries: null as PierSeriesSpec | null,
+      generatedInputs: null as InputSnapshot | null,
       draft: [] as Vec2[],
       cursor: null,
     });
@@ -546,6 +557,7 @@ export function createAppStore(initial: Project = emptyProject()): StoreApi<AppS
         // The input as it was when generation started: if the user changes it meanwhile, the
         // "Regenerate" hint shows once the result arrives.
         const fingerprint = inputFingerprint(project);
+        const inputs = snapshotInputs(project);
         const apply = (result: ReturnType<typeof generateLayouts>) => {
           get().commit((p) => ({
             ...p,
@@ -554,7 +566,7 @@ export function createAppStore(initial: Project = emptyProject()): StoreApi<AppS
             preferredLayoutId: null,
             generatedFrom: result.layouts.length > 0 ? fingerprint : null,
           }));
-          set({ diagnostics: result.diagnostics, selectedLayoutId: result.layouts[0]?.id ?? null, selection: null, generating: false });
+          set({ diagnostics: result.diagnostics, selectedLayoutId: result.layouts[0]?.id ?? null, selection: null, generating: false, generatedInputs: inputs });
         };
         if (!generationIsAsync()) {
           apply(generateLayouts(input));

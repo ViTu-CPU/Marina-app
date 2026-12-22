@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { DEMO_PROJECTS } from '../../engine/demos';
 import { serializeProject } from '../../state/projectFile';
-import { appStore, needsRegeneration, useAppStore } from '../../state/store';
+import { appStore, needsRegeneration, regenerationChanges, useAppStore } from '../../state/store';
+import { isStringKey } from '../../i18n';
+import { changedList, inputLabel } from '../inputLabels';
 import { canvasImage, downloadBytes, downloadText, exportPng, printHtml, readFileAsText, safeFileName, XLSX_MIME } from '../export/download';
 import { computeCostModel } from '../costModel';
 import { useT } from '../useT';
@@ -80,6 +82,9 @@ export function Toolbar() {
   const canUndo = useAppStore((s) => s.past.length > 0);
   const canRedo = useAppStore((s) => s.future.length > 0);
   const stale = useAppStore((s) => needsRegeneration(s.project));
+  const project = useAppStore((s) => s.project);
+  const generatedInputs = useAppStore((s) => s.generatedInputs);
+  const changes = stale ? regenerationChanges(project, generatedInputs) : null;
   const generating = useAppStore((s) => s.generating);
   const waveOpen = useAppStore((s) => s.waveToolOpen);
   /** U24: report of the selected alternative, printed from a hidden frame ("Save as PDF"). */
@@ -193,7 +198,15 @@ export function Toolbar() {
       )}
       {stale && !generating && (
         <span role="status" className="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-900">
-          {t('toolbar.regenerateHint')}
+          {changes && changes.length > 0
+            ? t('toolbar.regenerateChanged').replace(
+                '{list}',
+                changedList(
+                  changes.map((k) => inputLabel(k, t, isStringKey)),
+                  (n) => t('toolbar.regenerateMore').replace('{n}', String(n)),
+                ),
+              )
+            : t('toolbar.regenerateHint')}
         </span>
       )}
 
