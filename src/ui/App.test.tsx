@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { appStore, emptyProject } from '../state/store';
 import { AppShell } from './App';
@@ -329,7 +329,7 @@ describe('app shell (SPEC §8)', () => {
 });
 
 describe('wave window print (U29)', () => {
-  it('prints the wave screening report from the wave window, without a layout', () => {
+  it('prints the wave screening report from the wave window, without a layout', async () => {
     renderShell();
     act(() => {
       const s = appStore.getState();
@@ -344,7 +344,12 @@ describe('wave window print (U29)', () => {
     Object.defineProperty(original, 'contentWindow', { configurable: true, get: () => ({ print: () => printed.push('print') }) });
     try {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Print' }));
-      const frame = document.querySelector('iframe[data-testid="report-frame"]') as HTMLIFrameElement;
+      // The wave report is loaded when printed (proposal D15).
+      const frame = await waitFor(() => {
+        const f = document.querySelector('iframe[data-testid="report-frame"]');
+        if (!f) throw new Error('no report frame yet');
+        return f as HTMLIFrameElement;
+      });
       const html = frame.contentDocument!.documentElement.outerHTML;
       expect(html).toContain('Wave screening report (preliminary)');
       expect(html).toContain(DISCLAIMER);
