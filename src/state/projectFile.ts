@@ -258,6 +258,14 @@ function objective(v: unknown): ObjectiveSettings {
  * Only the elements of a layout are read. Fairways, issues, feasibility and statistics
  * are derived data and are recomputed when the project is loaded.
  */
+/** D86: a pier's own series and module lengths (both or neither). */
+function pierSeries(e: Json, q: string): Pick<MainPier, 'series' | 'moduleLengths'> {
+  if (e.series === undefined && e.moduleLengths === undefined) return {};
+  const lengths = arr(e.moduleLengths ?? [], `${q}.moduleLengths`).map((x, i) => num(x, `${q}.moduleLengths[${i}]`));
+  if (lengths.some((x) => !(x > 0))) fail(`${q}.moduleLengths must be positive lengths`);
+  return { series: e.series === undefined ? 'custom' : str(e.series, `${q}.series`), moduleLengths: [...new Set(lengths)].sort((a, b) => b - a) };
+}
+
 function layout(v: unknown, i: number): Layout {
   const p = `layouts[${i}]`;
   const o = obj(v, p);
@@ -272,6 +280,7 @@ function layout(v: unknown, i: number): Layout {
       locked: bool(e.locked, `${q}.locked`),
       origin: oneOf(e.origin, ['generated', 'manual'] as const, `${q}.origin`),
       ...(e.superstructureHeight === undefined ? {} : { superstructureHeight: num(e.superstructureHeight, `${q}.superstructureHeight`) }),
+      ...pierSeries(e, q),
     };
   });
   const fingers = arr(o.fingers, `${p}.fingers`).map((item, k): Finger => {

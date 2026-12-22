@@ -3,6 +3,21 @@
 Notable changes to Marina Layout Planner. Decisions and assumptions behind each change are in
 [docs/DECISIONS.md](docs/DECISIONS.md); earlier changes are in the git history and in DECISIONS.
 
+## 2026-12-21 — A pier's own pontoon series (D86)
+
+### Added
+- "Pontoon series" in the selection panel of a pier: the project's series, a preset or custom module lengths.
+  A preset sets the pier's width and modules; a new width removes that pier's berths and fingers.
+- "Series for new piers" below "Add pier": drawn piers take its width and snap to its modules, e.g. a
+  20 m wide raft of 4 m modules beside 2.7 m piers.
+- The pier's own series is used for its module joints, its "Modules" row, the anchoring lines at its
+  joints, and its pontoons in the bill of materials and the DXF (the price-list series of its width;
+  unpriced when there is none).
+
+### Changed
+- e2e: the reload step waits for the page load, not for network idle (the depth lookup can hang in the
+  test browser).
+
 ## 2026-12-21 — Ice comparison reworded (D85)
 
 ### Changed

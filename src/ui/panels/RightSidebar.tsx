@@ -10,7 +10,8 @@ import { appStore, useAppStore, type ResultsTab } from '../../state/store';
 import type { StringKey } from '../../i18n';
 import { comparisonRows } from '../compare';
 import { formatCount, formatLength, modulesText } from '../format';
-import { pierModules } from '../../engine/modules';
+import { PIER_SERIES, pierModuleLengthsOf, pierModules } from '../../engine/modules';
+import { PierSeriesPicker, type ProjectSeries } from './PierSeriesPicker';
 import { isManual } from '../../engine/manual';
 import { useT } from '../useT';
 import { as3962NotesFor, dbw2005NotesFor } from '../as3962Notes';
@@ -190,7 +191,15 @@ function SelectionPanel({ layout }: { layout: Layout }) {
   );
 
   let body = <p className="text-sm text-slate-500">{t('selection.none')}</p>;
-  const moduleLengths = useAppStore((s) => s.project.params.pierModuleLengths);
+  const projectLengths = useAppStore((s) => s.project.params.pierModuleLengths);
+  const projectWidth = useAppStore((s) => s.project.params.mainPierWidth);
+  const projectSeriesId = useAppStore((s) => s.project.params.pierSeries);
+  const newPierSeries = useAppStore((s) => s.newPierSeries);
+  const projectSeries: ProjectSeries = {
+    name: projectSeriesId === 'free' ? t('pierSeries.free') : (PIER_SERIES.find((x) => x.id === projectSeriesId)?.name ?? t('pierSeries.custom')),
+    width: projectWidth,
+    moduleLengths: projectLengths,
+  };
   const pier = selection?.kind === 'pier' ? layout.piers.find((p) => p.id === selection.id) : undefined;
   const berth = selection?.kind === 'berth' ? layout.berths.find((b) => b.id === selection.id) : undefined;
   if (pier) {
@@ -210,8 +219,18 @@ function SelectionPanel({ layout }: { layout: Layout }) {
             onChange={(length) => state().setPierLength(layout.id, pier.id, length, { coalesce: `pier-length:${pier.id}` })}
           />
         )}
-        {moduleLengths.length > 0 &&
+        {/* D86: the pier's own pontoon series. */}
+        <PierSeriesPicker
+          label={t('selection.series')}
+          value={pier.series === undefined ? null : { series: pier.series, width: pier.width, moduleLengths: pier.moduleLengths ?? [] }}
+          project={projectSeries}
+          width={pier.width}
+          disabled={pier.locked}
+          onChange={(spec, typing) => state().setPierSeries(layout.id, pier.id, spec, typing ? { coalesce: `pier-series:${pier.id}` } : {})}
+        />
+        {pierModuleLengthsOf(pier, projectLengths).length > 0 &&
           (() => {
+            const moduleLengths = pierModuleLengthsOf(pier, projectLengths);
             // D73: the modules of the pier series it is built from.
             const modules = pierModules(pierAxis(pier).length, moduleLengths);
             const total = modules.reduce((a, b) => a + b, 0);
@@ -293,6 +312,15 @@ function SelectionPanel({ layout }: { layout: Layout }) {
         </Button>
         {tool === 'pier' && <span className="text-xs text-slate-600">{t('hint.pier')}</span>}
       </div>
+      {tool === 'pier' && (
+        <PierSeriesPicker
+          label={t('selection.newPierSeries')}
+          value={newPierSeries}
+          project={projectSeries}
+          widthLabel={t('selection.newPierWidth')}
+          onChange={(spec) => state().setNewPierSeries(spec)}
+        />
+      )}
       {layout.piers.length > 0 && (
         <div className="flex items-center gap-2">
           <Button

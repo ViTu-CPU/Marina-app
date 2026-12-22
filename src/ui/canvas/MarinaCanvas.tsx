@@ -22,7 +22,7 @@ import { pickPlanAt } from '../tools/planPick';
 import { pierDraftPoint } from '../tools/pierSnap';
 import type { PierEndSnap } from '../../engine/manual';
 import type { Language } from '../../i18n';
-import { jointPositions } from '../../engine/modules';
+import { jointPositions, pierModuleLengthsOf } from '../../engine/modules';
 import { pickWavePoint } from '../tools/wavePoint';
 import { gridStep, panBy, scaleBar, screenToWorld, visibleBounds, worldToScreen, zoomAt, type Size, type View } from '../../state/view';
 import { loadImage, registerStage } from '../export/download';
@@ -294,11 +294,13 @@ function FetchRays() {
 /** D49: the gangway of each pier reached from the shoreline, from its shore end to the shore. */
 /** D73: the joints between the pontoon modules of each pier, as thin lines across it. */
 function PierJoints({ layout }: { layout: Layout }) {
-  const lengths = useAppStore((s) => s.project.params.pierModuleLengths);
-  if (lengths.length === 0) return null;
+  const projectLengths = useAppStore((s) => s.project.params.pierModuleLengths);
   return (
     <>
       {layout.piers.flatMap((p) => {
+        // D86: the pier's own series, else the project's.
+        const lengths = pierModuleLengthsOf(p, projectLengths);
+        if (lengths.length === 0) return [];
         const { along, left, length } = pierAxis(p);
         return jointPositions(length, lengths).map((t, i) => {
           const c = add(p.start, scale(along, t));
@@ -571,7 +573,7 @@ export function MarinaCanvas() {
     // D73: a pier snaps to the shore or an access pontoon's edge, then to module lengths and 5° steps.
     if (s.tool === 'pier') {
       const active = s.project.layouts.find((l) => l.id === s.selectedLayoutId) ?? null;
-      return pierDraftPoint(s.project, active, s.draft, toWorld(screen), (2 * SNAP_PIXELS) / s.view.zoom).point;
+      return pierDraftPoint(s.project, active, s.draft, toWorld(screen), (2 * SNAP_PIXELS) / s.view.zoom, s.newPierSeries?.moduleLengths ?? s.project.params.pierModuleLengths).point;
     }
     const targets = siteSnapTargets(s.project.site, s.draft);
     if (exclude) {
@@ -760,7 +762,9 @@ export function MarinaCanvas() {
   const drawing = DRAWING_TOOLS.includes(tool);
   const rubberBand = cursor && draft.length > 0 ? [...draft, cursor] : draft;
   // D73: the pier being drawn, with its modules, length and angle.
-  const pierPreview = tool === 'pier' && draft.length === 1 && cursor ? pierDraftPoint(project, layout, draft, cursor, 0).end : null;
+  const newPierSeries = useAppStore((s) => s.newPierSeries);
+  const newPierLengths = newPierSeries?.moduleLengths ?? project.params.pierModuleLengths;
+  const pierPreview = tool === 'pier' && draft.length === 1 && cursor ? pierDraftPoint(project, layout, draft, cursor, 0, newPierLengths).end : null;
   const isPolygonTool = tool === 'water' || tool === 'obstacle' || tool === 'zone';
   const measuring = tool === 'measure' || tool === 'calibrate';
   const measureEnd = measuring ? (draft.length >= 2 ? draft[1]! : draft.length === 1 ? cursor : null) : null;
@@ -877,8 +881,8 @@ export function MarinaCanvas() {
             <PierPreview
               start={draft[0]!}
               snap={pierPreview}
-              width={project.params.mainPierWidth}
-              moduleLengths={project.params.pierModuleLengths}
+              width={newPierSeries?.width ?? project.params.mainPierWidth}
+              moduleLengths={newPierLengths}
               toScreen={toScreen}
               language={language}
             />

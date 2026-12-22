@@ -29,6 +29,7 @@ import { MAX_BOAT_PIER_GAP } from './patterns/fingerPier';
 import { layoutRows, pierAxis, rowFrame, toLocalRect } from './rows';
 import { pierPolygon, type PreparedSite } from './site';
 import { mixClasses } from './targets';
+import type { PierSeriesSpec } from './modules';
 
 export interface EditContext {
   prepared: PreparedSite;
@@ -288,9 +289,33 @@ export function setPierWidth(layout: Layout, pierId: string, width: number, ctx:
   return reevaluate(
     {
       ...layout,
-      piers: layout.piers.map((p) => (p.id === pierId ? { ...p, width: rounded } : p)),
+      // D86: a preset series has its own width; another width makes the pier's series custom.
+      piers: layout.piers.map((p) => (p.id === pierId ? { ...p, width: rounded, ...(p.series !== undefined && p.series !== 'custom' ? { series: 'custom' } : {}) } : p)),
       fingers: layout.fingers.filter((f) => f.pierId !== pierId),
       berths: layout.berths.filter((b) => b.pierId !== pierId),
+    },
+    ctx,
+  );
+}
+
+/**
+ * D86: the pier's own pontoon series (width and module lengths); null = the project's series and
+ * width. The length is kept. A new width removes the pier's berths and fingers, as `setPierWidth`.
+ */
+export function setPierSeries(layout: Layout, pierId: string, spec: PierSeriesSpec | null, ctx: EditContext): Layout {
+  const pier = layout.piers.find((p) => p.id === pierId);
+  if (!pier || pier.locked) return layout;
+  const width = Math.round((spec ? spec.width : ctx.params.mainPierWidth) * 100) / 100;
+  if (!(width > 0)) return layout;
+  const { series: _s, moduleLengths: _m, ...rest } = pier;
+  const next: MainPier = { ...rest, width, ...(spec ? { series: spec.series, moduleLengths: [...spec.moduleLengths].sort((a, b) => b - a) } : {}) };
+  const widthChanged = Math.abs(pier.width - width) > 1e-9;
+  return reevaluate(
+    {
+      ...layout,
+      piers: layout.piers.map((p) => (p.id === pierId ? next : p)),
+      fingers: widthChanged ? layout.fingers.filter((f) => f.pierId !== pierId) : layout.fingers,
+      berths: widthChanged ? layout.berths.filter((b) => b.pierId !== pierId) : layout.berths,
     },
     ctx,
   );
@@ -316,7 +341,7 @@ export function setPierSuperstructure(layout: Layout, pierId: string, height: nu
  * Add an empty main pier drawn by the user (shore end first). It has the layout's pier
  * width and can then be filled side by side. Ids continue the P1, P2, … numbering.
  */
-export function addPier(layout: Layout, start: Vec2, end: Vec2, ctx: EditContext): Layout {
+export function addPier(layout: Layout, start: Vec2, end: Vec2, ctx: EditContext, spec: PierSeriesSpec | null = null): Layout {
   if (distance(start, end) < 1) return layout;
   let n = layout.piers.length + 1;
   while (layout.piers.some((p) => p.id === `P${n}`)) n++;
@@ -324,9 +349,11 @@ export function addPier(layout: Layout, start: Vec2, end: Vec2, ctx: EditContext
     id: `P${n}`,
     start: roundVec(start),
     end: roundVec(end),
-    width: ctx.params.mainPierWidth,
+    width: spec ? spec.width : ctx.params.mainPierWidth,
     locked: false,
     origin: 'manual',
+    // D86: the series chosen for new piers.
+    ...(spec ? { series: spec.series, moduleLengths: [...spec.moduleLengths].sort((a, b) => b - a) } : {}),
   };
   return reevaluate({ ...layout, piers: [...layout.piers, pier] }, ctx);
 }

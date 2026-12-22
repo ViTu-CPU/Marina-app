@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AnchoringResult, AnchorLine } from '../anchoring';
-import { costEstimate, excludesNote, moduleCombination, resolveChoices } from '../bom';
+import { costEstimate, excludesNote, moduleCombination, pontoonProductsFor, resolveChoices } from '../bom';
 import type { PriceList, PriceParameter, Product } from '../catalog';
 import { DEFAULT_COST, DEFAULT_PARAMS as DEFAULTS } from '../defaults';
 
@@ -195,6 +195,21 @@ describe('cost estimate, hand-calculated', () => {
   const choices = resolveChoices(LIST, DEFAULT_COST, DEFAULT_PARAMS);
   const estimate = costEstimate({ layout: { piers: [pier], fingers, berths }, site, priceList: LIST, choices, anchoring });
   const lineFor = (id: string) => estimate.lines.find((l) => l.productId === id)!;
+
+  it('D86: a pier of its own series is priced with the price-list series of its width, or listed as unpriced', () => {
+    const own = (id: string, x: number, length: number, width: number): MainPier => ({ id, start: { x, y: 0 }, end: { x, y: length }, width, locked: false, origin: 'manual', series: 'custom', moduleLengths: [] });
+    const piers = [pier, own('P2', 20, 12, 2.4), own('P3', 40, 44, 20)];
+    const e = costEstimate({ layout: { piers, fingers, berths }, site, priceList: LIST, choices, anchoring });
+    const q12 = e.lines.find((l) => l.productId === 'q12')!;
+    expect(q12.orderQuantity).toBe(1);
+    expect(e.byGroup.pontoons).toBe(30000 + 9000);
+    expect(e.unpriced).toContainEqual({ name: 'Pontoons of P3', quantity: 44, unit: 'm', reason: 'No pontoon series 20 m wide in the price list.' });
+    expect(e.notes.some((n) => n.startsWith('P2 ') || n.startsWith('P3 '))).toBe(false);
+    // Without its own series a 2.4 m pier is still priced with the chosen series, with a note (as before).
+    const plain = costEstimate({ layout: { piers: [pier, { id: 'P2', start: { x: 20, y: 0 }, end: { x: 20, y: 12 }, width: 2.4, locked: false, origin: 'manual' }], fingers, berths }, site, priceList: LIST, choices, anchoring });
+    expect(plain.lines.some((l) => l.productId === 'q12')).toBe(false);
+    expect(plain.notes.some((n) => n.startsWith('P2 is 2.4 m wide'))).toBe(true);
+  });
 
   it('pontoons: 30 m → 2 × 12 m + 1 × 8 m = 30 000 €', () => {
     expect(lineFor('p12').orderQuantity).toBe(2);
@@ -485,5 +500,28 @@ describe('pontoon fingers (D70)', () => {
     // Only the steel finger is a finger line: 8 m → f8.
     expect(qty('f8')).toBe(1);
     expect(qty('f10') + qty('f6')).toBe(0);
+  });
+});
+
+describe('D86: the pontoon series of a pier of its own series', () => {
+  const list: PriceList = {
+    ...LIST,
+    products: [
+      ...LIST.products,
+      product({ id: 'r12', category: 'pontoon', series: 'Named 2.4', price: 20000, lengthM: 12, widthM: 2.4 }),
+    ],
+  };
+  const chosen = list.products.filter((p) => p.series === 'S3');
+  const ids = (ps: Product[] | null) => ps?.map((p) => p.id) ?? null;
+
+  it('the price-list series named like the pier\'s preset, when as wide, before a cheaper one of that width', () => {
+    expect(ids(pontoonProductsFor(list, chosen, { width: 2.4, ownSeries: true, seriesName: 'Named 2.4' }, 0))).toEqual(['r12']);
+    expect(ids(pontoonProductsFor(list, chosen, { width: 2.4, ownSeries: true }, 0))).toEqual(['q12']);
+  });
+
+  it('the chosen series for a pier without its own series or of the chosen width; null when no series is that wide', () => {
+    expect(pontoonProductsFor(list, chosen, { width: 2.4, ownSeries: false }, 0)).toBe(chosen);
+    expect(pontoonProductsFor(list, chosen, { width: 3.04, ownSeries: true }, 0)).toBe(chosen);
+    expect(pontoonProductsFor(list, chosen, { width: 20, ownSeries: true }, 0)).toBeNull();
   });
 });

@@ -9,16 +9,30 @@ Jatketaan Marina-app-projektia (repo `vitu-cpu/marina-app`). Lue ensin `CLAUDE.m
 suomeksi, UI pysyy englanniksi.
 
 ## Haara ja julkaisu
-Viidennen istunnon työ on haarassa `claude/adoring-ritchie-aoo2w4`. Siinä ovat myös neljännen
-istunnon commitit (`claude/tender-keller-45kwzk`). Pull request mainiin: **#2**
-(https://github.com/ViTu-CPU/Marina-app/pull/2). Kun se yhdistetään, GitHub Actions testaa ja julkaisee
-mainin osoitteeseen https://vitu-cpu.github.io/Marina-app/ . Jos PR on jo yhdistetty, aloita uusi työ
-mainista uuteen haaraan.
+Main sisältää kaiken D85:een asti (PR #13 yhdistetty 2026-12-21, julkaistu GitHub Actionsilla osoitteeseen
+https://vitu-cpu.github.io/Marina-app/). Aloita uusi työ mainista uuteen haaraan. Istunto 2026-12-21
+(ympäristö Marina-app) tarkisti mainin: `npx tsc --noEmit` ok, Vitest 688/688, `npm run build` ok,
+e2e 23 vaihetta. (D82-kohdan "696/696, e2e 24" mitattiin ennen D83:n uudelleenpohjausta; D83 poisti
+suomen testit ja e2e-vaiheen.)
+
+## Omistajan avoimet tehtävät (2026-12-21, D84–D85:n jälkeen)
+1. **Betonipainon pitomalli.** Nyt vain kitka Fh = (W' − Fv)·μ (speksi), ei upotusta. Aliprantis & Jarlgren 2026
+   (Chalmers) käyttää Pearl Harbor -mallia (Lin & Nakamura 1993), mutta maaparametrit ja ηα puuttuvat eikä
+   alkuperäistä lähdettä löytynyt: älä keksi lukuja. Lähteelliset vaihtoehdot: koheesiomalli (NCEL via PNNL 2009,
+   tarvitsee kohteen Su:n) tai dokumentoitu kapasiteettikerroin (D64). Seuraavaksi: etsi Lin & Nakamura 1993 /
+   NCEL-käsikirja tai pyydä omistajalta pohjatiedot.
+2. **Raportin uudistus:** selkeämpi; kaikki lähteet ja perusteet; satama kartalla ja asemakaavassa (kartta.hel.fi,
+   vain Helsinki); suunnittelutasot (aalto, ankkurointi, varustus) omina kuvinaan.
+3. **Tarkistus omistajan projektitiedostolla:** mitä D84 antaa hänen satamaansa ("kettinki + betonipaino riittää").
+4. Pyydetty, ei saatu: omistajan projektitiedosto, Friday Harbor -raportit.
+
+Julkaisu tarkistettu 2026-12-21: sivun JS-paketti `index-NJbqrN4v.js` on tavulleen sama kuin mainin build
+(sisältää "Wave load on the anchoring", ei suomen käännöstä).
 
 ## Työtavat (CLAUDE.md + omat toiveeni)
 - Yksi vaihe kerrallaan; committaa ja pushaa, kun `npx tsc --noEmit`, `npx vitest run` ja
   tarvittaessa `npm run build && node e2e/smoke.cjs` menevät läpi.
-- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D86, I134, U44**).
+- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D87, I134, U44**).
 - Yksiköt: pituudet m 1 desimaalilla, pinta-alat m² ja lukumäärät kokonaislukuina. Poikkeus
   (vahvistettu, D54): aallonkorkeudet 2 desimaalilla.
 - Älä koskaan väitä teknistä tai turvallisuusvaatimustenmukaisuutta (RIL 201-3-2013, AS 3962).
@@ -246,6 +260,15 @@ pdhonline.com, www.ecmwf.int, www.publications.usace.army.mil (estää automaatt
 www.wbdg.org, data-ww3.ifremer.fr ja home.hvl.no sekä e2e:tä varten tile.openstreetmap.org,
 tiles.versatiles.org ja rest.emodnet-bathymetry.eu.
 Testit 696/696, e2e 24 vaihetta. PR #13 yhdistetty mainiin 2026-12-21 (D82–D85 verkossa).
+
+## Käsin suunnittelu, vaihe 2: laiturikohtainen ponttonisarja (2026-12-21, D86)
+Haara `claude/admiring-fermi-y6konm`, ei vielä julkaistu. Laiturilla voi olla oma sarja (`MainPier.series`,
+`moduleLengths`): valinta "Pontoon series" laiturin paneelissa ja "Series for new piers" piirrettäessä.
+Saumat, moduuliluettelo, ankkurilinjat saumoissa, BOM ja DXF käyttävät laiturin sarjaa; laituri, jonka
+levyistä sarjaa hinnastossa ei ole (esim. Merin 20 m lautta), jää hinnoittelematta. Generaattori ja
+ponttonisormet käyttävät yhä projektin sarjaa. Suunnitelma: `docs/superpowers/plans/2026-12-21-per-pier-series.md`.
+E2e: uudelleenlataus odottaa nyt `load`-tapahtumaa, koska syvyyshaku EMODnetiin voi jäädä testiselaimessa
+roikkumaan (sama vika mainissa 2026-12-21). Testit 705/705, e2e 24 vaihetta. Seuraavat vapaat: **D87, I134, U44**.
 
 ## Käsin suunnittelu, vaihe 1 (2026-12-13, D73)
 "New manual alternative" luo tyhjän vaihtoehdon (M1, M2 …), johon laiturit piirretään. Piirrossa
