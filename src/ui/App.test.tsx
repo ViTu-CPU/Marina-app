@@ -367,6 +367,41 @@ describe('wave window print (U29)', () => {
   });
 });
 
+describe('wave position from the phone (U47)', () => {
+  const withGeolocation = (impl: Geolocation['getCurrentPosition']) => {
+    const original = Object.getOwnPropertyDescriptor(navigator, 'geolocation');
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: impl } });
+    return () => (original ? Object.defineProperty(navigator, 'geolocation', original) : delete (navigator as { geolocation?: unknown }).geolocation);
+  };
+
+  it('"Use my location" sets the wave position from the phone', () => {
+    const restore = withGeolocation((ok) => ok({ coords: { latitude: 60.123456, longitude: 24.987654 } } as GeolocationPosition));
+    try {
+      renderShell();
+      fireEvent.click(screen.getByRole('button', { name: 'Waves' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Use my location' }));
+      expect(appStore.getState().project.waves.location).toEqual({ lat: 60.12346, lon: 24.98765 });
+      expect((screen.getByLabelText('Position') as HTMLInputElement).value).toBe('60.12346, 24.98765');
+    } finally {
+      restore();
+    }
+  });
+
+  it('a refused position leaves the position and says why', () => {
+    const restore = withGeolocation((_ok, fail) => fail?.({ code: 1, message: 'User denied Geolocation' } as GeolocationPositionError));
+    try {
+      renderShell();
+      act(() => appStore.getState().setWaves({ location: { lat: 61, lon: 25 } }));
+      fireEvent.click(screen.getByRole('button', { name: 'Waves' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Use my location' }));
+      expect(appStore.getState().project.waves.location).toEqual({ lat: 61, lon: 25 });
+      expect(appStore.getState().notice).toBe('The position could not be read: User denied Geolocation');
+    } finally {
+      restore();
+    }
+  });
+});
+
 describe('layout report (U46)', () => {
   it('while the maps are drawn the report says so and cannot be started a second time', async () => {
     renderShell();

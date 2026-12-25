@@ -78,6 +78,13 @@ function PositionSection() {
   const picking = useAppStore((s) => s.tool === 'wavePoint');
   const { position, siteCentre } = useSitePosition();
   const [text, setText] = useState('');
+  /** U47: the device's position, rounded to 1e-5° (about 1 m) as a point picked on the map. */
+  const readMyLocation = () =>
+    navigator.geolocation.getCurrentPosition(
+      (p) => state().setWaves({ location: { lat: Math.round(p.coords.latitude * 1e5) / 1e5, lon: Math.round(p.coords.longitude * 1e5) / 1e5 } }),
+      (e) => state().setNotice(t('waves.myLocationError').replace('{reason}', e.message)),
+      { enableHighAccuracy: true, timeout: 15000 },
+    );
   // U35: a point picked on the map shows in the field like a typed one.
   const location = waves.location;
   useEffect(() => {
@@ -109,6 +116,12 @@ function PositionSection() {
         <Button active={picking} disabled={!map} title={map ? t('waves.pickHint') : t('waves.pickNeedsMap')} onClick={() => state().setTool(picking ? 'select' : 'wavePoint')}>
           {t('waves.pickOnMap')}
         </Button>
+        {/* U47: the phone's own position (the browser asks for permission). */}
+        {typeof navigator !== 'undefined' && navigator.geolocation && (
+          <Button title={t('waves.myLocationHint')} onClick={readMyLocation}>
+            {t('waves.myLocation')}
+          </Button>
+        )}
         <span className="text-xs text-slate-500">{waves.location ? t('wind.positionEntered') : siteCentre ? t('wind.positionSite') : t('wind.positionNone')}</span>
         {/* A wave study alone has no map yet: put one under the position so that the fetch rays can be drawn. */}
         {movable && waves.location && (
