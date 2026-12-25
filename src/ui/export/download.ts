@@ -114,3 +114,42 @@ export const readFileAsBytes = (file: File): Promise<Uint8Array> =>
   });
 
 export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+const isCoarsePointer = (): boolean => typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+
+/**
+ * U47: where a report goes. Call it in the click handler, before any `await`: on a touch device
+ * (a coarse pointer) it opens a tab at once, while the browser still counts the tap as the user's
+ * (a tab opened later is blocked as a popup); `show` then writes the report there with a fixed
+ * "Print / Save as PDF" button, hidden in print. Elsewhere, or when the tab was blocked, `show`
+ * prints from the hidden frame (U24) as before.
+ */
+export function reportTarget(label: string, preparing: string): { show(html: string): void; fail(): void } {
+  const tab = isCoarsePointer() ? window.open('', '_blank') : null;
+  if (!tab) return { show: printHtml, fail: () => undefined };
+  const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  const write = (html: string) => {
+    const doc = tab.document;
+    doc.open();
+    doc.write(html);
+    doc.close();
+  };
+  // The tab comes to the front at once: say what it is waiting for (the maps take up to 20 s).
+  write(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="font:16px system-ui,sans-serif;padding:24px;color:#334155">${esc(preparing)}</body></html>`);
+  return {
+    show(html: string) {
+      // Closed by the user meanwhile: print from the frame instead of losing the report.
+      if (tab.closed) {
+        printHtml(html);
+        return;
+      }
+      const button = `<style>@media print{.report-print{display:none!important}}</style><div class="report-print" style="position:fixed;top:8px;right:8px;z-index:10"><button type="button" data-testid="report-print" onclick="window.print()" style="font:16px system-ui,sans-serif;padding:10px 16px;border-radius:6px;border:1px solid #0369a1;background:#0369a1;color:#fff">${esc(label)}</button></div>`;
+      const end = html.lastIndexOf('</body>');
+      write(end >= 0 ? html.slice(0, end) + button + html.slice(end) : html + button);
+      tab.focus();
+    },
+    fail() {
+      tab.close();
+    },
+  };
+}

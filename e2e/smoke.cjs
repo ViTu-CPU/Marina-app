@@ -11,7 +11,7 @@ const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { chromium } = require('playwright');
+const { chromium, devices } = require('playwright');
 
 /**
  * I113: a vector tile (Mapbox Vector Tile 2.1) whose `ocean` layer holds the part of the lake
@@ -1080,6 +1080,83 @@ async function waitForServer() {
       await page.unroute('https://kartta.hel.fi/ws/geoserver/avoindata/wms?**');
       await page.unroute('https://kartta.hel.fi/ws/geoserver/avoindata/wfs?**');
       await page.unroute('https://tiles.versatiles.org/tiles/osm/**');
+    });
+
+    await step('phone (iPhone 13 emulation): fits the screen, the wave panel first, my location, tap and pinch on the map, report in a tab (U47)', async () => {
+      const phone = await browser.newContext({ ...devices['iPhone 13'], geolocation: { latitude: 60.16, longitude: 24.95 }, permissions: ['geolocation'] });
+      const mobile = await phone.newPage();
+      await mobile.route((url) => url.hostname !== 'localhost', (route) => {
+        const u = new URL(route.request().url());
+        if (u.hostname === 'tile.openstreetmap.org' || u.pathname.endsWith('/wms')) return route.fulfill({ contentType: 'image/png', body: TRANSPARENT_PNG, headers: { 'access-control-allow-origin': '*' } });
+        return route.fulfill({ json: {} });
+      });
+      await mobile.goto(URL_BASE, { waitUntil: 'networkidle' });
+      const fits = () => mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+      assert.ok(await fits(), 'no sideways scrolling at the start');
+      assert.ok(await mobile.getByTestId('touch-hint').isVisible(), 'touch hint on a touch screen');
+      await mobile.getByRole('button', { name: 'Waves', exact: true }).tap();
+      const panel = mobile.getByTestId('wave-tool');
+      const map = mobile.getByTestId('canvas');
+      assert.ok((await panel.boundingBox()).y < (await map.boundingBox()).y, 'the wave panel above the map');
+      assert.ok(await fits(), 'no sideways scrolling with the wave panel');
+      await panel.getByRole('button', { name: 'Use my location', exact: true }).tap();
+      await mobile.waitForFunction(() => window.__marina.getState().project.waves.location !== null);
+      assert.equal(await panel.getByLabel('Position', { exact: true }).inputValue(), '60.16000, 24.95000');
+      await panel.getByRole('button', { name: 'Show on the map', exact: true }).tap();
+      await mobile.waitForFunction(() => window.__marina.getState().project.map !== null);
+      await panel.getByRole('button', { name: 'Pick on the map', exact: true }).tap();
+      await map.scrollIntoViewIfNeeded();
+      let b = await map.boundingBox();
+      await mobile.touchscreen.tap(b.x + b.width * 0.7, b.y + b.height * 0.3);
+      await mobile.waitForFunction(() => window.__marina.getState().tool === 'select');
+      const picked = await mobile.evaluate(() => window.__marina.getState().project.waves.location);
+      assert.ok(picked.lat !== 60.16 || picked.lon !== 24.95, `a tap picks the wave point: ${JSON.stringify(picked)}`);
+      // Two fingers spread from 40 px to 160 px apart: four times the zoom.
+      const z0 = await mobile.evaluate(() => window.__marina.getState().view.zoom);
+      b = await map.boundingBox();
+      const cdp = await phone.newCDPSession(mobile);
+      const cx = b.x + b.width / 2;
+      const cy = b.y + b.height / 2;
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: cx - 20, y: cy, id: 1 }, { x: cx + 20, y: cy, id: 2 }] });
+      for (let i = 1; i <= 6; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: cx - 20 - 10 * i, y: cy, id: 1 }, { x: cx + 20 + 10 * i, y: cy, id: 2 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      const z1 = await mobile.evaluate(() => window.__marina.getState().view.zoom);
+      assert.ok(Math.abs(z1 / z0 - 4) < 0.05, `pinch zoom ×${(z1 / z0).toFixed(2)}`);
+      // The wave report opens in a tab of its own with a print button.
+      await mobile.evaluate(() => window.__marina.getState().setWaves({ wind1: 14, wind50: 20, sectors: window.__marina.getState().project.waves.sectors.map((x, k) => ({ ...x, fetch: k === 1 ? 3000 : 0 })) }));
+      const [tab] = await Promise.all([phone.waitForEvent('page'), panel.getByRole('button', { name: 'Print', exact: true }).tap()]);
+      await tab.waitForFunction(() => document.querySelector('[data-testid="report-print"]') !== null, null, { timeout: 30000 });
+      assert.ok((await tab.content()).includes('Wave screening report (preliminary)'), 'wave report in the tab');
+      assert.equal((await tab.getByTestId('report-print').textContent()).trim(), 'Print / Save as PDF');
+      await tab.close();
+      // Drawing by touch: three taps add three points (no emulated mouse event adds a second one).
+      await panel.getByRole('button', { name: 'Close', exact: true }).tap();
+      await mobile.getByRole('button', { name: 'Water area', exact: true }).tap();
+      await map.scrollIntoViewIfNeeded();
+      b = await map.boundingBox();
+      for (const [fx, fy] of [[0.3, 0.3], [0.7, 0.3], [0.5, 0.7]]) {
+        await mobile.touchscreen.tap(b.x + b.width * fx, b.y + b.height * fy);
+        await mobile.waitForTimeout(400);
+      }
+      assert.equal(await mobile.evaluate(() => window.__marina.getState().draft.length), 3, 'one point per tap');
+      // A real finger moves a little during a tap: 6 px still adds a point; a double-tap 8 px apart finishes the shape.
+      const touch = async (x, y, jitter) => {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        if (jitter) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + jitter, y }] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      };
+      await touch(b.x + b.width * 0.3, b.y + b.height * 0.8, 6);
+      await mobile.waitForTimeout(400);
+      assert.equal(await mobile.evaluate(() => window.__marina.getState().draft.length), 4, 'a tap with 6 px of finger movement adds a point');
+      await touch(b.x + b.width * 0.8, b.y + b.height * 0.8, 0);
+      await mobile.waitForTimeout(80);
+      await touch(b.x + b.width * 0.8 + 8, b.y + b.height * 0.8, 0);
+      await mobile.waitForFunction(() => window.__marina.getState().draft.length === 0 && window.__marina.getState().project.site.water.length >= 3);
+      // The hint is under the map, so the map attribution and scale bar are not covered.
+      const hint = await mobile.getByTestId('touch-hint').boundingBox();
+      assert.ok(hint.y >= b.y + b.height - 1, 'touch hint under the map');
+      await mobile.screenshot({ path: path.join(outDir, 'phone.png') });
+      await phone.close();
     });
 
     assert.deepEqual(errors, [], 'no errors in the browser console');

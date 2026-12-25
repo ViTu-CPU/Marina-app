@@ -495,7 +495,7 @@ export function RightSidebar() {
   const layout = useAppStore((s) => s.project.layouts.find((l) => l.id === s.selectedLayoutId) ?? null);
   const tab = useAppStore((s) => s.resultsTab);
   return (
-    <aside className="flex w-96 shrink-0 flex-col border-l border-slate-200 bg-white" aria-label="Results">
+    <aside className="order-3 flex w-full shrink-0 flex-col border-t border-slate-200 bg-white md:order-none md:w-96 md:border-t-0 md:border-l" aria-label="Results">
       <div role="tablist" aria-label={t('tabs.label')} className="flex shrink-0 border-b border-slate-200 bg-slate-50 text-sm">
         {TABS.map((x) => (
           <button

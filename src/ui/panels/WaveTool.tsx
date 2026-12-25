@@ -29,7 +29,7 @@ import { DEPTH_SOURCES, lookupFetchDepths } from '../../state/depth';
 import { fetchWindHistory } from '../../state/openMeteo';
 import { completeYears, fetchStationWind, findWindStations, FMI_WIND_SOURCE, MIN_YEAR_COVERAGE, type WindStation } from '../../state/fmiWind';
 import { appStore, useAppStore } from '../../state/store';
-import { printHtml } from '../export/download';
+import { reportTarget } from '../export/download';
 import { formatCount, formatLength, formatPercent } from '../format';
 import { useSitePosition } from '../sitePosition';
 import { useT } from '../useT';
@@ -78,6 +78,13 @@ function PositionSection() {
   const picking = useAppStore((s) => s.tool === 'wavePoint');
   const { position, siteCentre } = useSitePosition();
   const [text, setText] = useState('');
+  /** U47: the device's position, rounded to 1e-5° (about 1 m) as a point picked on the map. */
+  const readMyLocation = () =>
+    navigator.geolocation.getCurrentPosition(
+      (p) => state().setWaves({ location: { lat: Math.round(p.coords.latitude * 1e5) / 1e5, lon: Math.round(p.coords.longitude * 1e5) / 1e5 } }),
+      (e) => state().setNotice(t('waves.myLocationError').replace('{reason}', e.message)),
+      { enableHighAccuracy: true, timeout: 15000 },
+    );
   // U35: a point picked on the map shows in the field like a typed one.
   const location = waves.location;
   useEffect(() => {
@@ -90,11 +97,11 @@ function PositionSection() {
   return (
     <div className="space-y-1">
       <div className="flex flex-wrap items-center gap-2 text-sm text-slate-700">
-        <label className="flex items-center gap-1">
+        <label className="flex w-full items-center gap-1 sm:w-auto">
           {t('wind.position')}
           <input
             aria-label={t('wind.position')}
-            className="w-52 rounded border border-slate-300 px-1.5 py-0.5 text-sm"
+            className="w-full min-w-0 rounded sm:w-52 border border-slate-300 px-1.5 py-0.5 text-sm"
             placeholder={position ? `${position.lat.toFixed(4)}, ${position.lon.toFixed(4)}` : t('wind.positionHint')}
             value={text}
             onChange={(e) => {
@@ -109,6 +116,12 @@ function PositionSection() {
         <Button active={picking} disabled={!map} title={map ? t('waves.pickHint') : t('waves.pickNeedsMap')} onClick={() => state().setTool(picking ? 'select' : 'wavePoint')}>
           {t('waves.pickOnMap')}
         </Button>
+        {/* U47: the phone's own position (the browser asks for permission). */}
+        {typeof navigator !== 'undefined' && navigator.geolocation && (
+          <Button title={t('waves.myLocationHint')} onClick={readMyLocation}>
+            {t('waves.myLocation')}
+          </Button>
+        )}
         <span className="text-xs text-slate-500">{waves.location ? t('wind.positionEntered') : siteCentre ? t('wind.positionSite') : t('wind.positionNone')}</span>
         {/* A wave study alone has no map yet: put one under the position so that the fetch rays can be drawn. */}
         {movable && waves.location && (
@@ -413,7 +426,7 @@ function WindSection() {
             </div>
           </div>
           <div className="min-w-0 flex-1">
-            <table className="w-full text-right text-xs tabular-nums" data-testid="wind-sectors">
+            <div className="overflow-x-auto"><table className="w-full text-right text-xs tabular-nums" data-testid="wind-sectors">
               <thead>
                 <tr className="text-slate-500">
                   <th className="text-left font-medium">{t('wind.direction')}</th>
@@ -432,7 +445,7 @@ function WindSection() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
             <p className="mt-2 text-xs text-slate-500">
               {t('wind.cell')} {climate.cell.lat.toFixed(2)}, {climate.cell.lon.toFixed(2)} · {climate.startYear}–{climate.endYear} ·{' '}
               {formatCount(climate.hours, language)} h · {climate.fetchedOn}
@@ -546,7 +559,7 @@ function StationWindSection() {
           <p className="text-xs text-slate-600">
             {station.source.split('; ').pop()} · {station.startYear}–{station.endYear} · {formatCount(station.hours, language)} h · {station.fetchedOn}
           </p>
-          <table className="w-full text-right text-xs tabular-nums" data-testid="station-compare">
+          <div className="overflow-x-auto"><table className="w-full text-right text-xs tabular-nums" data-testid="station-compare">
             <thead>
               <tr className="text-slate-500">
                 <th className="text-left font-medium">{t('wind.direction')}</th>
@@ -563,7 +576,7 @@ function StationWindSection() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
           <label className="flex items-center justify-between gap-2 text-sm text-slate-700">
             {t('station.choice')}
             <select
@@ -773,6 +786,17 @@ export function WaveTool() {
 
   /** U29: the wave screening as a printable report of its own, with or without a layout. */
   const print = async () => {
+    // U47: on a touch device the report's tab opens now, while the tap still counts as the user's;
+    // it closes again if the report cannot be made.
+    const target = reportTarget(t('report.printButton'), t('report.preparing'));
+    try {
+      await printTo(target);
+    } catch (e) {
+      target.fail();
+      throw e;
+    }
+  };
+  const printTo = async (target: ReturnType<typeof reportTarget>) => {
     const s = state();
     const layout = s.project.layouts.find((l) => l.id === s.selectedLayoutId) ?? null;
     // U37: the fetch rays on the map, drawn after a map lookup of the fetches.
@@ -800,7 +824,7 @@ export function WaveTool() {
       }
     }
     const { buildWaveReportHtml } = await import('../export/waveReport');
-    printHtml(
+    target.show(
       buildWaveReportHtml({
         mapImage,
         mapCloseUp,
@@ -840,7 +864,7 @@ export function WaveTool() {
 
   return (
     // UI_REVIEW 4: a panel beside the map, so that the fetch rays on the map stay in view.
-    <aside role="complementary" aria-label={t('waves.title')} data-testid="wave-tool" ref={dialog} className="flex w-[52rem] min-w-0 max-w-[64%] shrink-0 flex-col border-l border-slate-200 bg-white">
+    <aside role="complementary" aria-label={t('waves.title')} data-testid="wave-tool" ref={dialog} className="order-first flex w-full min-w-0 shrink-0 flex-col border-b border-slate-200 bg-white md:order-none md:w-[52rem] md:max-w-[64%] md:border-b-0 md:border-l">
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2">
           <h2 className="text-sm font-semibold text-slate-800">{t('waves.title')}</h2>

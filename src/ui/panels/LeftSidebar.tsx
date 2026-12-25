@@ -878,7 +878,7 @@ function LayersSection() {
 
 export function LeftSidebar() {
   return (
-    <aside className="w-72 shrink-0 overflow-y-auto border-r border-slate-200 bg-white" aria-label="Inputs">
+    <aside className="order-2 w-full shrink-0 border-b border-slate-200 bg-white md:order-none md:w-72 md:overflow-y-auto md:border-b-0 md:border-r" aria-label="Inputs">
       <ProjectSection />
       <SiteSection />
       <BackgroundSection />
