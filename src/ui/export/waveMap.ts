@@ -160,7 +160,7 @@ export interface WaveMapText {
   attribution: string;
 }
 
-const loadTile = (url: string, timeoutMs: number): Promise<HTMLImageElement | null> =>
+export const loadTile = (url: string, timeoutMs: number): Promise<HTMLImageElement | null> =>
   new Promise((resolve) => {
     const image = new Image();
     image.crossOrigin = 'anonymous';
