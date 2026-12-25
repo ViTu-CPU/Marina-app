@@ -5,6 +5,7 @@
  * north arrow) and the anchoring plan (chains and anchors by kind). Local metres, north up.
  */
 import type { AnchorLine, FingerPile } from '../../engine/anchoring';
+import type { EquipmentItem, EquipmentKind } from '../../engine/equipment';
 import { breakwaterProductOf, breakwatersOf } from '../../engine/breakwater';
 import { distance } from '../../engine/geometry';
 import type { BoatClass, Layout, MainPier, Site, Vec2 } from '../../engine/model';
@@ -267,3 +268,44 @@ export function anchoringPlanSvg(input: AnchoringPlanInput): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${n1(f.height)}" width="100%" role="img" aria-label="Anchoring plan" data-testid="anchoring-plan">${out.join('')}</svg>`;
 }
 
+
+export interface EquipmentPlanInput {
+  site: Site;
+  layout: Pick<Layout, 'piers' | 'fingers' | 'berths'>;
+  items: readonly EquipmentItem[];
+  language: Language;
+  width?: number;
+}
+
+const EQUIPMENT = {
+  ladder: { colour: '#dc2626', cls: 'eq-ladder', key: 'legend.ladder' },
+  safetyPost: { colour: '#ea580c', cls: 'eq-post', key: 'legend.safetyPost' },
+  pedestal: { colour: '#1d4ed8', cls: 'eq-pedestal', key: 'legend.pedestal' },
+} as const satisfies Record<EquipmentKind, { colour: string; cls: string; key: StringKey }>;
+
+/** U46: the equipment plan (D65): ladders as triangles, safety posts as squares, pedestals as circles, counts in the legend. */
+export function equipmentPlanSvg(input: EquipmentPlanInput): string {
+  const { site, layout, items, language } = input;
+  const t = (key: StringKey) => translate(language, key);
+  const width = input.width ?? 1000;
+  const f = frameFor(extent(site, layout, items.map((x) => x.at)), width, { left: 14, right: 40, top: 34, bottom: 32 }, 900);
+  const out: string[] = siteParts(f, site);
+  for (const fi of layout.fingers) out.push(polygon(f, fi.shape, `fill="${COLOUR.finger}"`));
+  for (const p of layout.piers) out.push(polygon(f, pierPolygon(p.start, p.end, p.width), `fill="${COLOUR.pier}"`));
+  for (const item of items) {
+    const { colour, cls } = EQUIPMENT[item.kind];
+    const [x, y] = [f.x(item.at), f.y(item.at)];
+    const attrs = `class="${cls}" fill="${colour}" stroke="#fff" stroke-width="0.8"`;
+    if (item.kind === 'ladder') out.push(`<polygon ${attrs} points="${n1(x)},${n1(y - 4)} ${n1(x - 3.6)},${n1(y + 3)} ${n1(x + 3.6)},${n1(y + 3)}"/>`);
+    else if (item.kind === 'safetyPost') out.push(`<rect ${attrs} x="${n1(x - 3)}" y="${n1(y - 3)}" width="6" height="6"/>`);
+    else out.push(`<circle ${attrs} cx="${n1(x)}" cy="${n1(y)}" r="3.2"/>`);
+  }
+  out.push(...furniture(f, language));
+  let lx = 12;
+  for (const kind of Object.keys(EQUIPMENT) as EquipmentKind[]) {
+    const label = `${t(EQUIPMENT[kind].key)} (${formatCount(items.filter((x) => x.kind === kind).length, language)})`;
+    out.push(`<rect x="${lx}" y="12" width="11" height="9" fill="${EQUIPMENT[kind].colour}"/><text x="${lx + 15}" y="20" font-size="9.5" fill="#0f172a">${esc(label)}</text>`);
+    lx += 26 + label.length * 5.6;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${n1(f.height)}" width="100%" role="img" aria-label="Equipment plan" data-testid="equipment-plan">${out.join('')}</svg>`;
+}

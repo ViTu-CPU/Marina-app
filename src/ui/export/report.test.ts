@@ -14,7 +14,7 @@ import { esc } from './htmlDoc';
 import { screeningWaveLoad } from '../../engine/anchoring';
 import { parseProject, serializeProject } from '../../state/projectFile';
 import { createAppStore } from '../../state/store';
-import { anchoringPlanSvg, layoutPlanSvg, pierSpacings } from './planSvg';
+import { anchoringPlanSvg, equipmentPlanSvg, layoutPlanSvg, pierSpacings } from './planSvg';
 
 const parsed = parsePriceListFile(readFileSync('data/hinnasto.xlsx'), 'hinnasto.xlsx');
 if (!parsed.ok) throw new Error(parsed.errors.join());
@@ -306,5 +306,22 @@ describe('author of the study (U43)', () => {
     store.getState().replaceProject(withAuthor);
     store.getState().setProjectAuthor('  ');
     expect('author' in store.getState().project).toBe(false);
+  });
+});
+
+describe('equipment plan (U46)', () => {
+  it('draws every equipment item with its kind and counts in the legend', () => {
+    const items = model.estimate.equipment.items;
+    expect(items.length).toBeGreaterThan(0);
+    const svg = equipmentPlanSvg({ site: project.site, layout, items, language: 'en' });
+    expect(svg).toContain('data-testid="equipment-plan"');
+    const n = (cls: string) => svg.split(`class="${cls}"`).length - 1;
+    const of = (k: string) => items.filter((x) => x.kind === k).length;
+    expect(n('eq-ladder')).toBe(of('ladder'));
+    expect(n('eq-post')).toBe(of('safetyPost'));
+    expect(n('eq-pedestal')).toBe(of('pedestal'));
+    for (const [key, k] of [['legend.ladder', 'ladder'], ['legend.safetyPost', 'safetyPost'], ['legend.pedestal', 'pedestal']] as const) {
+      expect(svg).toContain(`${esc(translate('en', key))} (${of(k)})`);
+    }
   });
 });
