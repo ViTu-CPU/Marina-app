@@ -41,7 +41,7 @@ Julkaisu tarkistettu 2026-12-21: sivun JS-paketti `index-NJbqrN4v.js` on tavulle
 ## Työtavat (CLAUDE.md + omat toiveeni)
 - Yksi vaihe kerrallaan; committaa ja pushaa, kun `npx tsc --noEmit`, `npx vitest run` ja
   tarvittaessa `npm run build && node e2e/smoke.cjs` menevät läpi.
-- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D87, I140, U47**).
+- Kirjaa päätökset ja oletukset `docs/DECISIONS.md`:hen (seuraavat vapaat: **D87, I140, U48**).
 - Yksiköt: pituudet m 1 desimaalilla, pinta-alat m² ja lukumäärät kokonaislukuina. Poikkeus
   (vahvistettu, D54): aallonkorkeudet 2 desimaalilla.
 - Älä koskaan väitä teknistä tai turvallisuusvaatimustenmukaisuutta (RIL 201-3-2013, AS 3962).
@@ -277,7 +277,7 @@ Saumat, moduuliluettelo, ankkurilinjat saumoissa, BOM ja DXF käyttävät laitur
 levyistä sarjaa hinnastossa ei ole (esim. Merin 20 m lautta), jää hinnoittelematta. Generaattori ja
 ponttonisormet käyttävät yhä projektin sarjaa. Suunnitelma: `docs/superpowers/plans/2026-12-21-per-pier-series.md`.
 E2e: uudelleenlataus odottaa nyt `load`-tapahtumaa, koska syvyyshaku EMODnetiin voi jäädä testiselaimessa
-roikkumaan (sama vika mainissa 2026-12-21). Testit 705/705, e2e 24 vaihetta. Seuraavat vapaat: **D87, I140, U47**.
+roikkumaan (sama vika mainissa 2026-12-21). Testit 705/705, e2e 24 vaihetta. Seuraavat vapaat: **D87, I140, U48**.
 
 ## Käsin suunnittelu, vaihe 1 (2026-12-13, D73)
 "New manual alternative" luo tyhjän vaihtoehdon (M1, M2 …), johon laiturit piirretään. Piirrossa

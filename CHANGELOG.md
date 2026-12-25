@@ -3,6 +3,14 @@
 Notable changes to Marina Layout Planner. Decisions and assumptions behind each change are in
 [docs/DECISIONS.md](docs/DECISIONS.md); earlier changes are in the git history and in DECISIONS.
 
+## 2026-12-25 — Mobile use (U47)
+
+### Added
+- Phones and tablets: the panels stack on a narrow screen with the wave panel first; the map takes taps,
+  one-finger panning and two-finger zoom.
+- "Use my location" in the wave panel.
+- On touch devices the reports open in a tab of their own with a "Print / Save as PDF" button.
+
 ## 2026-12-25 — Report renewal (U46)
 
 ### Changed
