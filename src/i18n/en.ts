@@ -188,6 +188,7 @@ export const en = {
   'pierSeries.project': 'Project series ({name})',
   'pierSeries.anyLength': 'any length',
   'report.reasons': 'Solution and reasons',
+  'report.preparing': 'Preparing the report: drawing the maps…',
   'report.figures': 'Figures',
   'report.designBasis': 'Design basis',
   'basisTopic.layout': 'Layout',

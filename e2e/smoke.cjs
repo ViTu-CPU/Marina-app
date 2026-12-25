@@ -90,7 +90,7 @@ async function waitForServer() {
     const unexpectedHosts = new Set();
     await page.route((url) => url.hostname !== 'localhost', (route) => {
       const u = new URL(route.request().url());
-      if (u.hostname === 'tile.openstreetmap.org' || u.pathname.endsWith('/wms')) return route.fulfill({ contentType: 'image/png', body: TRANSPARENT_PNG });
+      if (u.hostname === 'tile.openstreetmap.org' || u.pathname.endsWith('/wms')) return route.fulfill({ contentType: 'image/png', body: TRANSPARENT_PNG, headers: { 'access-control-allow-origin': '*' } });
       if (u.hostname === 'rest.emodnet-bathymetry.eu') return route.fulfill({ json: new Array(1000).fill(null) });
       if (u.hostname === 'paikkatiedot.ymparisto.fi') return route.fulfill({ json: { type: 'FeatureCollection', features: [] } });
       unexpectedHosts.add(u.hostname);
@@ -735,6 +735,10 @@ async function waitForServer() {
       assert.ok(html.includes('Preliminary geometric study'), 'disclaimer in the report');
       // U39: the layout and anchoring plans are drawings (no map in this project, so no screen capture).
       assert.ok(html.includes('data-testid="layout-plan"') && html.includes('data-testid="anchoring-plan"'), 'plans in the report');
+      // U46: the figures, each drawn or with the line saying why not (no map in this project).
+      for (const name of ['layout', 'anchoring', 'equipment']) assert.ok(html.includes(`data-testid="fig-${name}"`), `figure ${name}`);
+      assert.ok(html.includes('data-testid="fig-location-missing"'), 'no position: no location map');
+      assert.ok(html.indexOf('<h2>Solution and reasons</h2>') < html.indexOf('<h2>Figures</h2>') && html.indexOf('<h2>Figures</h2>') < html.indexOf('<h2>Design basis</h2>'), 'report order');
       // What the browser's "Save as PDF" gives: print the same HTML to a PDF file.
       const pdfPage = await page.context().newPage();
       await pdfPage.setContent(html, { waitUntil: 'load' });
@@ -1055,6 +1059,24 @@ async function waitForServer() {
       await page.waitForFunction(() => document.querySelector('[data-testid="wave-tool"] input[aria-label="Position"]')?.value !== '');
       assert.equal(await wavePanel.getByLabel('Position', { exact: true }).inputValue(), `${ws.loc.lat.toFixed(5)}, ${ws.loc.lon.toFixed(5)}`);
       await wavePanel.getByRole('button', { name: 'Close', exact: true }).click();
+      // U46: the report of a site in a plan area shows it on the area map and over the detailed plan.
+      await page.evaluate(() => {
+        const st = window.__marina.getState();
+        const w = st.project.site.water;
+        const minY = Math.min(...w.map((p) => p.y));
+        const xs = w.filter((p) => Math.abs(p.y - minY) < 1).map((p) => p.x);
+        const mid = (Math.min(...xs) + Math.max(...xs)) / 2;
+        st.updateSite((site) => ({ ...site, entrance: { a: { x: mid - 20, y: minY }, b: { x: mid + 20, y: minY } } }));
+        window.__marina.getState().generate();
+      });
+      await page.waitForFunction(() => !window.__marina.getState().generating && window.__marina.getState().project.layouts.length > 0, null, { timeout: 20000 });
+      wms.length = 0;
+      await (await exportItem('Report (PDF)')).click();
+      await page.frameLocator('iframe[data-testid="report-frame"]').getByRole('heading', { name: 'Design basis' }).waitFor({ state: 'attached', timeout: 30000 });
+      const report = await page.evaluate(() => document.querySelector('iframe[data-testid="report-frame"]').contentDocument.documentElement.outerHTML);
+      assert.match(report, /data-testid="fig-location"[\s\S]*?<img[^>]*src="data:image\/png/, 'location map in the report');
+      assert.match(report, /data-testid="fig-plan"[\s\S]*?<img[^>]*src="data:image\/png/, 'detailed plan in the report');
+      assert.ok(wms.some((w) => w.startsWith('avoindata:Ajantasa_asemakaava ')), 'the plan layer was fetched for the report');
       await page.unroute('https://kartta.hel.fi/ws/geoserver/avoindata/wms?**');
       await page.unroute('https://kartta.hel.fi/ws/geoserver/avoindata/wfs?**');
       await page.unroute('https://tiles.versatiles.org/tiles/osm/**');
