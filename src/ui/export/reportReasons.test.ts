@@ -6,6 +6,7 @@ import { generateLayouts } from '../../engine/generate';
 import { rankLayouts } from '../../engine/score';
 import { computeCostModel } from '../costModel';
 import { designBasis, solutionReasons } from './reportReasons';
+import { translate } from '../../i18n';
 
 const parsed = parsePriceListFile(readFileSync('data/hinnasto.xlsx'), 'hinnasto.xlsx');
 if (!parsed.ok) throw new Error(parsed.errors.join());
@@ -52,5 +53,34 @@ describe('reasons and design basis (U46)', () => {
   it('gives lengths with one decimal', () => {
     const fairway = designBasis(project, second, model, 'en').find((b) => b.topic === 'layout')!.rows.find((r) => r.item === 'Fairway width')!;
     expect(fairway.value).toMatch(/^\d+\.\d m$/);
+  });
+});
+
+describe('design basis after the review (U46)', () => {
+  const rowOf = (p: typeof project, m: typeof model | null, item: string) =>
+    designBasis(p, second, m, 'en').flatMap((b) => b.rows).find((r) => r.item === item);
+
+  it('the wave load is the one the anchoring used: an entered 3 kN/m minimum prints 3.0 kN/m', () => {
+    const p = { ...project, anchoring: { ...project.anchoring, anchorWaveLoad: 'minimum' as const, waveMin: 3 } };
+    expect(rowOf(p, model, 'Wave load on the anchoring')?.value).toMatch(/^3\.0 kN\/m/);
+  });
+
+  it('a wave analysis below 2 kN/m is said to be the user\'s and used as given', () => {
+    const p = { ...project, anchoring: { ...project.anchoring, waveMin: 1.2 } };
+    const row = rowOf(p, model, 'Wave load on the anchoring')!;
+    expect(row.value).toMatch(/^1\.2 kN\/m/);
+    expect(row.reason).toMatch(/entered/i);
+  });
+
+  it('the friction coefficient cites the mooring specification, and pile anchoring has no friction or anchors-per-line rows', () => {
+    expect(rowOf(project, model, translate('en', 'anchoring.friction'))?.source).toBe('D64, U27');
+    const piles = { ...project, anchoring: { ...project.anchoring, anchorSystem: 'piles' as const } };
+    expect(rowOf(piles, model, translate('en', 'anchoring.friction'))).toBeUndefined();
+    expect(rowOf(piles, model, translate('en', 'anchoring.maxAnchorsPerLine'))).toBeUndefined();
+  });
+
+  it('a price-list parameter with an empty source is marked as an assumption', () => {
+    const list = { ...model.priceList, parameters: model.priceList.parameters.map((x) => (x.key === 'contingency_pct' ? { ...x, source: '' } : x)) };
+    expect(rowOf(project, { ...model, priceList: list }, translate('en', 'cost.contingency'))?.source).toBe(`D24; ${translate('en', 'basisValue.defaultAssumption')}`);
   });
 });

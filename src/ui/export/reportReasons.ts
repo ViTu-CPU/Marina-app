@@ -4,6 +4,7 @@
  * data itself carries (price-list parameters); a value without one is marked "Assumption".
  * No sentence claims technical or safety compliance (CLAUDE.md).
  */
+import { anchoringWaveLoad } from '../../engine/anchoring';
 import { equipmentSpacing } from '../../engine/bom';
 import { fairwayWidthFor } from '../../engine/fill';
 import type { Layout, Project } from '../../engine/model';
@@ -13,7 +14,7 @@ import { pierAxis } from '../../engine/rows';
 import { bearingOf, WAVE_SECTORS, waveAssessment } from '../../engine/waves';
 import { translate, type Language, type StringKey } from '../../i18n';
 import { waveInput, type CostModel } from '../costModel';
-import { formatCount, formatEuro, formatLength, formatRatio } from '../format';
+import { formatCount, formatEuro, formatKn, formatLength, formatRatio } from '../format';
 
 export interface ReasonRow {
   text: string;
@@ -124,19 +125,25 @@ export function designBasis(project: Project, layout: Layout, model: CostModel |
   // Anchoring.
   const a = project.anchoring;
   const w = waveInput(project, layout);
-  const fromScreening = a.anchorWaveLoad === 'screening' && w.complete && w.hs50 !== null;
+  // The wave load the anchoring used (D76, D84), not a value derived again here.
+  const wave = anchoringWaveLoad(a, w);
+  const piles = a.anchorSystem === 'piles';
   out.push({
     topic: 'anchoring',
     rows: [
       { item: t('anchoring.anchorSystem'), value: t(`anchorSystem.${a.anchorSystem}` as StringKey), reason: t('basisReason.anchorSystem'), source: 'D75' },
-      { item: t('anchoring.maxAnchorsPerLine'), value: formatCount(a.maxAnchorsPerLine, language), reason: t('basisReason.anchorsPerLine'), source: 'D75' },
+      // Concrete anchors only: piles have no anchors per line and no friction (D75).
+      ...(piles ? [] : [{ item: t('anchoring.maxAnchorsPerLine'), value: formatCount(a.maxAnchorsPerLine, language), reason: t('basisReason.anchorsPerLine'), source: 'D75' }]),
       {
         item: t('basisItem.waveLoad'),
-        value: fromScreening ? fill(t('basisValue.waveLoadScreening'), { hs: formatRatio(w.hs50!, language) }) : t('basisValue.waveLoadMinimum'),
-        reason: t(fromScreening ? 'basisReason.waveLoadScreening' : 'basisReason.waveLoadMinimum'),
+        value:
+          wave.basis === 'screening' || wave.basis === 'scaled'
+            ? fill(t('basisValue.waveLoadHs'), { kn: formatKn(wave.kNm, language), hs: formatRatio(w.hs50!, language) })
+            : fill(t('basisValue.waveLoad'), { kn: formatKn(wave.kNm, language) }),
+        reason: t(`basisReason.waveLoad.${wave.basis}` as StringKey),
         source: 'D84, D76',
       },
-      ...(a.seabed === 'softClayMud' ? [] : [{ item: t('anchoring.friction'), value: String(a.friction[a.seabed]), reason: t('basisReason.friction'), source: 'I82' }]),
+      ...(piles || a.seabed === 'softClayMud' ? [] : [{ item: t('anchoring.friction'), value: String(a.friction[a.seabed]), reason: t('basisReason.friction'), source: 'D64, U27' }]),
       { item: t('anchoring.capacityFactor'), value: String(a.capacityFactor), reason: t('basisReason.capacityFactor'), source: a.capacityFactorSource ? `D64; ${a.capacityFactorSource}` : 'D64' },
       { item: t('basisItem.chainStations'), value: t('basisValue.everyJoint'), reason: t('basisReason.chainStations'), source: 'D46' },
     ],
@@ -144,7 +151,8 @@ export function designBasis(project: Project, layout: Layout, model: CostModel |
 
   if (model) {
     const list = model.priceList;
-    const sourceOf = (key: string) => list.parameters.find((x) => x.key === key)?.source ?? t('basisValue.defaultAssumption');
+    // An empty source cell is no source: the value is then marked as an assumption (HANDOFF).
+    const sourceOf = (key: string) => list.parameters.find((x) => x.key === key)?.source.trim() || t('basisValue.defaultAssumption');
     const s = equipmentSpacing(list);
     out.push({
       topic: 'equipment',

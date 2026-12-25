@@ -327,7 +327,7 @@ describe('equipment plan (U46)', () => {
 });
 
 describe('report in the new order (U46)', () => {
-  const figures = { location: { image: 'data:image/png;base64,L' }, plan: { missing: 'outsideHelsinki' as const }, waves: { missing: 'noFetches' as const } };
+  const figures = { location: { image: 'data:image/png;base64,L' }, plan: { missing: 'noPlanArea' as const }, waves: { missing: 'noFetches' as const } };
   const html = buildReportHtml({ project, layout, model, image: null, language: 'en', date: '2026-12-23', figures });
   const h2 = (doc: string) => [...doc.matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map((m) => m[1]);
 
@@ -342,9 +342,9 @@ describe('report in the new order (U46)', () => {
   it('figures with images and one line for each figure that is missing', () => {
     expect(html).toMatch(/data-testid="fig-location"[\s\S]*?<img[^>]*src="data:image\/png;base64,L"/);
     expect(html).toContain('data-testid="fig-plan-missing"');
-    expect(html).toContain('No detailed plan data: the City of Helsinki service covers Helsinki only.');
+    expect(html).toContain('No detailed plan in force at the site position (City of Helsinki open data, which covers Helsinki only).');
     expect(html).toContain('data-testid="fig-waves-missing"');
-    expect(html).toContain('No fetches looked up on the map (Waves → Look up fetches).');
+    expect(html).toContain('No wave screening: no fetches entered or looked up in Waves.');
     for (const name of ['layout', 'anchoring', 'equipment']) expect(html).toContain(`data-testid="fig-${name}"`);
     expect(html).toContain('data-testid="equipment-plan"');
   });
@@ -374,5 +374,16 @@ describe('report in the new order (U46)', () => {
     expect(basis).toContain('<th>Source</th>');
     for (const topic of ['Layout', 'Waves', 'Anchoring', 'Equipment', 'Cost']) expect(basis).toContain(`<h3>${topic}</h3>`);
     expect(basis).toContain('D27');
+  });
+});
+
+describe('wave figure with fetches entered by hand (U46 review)', () => {
+  const p = structuredClone(project);
+  p.waves = { ...p.waves, autoFetch: null, wind1: 14, wind50: 20, sectors: p.waves.sectors.map((s) => ({ ...s, fetch: 800 })) };
+  it('shows the Hm0 chart as the figure and says why there is no fetch map', () => {
+    const html = buildReportHtml({ project: p, layout, model, image: null, language: 'en', date: '2026-12-25', figures: { location: { missing: 'noPosition' }, plan: { missing: 'noPosition' }, waves: { missing: 'noFetches' } } });
+    expect(html).toMatch(/data-testid="fig-waves"[\s\S]*?<svg/);
+    expect(html).not.toContain('data-testid="fig-waves-missing"');
+    expect(html).toContain(translate('en', 'fig.wavesNoMap'));
   });
 });

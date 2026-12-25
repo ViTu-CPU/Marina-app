@@ -87,6 +87,8 @@ export function Toolbar() {
   const changes = stale ? regenerationChanges(project, generatedInputs) : null;
   const generating = useAppStore((s) => s.generating);
   const waveOpen = useAppStore((s) => s.waveToolOpen);
+  /** U46: true while the report's maps are drawn; the report item is disabled meanwhile. */
+  const [preparing, setPreparing] = useState(false);
   /** U24: report of the selected alternative, printed from a hidden frame ("Save as PDF"). */
   // Proposal D15: the exports are loaded when used, not with the app.
   const printReport = async () => {
@@ -112,7 +114,6 @@ export function Toolbar() {
       setPreparing(false);
     }
   };
-  const [preparing, setPreparing] = useState(false);
   const hasLayouts = useAppStore((s) => s.project.layouts.length > 0);
   /** U41: the berth list of the selected alternative as an Excel workbook. */
   const exportBerths = async () => {
@@ -244,7 +245,7 @@ export function Toolbar() {
           },
           { label: t('toolbar.exportDxf'), title: t('toolbar.exportDxfHint'), disabled: !hasLayouts, onClick: exportDxf },
           { label: t('toolbar.exportBerths'), title: t('toolbar.exportBerthsHint'), disabled: !hasLayouts, onClick: exportBerths },
-          { label: t('report.button'), title: t('report.printHint'), disabled: !hasLayouts, onClick: printReport },
+          { label: t('report.button'), title: t('report.printHint'), disabled: !hasLayouts || preparing, onClick: printReport },
         ]}
       />
       <Button onClick={() => state().fitView()}>{t('toolbar.fit')}</Button>

@@ -92,7 +92,7 @@ export function siteMapPlan(input: SiteMapInput): SiteMapPlan {
 /**
  * Draws the plan: the tiles of each layer in order (e.g. a base map, then the detailed plan), the site
  * outline, the marker, scale bar, north arrow and attribution. PNG data URL; null without a canvas or
- * when no tile of the first layer loaded (the service did not answer).
+ * when no tile of some layer loaded (its service did not answer).
  */
 export async function renderSiteMap(plan: SiteMapPlan, layers: ((t: Tile) => string)[], attribution: string[], timeoutMs = 8000): Promise<string | null> {
   const canvas = document.createElement('canvas');
@@ -101,7 +101,8 @@ export async function renderSiteMap(plan: SiteMapPlan, layers: ((t: Tile) => str
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
   const images = await Promise.all(layers.map((url) => Promise.all(plan.tiles.map((t) => loadTile(url(t), timeoutMs)))));
-  if (!images[0] || images[0].every((x) => x === null)) return null;
+  // A layer with no tile at all (the service did not answer): no figure, rather than one without it.
+  if (images.length === 0 || images.some((layer) => layer.every((x) => x === null))) return null;
   ctx.fillStyle = '#f1f5f9';
   ctx.fillRect(0, 0, plan.width, plan.height);
   for (const layer of images) plan.tiles.forEach((t, i) => layer[i] && ctx.drawImage(layer[i]!, t.left, t.top, TILE_PIXELS, TILE_PIXELS));

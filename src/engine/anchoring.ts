@@ -241,6 +241,26 @@ export function screeningWaveLoad(hs: number, full: number, zeroHs: number, full
   return (full * hs) / fullHs;
 }
 
+/** D76, D84: where the wave line load on the anchoring comes from. */
+export type WaveLoadBasis = 'screening' | 'scaled' | 'minimum' | 'userAnalysis';
+
+/**
+ * D76, D84: the wave line load of the anchoring (kN/m) and its basis. A `waveMin` below 2 kN/m is a
+ * wave analysis entered by the user, used as given; else a complete screening sets it (unless
+ * 'minimum' is chosen); else `waveMin`, raised in proportion above `waveLoadFullHs`.
+ */
+export function anchoringWaveLoad(
+  p: Pick<AnchoringParams, 'waveMin' | 'anchorWaveLoad' | 'waveLoadZeroHs' | 'waveLoadFullHs'>,
+  waves: { hs50?: number | null; complete?: boolean } | undefined,
+): { kNm: number; basis: WaveLoadBasis } {
+  const hs50 = waves?.hs50 ?? null;
+  if (p.waveMin < 2 - 1e-9) return { kNm: p.waveMin, basis: 'userAnalysis' };
+  if (p.anchorWaveLoad !== 'minimum' && waves?.complete === true && hs50 !== null)
+    return { kNm: screeningWaveLoad(hs50, p.waveMin, p.waveLoadZeroHs, p.waveLoadFullHs), basis: 'screening' };
+  if (p.waveLoadFullHs > 0 && hs50 !== null && hs50 > p.waveLoadFullHs + 1e-9) return { kNm: (p.waveMin * hs50) / p.waveLoadFullHs, basis: 'scaled' };
+  return { kNm: p.waveMin, basis: 'minimum' };
+}
+
 /** NAVFAC DM-7.02 lower ends (spec 5.2). */
 export const DEFAULT_FRICTION: Record<FrictionSeabed, number> = {
   rock: SEABED_FRICTION.rock.mu!,
@@ -924,14 +944,8 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
   // every pontoon, raised in proportion above waveLoadFullHs.
   // A waveMin below 2 kN/m is a more specific analysis entered by the user and is used as given.
   const hs50 = input.waves?.hs50 ?? null;
-  const userAnalysis = p.waveMin < 2 - 1e-9;
-  const fromScreening = !userAnalysis && p.anchorWaveLoad !== 'minimum' && input.waves?.complete === true && hs50 !== null;
-  const scaled = !fromScreening && p.waveLoadFullHs > 0 && hs50 !== null && hs50 > p.waveLoadFullHs + 1e-9 && !userAnalysis;
-  const waveMinUsed = fromScreening
-    ? screeningWaveLoad(hs50!, p.waveMin, p.waveLoadZeroHs, p.waveLoadFullHs)
-    : scaled
-      ? (p.waveMin * hs50!) / p.waveLoadFullHs
-      : p.waveMin;
+  const { kNm: waveMinUsed, basis: waveBasis } = anchoringWaveLoad(p, input.waves);
+  const fromScreening = waveBasis === 'screening';
   const loadOpts = { leewardFactor: p.leewardFactor, waveMin: waveMinUsed, ...(fromScreening ? { waveMinFromScreening: true } : {}) };
   const f2 = (x: number) => x.toFixed(2);
   if (fromScreening) {
@@ -951,13 +965,13 @@ export function anchoringPlan(input: AnchoringInput): AnchoringResult {
         `The largest 50-year Hm0 of the screening is ${f2(hs50!)} m, above the 0.46 m (1.5 ft) for small craft at which UFC 4-159-03 Table 3-10 asks for special analysis; it recommends dynamic analyses where waves are important (Table 3-9). The static wave load of this plan is an estimate only.`,
       );
     }
-  } else if (scaled) {
+  } else if (waveBasis === 'scaled') {
     warn(
       'WAVE_LOAD_FROM_SCREENING',
       `Wave line load at least ${waveMinUsed.toFixed(2)} kN/m: ${p.waveMin.toFixed(1)} kN/m × ${hs50!.toFixed(2)} m / ${p.waveLoadFullHs.toFixed(2)} m. The screening's largest 50-year wave is above the ${p.waveLoadFullHs.toFixed(2)} m of AS 3962:2020 Table 4.2, for which the 2 kN/m minimum is given; the minimum is raised in proportion to the wave height (D76, an assumption). A wave analysis should set the wave load.`,
     );
   }
-  if (!fromScreening && !userAnalysis && p.anchorWaveLoad !== 'minimum') {
+  if (!fromScreening && waveBasis !== 'userAnalysis' && p.anchorWaveLoad !== 'minimum') {
     warn(
       'WAVE_LOAD_MINIMUM_USED',
       `The anchoring takes the minimum wave line load of ${waveMinUsed.toFixed(2)} kN/m on every pontoon (AS 3962:2020 4.8.2.3, a design force for the floating elements) because the wave screening is not complete: enter the fetches and winds of every open direction (Waves) to set the anchoring's wave load from the site's waves (D84).`

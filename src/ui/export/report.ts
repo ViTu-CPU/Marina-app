@@ -456,8 +456,8 @@ export function buildReportHtml(input: ReportInput): string {
 }
 
 /** U46: one figure block: the content and a caption with what it shows and its basis. */
-const figureBlock = (name: string, title: string, content: string, caption: string, basis: string): string =>
-  `<figure class="fig" data-testid="fig-${name}"><h3>${esc(title)}</h3>${content}<figcaption>${esc(caption)} <b>Basis:</b> ${esc(basis)}</figcaption></figure>`;
+const figureBlock = (name: string, title: string, content: string, caption: string, basis: string, t: (key: StringKey) => string): string =>
+  `<figure class="fig" data-testid="fig-${name}"><h3>${esc(title)}</h3>${content}<figcaption>${esc(caption)} <b>${esc(t('fig.basis'))}</b> ${esc(basis)}</figcaption></figure>`;
 
 const missingFigure = (name: string, title: string, t: (key: StringKey) => string, reason: FigureMissing): string =>
   `<h3>${esc(title)}</h3><p class="small" data-testid="fig-${name}-missing">${esc(t(`figure.missing.${reason}` as StringKey))}</p>`;
@@ -481,7 +481,7 @@ function reasonsAndFigures(input: ReportInput & { t: (key: StringKey) => string;
   out.push(`<h2>${esc(t('report.figures'))}</h2>`);
   const mapFigure = (name: 'location' | 'plan' | 'waves', title: string, figure: MapFigure | null, caption: string, basis: string, extra = '') =>
     figure && 'image' in figure
-      ? figureBlock(name, title, `<img class="map" src="${figure.image}" alt="${esc(title)}">${extra}`, caption, basis)
+      ? figureBlock(name, title, `<img class="map" src="${figure.image}" alt="${esc(title)}">${extra}`, caption, basis, t)
       : missingFigure(name, title, t, figure && 'missing' in figure ? figure.missing : 'noAnswer');
   const { position } = reportPosition(project);
   const where = position ? `${position.lat.toFixed(4)}, ${position.lon.toFixed(4)} (WGS 84)` : '–';
@@ -501,12 +501,20 @@ function reasonsAndFigures(input: ReportInput & { t: (key: StringKey) => string;
       layoutPlanSvg({ site: project.site, layout, classes: project.boatClasses, fairwayWidth: fairway, language }) + screen,
       `${t('plan.caption')} ${fill(t('fig.layoutFigures'), { berths: n(layout.stats.totalBerths), piers: m(layout.stats.mainPierLength), fairway: fairway === null ? '–' : m(fairway) })}`,
       t('fig.layoutBasis'),
+      t,
     ),
   );
 
   const assessment = waveAssessment(project.waves, project.anchoring.depth, layout.piers.map((p) => ({ id: p.id, bearing: bearingOf(pierAxis(p).along) })));
   const chart = waveHeightChartSvg(assessment, language);
-  out.push(mapFigure('waves', t('fig.waves'), figures?.waves ?? null, t('fig.wavesCaption'), `${t('fig.wavesBasis')}; ${OSM_ATTRIBUTION} (U17)`, chart ? `<div class="chart">${chart}</div>` : ''));
+  const waveMap = figures?.waves ?? null;
+  if (chart && !(waveMap && 'image' in waveMap)) {
+    // Fetches entered by hand (D47) or a map that did not load: the Hm0 chart is the figure.
+    const why = waveMap && 'missing' in waveMap && waveMap.missing === 'noFetches' ? t('fig.wavesNoMap') : t('figure.missing.noAnswer');
+    out.push(figureBlock('waves', t('fig.waves'), `<div class="chart">${chart}</div><p class="small">${esc(why)}</p>`, t('fig.wavesCaption'), t('fig.wavesBasis'), t));
+  } else {
+    out.push(mapFigure('waves', t('fig.waves'), waveMap, t('fig.wavesCaption'), `${t('fig.wavesBasis')}; ${OSM_ATTRIBUTION} (U17)`, chart ? `<div class="chart">${chart}</div>` : ''));
+  }
 
   if (!model) {
     out.push(missingFigure('anchoring', t('plan.anchoringTitle'), t, 'noPriceList'));
@@ -520,6 +528,7 @@ function reasonsAndFigures(input: ReportInput & { t: (key: StringKey) => string;
         anchoringPlanSvg({ site: project.site, layout, lines: anchoring.lines, piles: anchoring.piles, language }),
         `${t('plan.anchoringCaption')} ${fill(t('fig.anchoringFigures'), { lines: n(anchoring.lines.length), status: anchoringStatusLabel(t, anchoring, language) })}`,
         t('fig.anchoringBasis'),
+        t,
       ),
     );
     const items = estimate.equipment.items;
@@ -531,6 +540,7 @@ function reasonsAndFigures(input: ReportInput & { t: (key: StringKey) => string;
         equipmentPlanSvg({ site: project.site, layout, items, language }),
         fill(t('fig.equipmentFigures'), { ladders: of('ladder'), posts: of('safetyPost'), pedestals: of('pedestal') }),
         t('fig.equipmentBasis'),
+        t,
       ),
     );
   }

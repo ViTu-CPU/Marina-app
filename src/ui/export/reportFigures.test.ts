@@ -3,7 +3,7 @@ import { DEFAULT_START_MAP } from '../../engine/defaults';
 import { DEMO_PROJECTS } from '../../engine/demos';
 import type { Project } from '../../engine/model';
 import type { AutoFetch } from '../../engine/waves';
-import { prepareReportFigures, reportPosition, type FigureDeps } from './reportFigures';
+import { FIGURE_TIMEOUT_MS, prepareReportFigures, reportPosition, type FigureDeps } from './reportFigures';
 
 const base = (): Project => {
   const p = DEMO_PROJECTS[0]!.create();
@@ -41,7 +41,7 @@ describe('report figures (U46)', () => {
     const p = base();
     const d = deps({ lookupPlan: vi.fn(async () => []) });
     const f = await prepareReportFigures(p, layoutOf(p), d);
-    expect(f.plan).toEqual({ missing: 'outsideHelsinki' });
+    expect(f.plan).toEqual({ missing: 'noPlanArea' });
     expect(vi.mocked(d.renderSite).mock.calls.map((c) => c[0])).toEqual(['location']);
   });
 
@@ -64,6 +64,51 @@ describe('report figures (U46)', () => {
 
   it('a wave position only: a position without an origin', () => {
     const p: Project = { ...base(), map: null, waves: { ...base().waves, location: { lat: 61, lon: 25 } } };
-    expect(reportPosition(p)).toEqual({ position: { lat: 61, lon: 25 }, origin: null });
+    expect(reportPosition(p)).toEqual({ position: { lat: 61, lon: 25 }, site: null, origin: null });
+  });
+});
+
+describe('report figures after the review (U46)', () => {
+  it('a plan service that never answers: the plan figure says it could not be loaded, and printing goes on', async () => {
+    vi.useFakeTimers();
+    try {
+      const p = base();
+      const pending = prepareReportFigures(p, layoutOf(p), deps({ lookupPlan: () => new Promise(() => {}) }));
+      await vi.advanceTimersByTimeAsync(FIGURE_TIMEOUT_MS + 1);
+      const f = await pending;
+      expect(f.plan).toEqual({ missing: 'noAnswer' });
+      expect(f.location).toEqual({ image: 'data:L' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a renderer that never answers is cut off too', async () => {
+    vi.useFakeTimers();
+    try {
+      const p = base();
+      const pending = prepareReportFigures(p, layoutOf(p), deps({ renderSite: () => new Promise(() => {}) }));
+      await vi.advanceTimersByTimeAsync(FIGURE_TIMEOUT_MS + 1);
+      expect((await pending).location).toEqual({ missing: 'noAnswer' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('no plan area at the site is not called "outside Helsinki"', async () => {
+    const p = base();
+    const f = await prepareReportFigures(p, layoutOf(p), deps({ lookupPlan: async () => [] }));
+    expect(f.plan).toEqual({ missing: 'noPlanArea' });
+  });
+
+  it('the plan figure and its lookup are at the site, not at a wave position away from it', async () => {
+    const p: Project = { ...base(), waves: { ...base().waves, location: { lat: 60.2, lon: 25.1 } } };
+    const d = deps();
+    await prepareReportFigures(p, layoutOf(p), d);
+    const site = reportPosition(p).site!;
+    expect(site).not.toEqual({ lat: 60.2, lon: 25.1 });
+    expect(vi.mocked(d.lookupPlan).mock.calls[0]).toEqual([site.lat, site.lon]);
+    const planCall = vi.mocked(d.renderSite).mock.calls.find((c) => c[0] === 'plan')!;
+    expect(planCall[3]).toEqual(site);
   });
 });
