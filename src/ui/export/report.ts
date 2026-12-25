@@ -15,10 +15,14 @@ import { formatCount, formatEuro, formatKn, formatLength } from '../format';
 import { groupIssues } from '../issueGroups';
 import { esc, printDocument, tableHelpers } from './htmlDoc';
 import { pierSummaries } from './berthList';
-import { anchoringPlanSvg, layoutPlanSvg } from './planSvg';
+import { anchoringPlanSvg, equipmentPlanSvg, layoutPlanSvg } from './planSvg';
 import { basisRows, notesList, summaryHtml } from './reportSummary';
 import { fairwayWidthFor } from '../../engine/fill';
-import { waveScreeningParts } from './waveReport';
+import { waveHeightChartSvg, waveScreeningParts } from './waveReport';
+import { reportPosition, type FigureMissing, type MapFigure, type ReportFigures } from './reportFigures';
+import { designBasis, solutionReasons } from './reportReasons';
+import { HEL_SOURCE } from '../../state/helsinki';
+import { OSM_ATTRIBUTION } from '../../state/geo';
 import { pierAxis } from '../../engine/rows';
 import { bearingOf, waveAssessment } from '../../engine/waves';
 
@@ -32,6 +36,8 @@ export interface ReportInput {
   language: Language;
   /** Date of the report, YYYY-MM-DD. */
   date: string;
+  /** U46: the map figures prepared when printing; missing = not prepared (each says it could not be loaded). */
+  figures?: ReportFigures | null;
 }
 
 const BOM_GROUP_KEY: Record<BomGroup, StringKey> = {
@@ -94,7 +100,7 @@ const ANCHORING: (keyof AnchoringParams)[] = [
 ];
 
 export function buildReportHtml(input: ReportInput): string {
-  const { project, layout, model, image, language, date } = input;
+  const { project, layout, model, language, date } = input;
   const t = (key: StringKey) => translate(language, key);
   const { table, kv } = tableHelpers(t);
   /** U42: engine messages in the report's language. */
@@ -121,18 +127,8 @@ export function buildReportHtml(input: ReportInput): string {
   parts.push(summaryHtml({ project, layout, model, waves, asNotes, dbwNotes, language }));
   /** U38: long tables go to the appendix at the end. */
   const appendix: string[] = [];
-  // U39: the layout plan as a drawing; the screen capture only where it shows a map or a background.
-  const active = project.boatClasses.filter((c) => layout.berths.some((b) => !b.removed && b.boatClassId === c.id));
-  const longest = active.reduce((m, c) => Math.max(m, c.length), 0);
-  parts.push(`<h2>${esc(t('plan.title'))}</h2>`);
-  parts.push(
-    `<div class="chart">${layoutPlanSvg({ site: project.site, layout, classes: project.boatClasses, fairwayWidth: longest > 0 ? fairwayWidthFor(longest, project.params, project.params.berthType) : null, language })}<p class="small">${esc(t('plan.caption'))}</p></div>`,
-  );
-  const onMap = (project.map !== null && !project.map.startMap) || project.background !== null;
-  if (image && onMap) {
-    parts.push(`<h3>${esc(t('plan.screen'))}</h3>`);
-    parts.push(`<img class="map" src="${image}" alt="${esc(t('report.mapAlt'))}">`);
-  }
+  // U46: the solution and its reasons, the figures (each with its basis) and the design basis by topic.
+  parts.push(...reasonsAndFigures({ ...input, t, table }));
 
   // Comparison of the alternatives, the reported one highlighted.
   const selected = project.layouts.findIndex((l) => l.id === layout.id);
@@ -304,8 +300,7 @@ export function buildReportHtml(input: ReportInput): string {
           : []),
       ]),
     );
-    // U39: the anchoring plan as a drawing.
-    parts.push(`<div class="chart"><h3>${esc(t('plan.anchoringTitle'))}</h3>${anchoringPlanSvg({ site: project.site, layout, lines: anchoring.lines, piles: anchoring.piles, language })}<p class="small">${esc(t('plan.anchoringCaption'))}</p></div>`);
+    // U39, U46: the anchoring plan drawing is among the figures.
     // D64: the spec's required text, the load table and the governing cases.
     parts.push(`<p class="disclaimer">${esc(t('mooring.disclaimer'))}</p>`);
     const n2 = (x: number) => formatKn(x, language);
@@ -458,4 +453,97 @@ export function buildReportHtml(input: ReportInput): string {
   if (appendix.length > 0) parts.push(`<h2 class="appendix">${esc(t('report.appendix'))}</h2>`, ...appendix);
 
   return printDocument(language, `${project.name || t('app.title')} – ${t('report.title')}`, parts.join('\n'));
+}
+
+/** U46: one figure block: the content and a caption with what it shows and its basis. */
+const figureBlock = (name: string, title: string, content: string, caption: string, basis: string): string =>
+  `<figure class="fig" data-testid="fig-${name}"><h3>${esc(title)}</h3>${content}<figcaption>${esc(caption)} <b>Basis:</b> ${esc(basis)}</figcaption></figure>`;
+
+const missingFigure = (name: string, title: string, t: (key: StringKey) => string, reason: FigureMissing): string =>
+  `<h3>${esc(title)}</h3><p class="small" data-testid="fig-${name}-missing">${esc(t(`figure.missing.${reason}` as StringKey))}</p>`;
+
+/** U46: "Solution and reasons", "Figures" and "Design basis" of the layout report. */
+function reasonsAndFigures(input: ReportInput & { t: (key: StringKey) => string; table: ReturnType<typeof tableHelpers>['table'] }): string[] {
+  const { project, layout, model, image, language, t, table } = input;
+  const figures = input.figures ?? null;
+  const out: string[] = [];
+  const fill = (text: string, values: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_, k: string) => values[k] ?? `{${k}}`);
+  const n = (v: number) => formatCount(v, language);
+  const m = (v: number) => `${formatLength(v, language)} m`;
+
+  out.push(`<h2>${esc(t('report.reasons'))}</h2>`);
+  out.push(
+    `<ul class="reasons">${solutionReasons(project, layout, model, language)
+      .map((r) => `<li>${esc(r.text)}${r.sources.length > 0 ? ` <span class="small">(${esc(r.sources.join(', '))})</span>` : ''}</li>`)
+      .join('')}</ul>`,
+  );
+
+  out.push(`<h2>${esc(t('report.figures'))}</h2>`);
+  const mapFigure = (name: 'location' | 'plan' | 'waves', title: string, figure: MapFigure | null, caption: string, basis: string, extra = '') =>
+    figure && 'image' in figure
+      ? figureBlock(name, title, `<img class="map" src="${figure.image}" alt="${esc(title)}">${extra}`, caption, basis)
+      : missingFigure(name, title, t, figure && 'missing' in figure ? figure.missing : 'noAnswer');
+  const { position } = reportPosition(project);
+  const where = position ? `${position.lat.toFixed(4)}, ${position.lon.toFixed(4)} (WGS 84)` : '–';
+  out.push(mapFigure('location', t('fig.location'), figures?.location ?? null, fill(t('fig.locationCaption'), { where }), `${OSM_ATTRIBUTION} (U17); ${t('fig.positionBasis')} (U36)`));
+  out.push(mapFigure('plan', t('fig.plan'), figures?.plan ?? null, t('fig.planCaption'), `${HEL_SOURCE} (U34)`));
+
+  // The layout plan (U39); the screen capture only where it shows a map or a background.
+  const active = project.boatClasses.filter((c) => layout.berths.some((b) => !b.removed && b.boatClassId === c.id));
+  const longest = active.reduce((x, c) => Math.max(x, c.length), 0);
+  const fairway = longest > 0 ? fairwayWidthFor(longest, project.params, project.params.berthType) : null;
+  const onMap = (project.map !== null && !project.map.startMap) || project.background !== null;
+  const screen = image && onMap ? `<h3>${esc(t('plan.screen'))}</h3><img class="map" src="${image}" alt="${esc(t('report.mapAlt'))}">` : '';
+  out.push(
+    figureBlock(
+      'layout',
+      t('plan.title'),
+      layoutPlanSvg({ site: project.site, layout, classes: project.boatClasses, fairwayWidth: fairway, language }) + screen,
+      `${t('plan.caption')} ${fill(t('fig.layoutFigures'), { berths: n(layout.stats.totalBerths), piers: m(layout.stats.mainPierLength), fairway: fairway === null ? '–' : m(fairway) })}`,
+      t('fig.layoutBasis'),
+    ),
+  );
+
+  const assessment = waveAssessment(project.waves, project.anchoring.depth, layout.piers.map((p) => ({ id: p.id, bearing: bearingOf(pierAxis(p).along) })));
+  const chart = waveHeightChartSvg(assessment, language);
+  out.push(mapFigure('waves', t('fig.waves'), figures?.waves ?? null, t('fig.wavesCaption'), `${t('fig.wavesBasis')}; ${OSM_ATTRIBUTION} (U17)`, chart ? `<div class="chart">${chart}</div>` : ''));
+
+  if (!model) {
+    out.push(missingFigure('anchoring', t('plan.anchoringTitle'), t, 'noPriceList'));
+    out.push(missingFigure('equipment', t('fig.equipment'), t, 'noPriceList'));
+  } else {
+    const { anchoring, estimate } = model;
+    out.push(
+      figureBlock(
+        'anchoring',
+        t('plan.anchoringTitle'),
+        anchoringPlanSvg({ site: project.site, layout, lines: anchoring.lines, piles: anchoring.piles, language }),
+        `${t('plan.anchoringCaption')} ${fill(t('fig.anchoringFigures'), { lines: n(anchoring.lines.length), status: anchoringStatusLabel(t, anchoring, language) })}`,
+        t('fig.anchoringBasis'),
+      ),
+    );
+    const items = estimate.equipment.items;
+    const of = (k: string) => n(items.filter((x) => x.kind === k).length);
+    out.push(
+      figureBlock(
+        'equipment',
+        t('fig.equipment'),
+        equipmentPlanSvg({ site: project.site, layout, items, language }),
+        fill(t('fig.equipmentFigures'), { ladders: of('ladder'), posts: of('safetyPost'), pedestals: of('pedestal') }),
+        t('fig.equipmentBasis'),
+      ),
+    );
+  }
+
+  out.push(`<h2>${esc(t('report.designBasis'))}</h2>`);
+  for (const topic of designBasis(project, layout, model, language)) {
+    out.push(`<h3>${esc(t(`basisTopic.${topic.topic}` as StringKey))}</h3>`);
+    out.push(
+      `<div class="compact">${table(
+        [t('report.item'), t('report.value'), t('basisCol.reason'), t('report.source')],
+        topic.rows.map((r) => [esc(r.item), esc(r.value), esc(r.reason), `<span class="small">${esc(r.source)}</span>`]),
+      )}</div>`,
+    );
+  }
+  return out;
 }

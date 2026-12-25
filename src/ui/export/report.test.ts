@@ -325,3 +325,54 @@ describe('equipment plan (U46)', () => {
     }
   });
 });
+
+describe('report in the new order (U46)', () => {
+  const figures = { location: { image: 'data:image/png;base64,L' }, plan: { missing: 'outsideHelsinki' as const }, waves: { missing: 'noFetches' as const } };
+  const html = buildReportHtml({ project, layout, model, image: null, language: 'en', date: '2026-12-23', figures });
+  const h2 = (doc: string) => [...doc.matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map((m) => m[1]);
+
+  it('sections in the new order: summary, reasons, figures, design basis, then the details and the appendix', () => {
+    const heads = h2(html);
+    expect(heads.slice(0, 4)).toEqual(['Summary', 'Solution and reasons', 'Figures', 'Design basis']);
+    expect(heads.indexOf(translate('en', 'results.comparison'))).toBeGreaterThan(3);
+    expect(heads.indexOf(translate('en', 'section.cost'))).toBeGreaterThan(heads.indexOf(translate('en', 'section.anchoringPlan')));
+    expect(heads[heads.length - 1]).toBe(translate('en', 'report.appendix'));
+  });
+
+  it('figures with images and one line for each figure that is missing', () => {
+    expect(html).toMatch(/data-testid="fig-location"[\s\S]*?<img[^>]*src="data:image\/png;base64,L"/);
+    expect(html).toContain('data-testid="fig-plan-missing"');
+    expect(html).toContain('No detailed plan data: the City of Helsinki service covers Helsinki only.');
+    expect(html).toContain('data-testid="fig-waves-missing"');
+    expect(html).toContain('No fetches looked up on the map (Waves → Look up fetches).');
+    for (const name of ['layout', 'anchoring', 'equipment']) expect(html).toContain(`data-testid="fig-${name}"`);
+    expect(html).toContain('data-testid="equipment-plan"');
+  });
+
+  it('every figure caption carries its basis', () => {
+    const captions = [...html.matchAll(/<figcaption>([\s\S]*?)<\/figcaption>/g)].map((m) => m[1]!);
+    expect(captions.length).toBe(4);
+    for (const c of captions) expect(c).toContain('Basis:');
+  });
+
+  it('without a price list: no anchoring or equipment figure, and still the disclaimer on every page', () => {
+    const bare = buildReportHtml({ project, layout, model: null, image: null, language: 'en', date: '2026-12-23', figures });
+    expect(bare).toContain('data-testid="fig-anchoring-missing"');
+    expect(bare).toContain('data-testid="fig-equipment-missing"');
+    expect(bare).toContain('No price list: no anchoring or equipment plan.');
+    expect(bare.split(translate('en', 'app.disclaimer')).length - 1).toBe(2);
+  });
+
+  it('figures not prepared: the map figures say they could not be loaded', () => {
+    const none = buildReportHtml({ project, layout, model, image: null, language: 'en', date: '2026-12-23' });
+    expect(none).toContain('data-testid="fig-location-missing"');
+    expect(none).toContain('The map could not be loaded when the report was printed.');
+  });
+
+  it('the design basis is one table per topic with its sources', () => {
+    const basis = html.slice(html.indexOf('<h2>Design basis</h2>'), html.indexOf(`<h2>${translate('en', 'results.comparison')}</h2>`));
+    expect(basis).toContain('<th>Source</th>');
+    for (const topic of ['Layout', 'Waves', 'Anchoring', 'Equipment', 'Cost']) expect(basis).toContain(`<h3>${topic}</h3>`);
+    expect(basis).toContain('D27');
+  });
+});
