@@ -6,8 +6,9 @@ Notable changes to Marina Layout Planner. Decisions and assumptions behind each 
 ## 2026-12-25 — Mobile use (U47)
 
 ### Added
-- Phones and tablets: the panels stack on a narrow screen with the wave panel first; the map takes taps,
-  one-finger panning and two-finger zoom.
+- Phones (screens below 768 px wide): the panels stack with the wave panel first. On any touch screen the map
+  takes taps (a little finger movement allowed), double-taps, one-finger panning and two-finger zoom.
+- Tablets in portrait keep the side-by-side layout: the map is narrow there (known limitation).
 - "Use my location" in the wave panel.
 - On touch devices the reports open in a tab of their own with a "Print / Save as PDF" button.
 

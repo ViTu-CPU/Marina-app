@@ -786,8 +786,17 @@ export function WaveTool() {
 
   /** U29: the wave screening as a printable report of its own, with or without a layout. */
   const print = async () => {
-    // U47: on a touch device the report's tab opens now, while the tap still counts as the user's.
-    const target = reportTarget(t('report.printButton'));
+    // U47: on a touch device the report's tab opens now, while the tap still counts as the user's;
+    // it closes again if the report cannot be made.
+    const target = reportTarget(t('report.printButton'), t('report.preparing'));
+    try {
+      await printTo(target);
+    } catch (e) {
+      target.fail();
+      throw e;
+    }
+  };
+  const printTo = async (target: ReturnType<typeof reportTarget>) => {
     const s = state();
     const layout = s.project.layouts.find((l) => l.id === s.selectedLayoutId) ?? null;
     // U37: the fetch rays on the map, drawn after a map lookup of the fetches.

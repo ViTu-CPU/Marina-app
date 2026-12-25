@@ -101,7 +101,7 @@ export function Toolbar() {
     const model = computeCostModel(s.project, layout, s.builtInPriceList);
     const image = canvasImage();
     // U47: on a touch device the report's tab opens now, while the tap still counts as the user's.
-    const target = reportTarget(t('report.printButton'));
+    const target = reportTarget(t('report.printButton'), t('report.preparing'));
     // U46: the map figures are drawn first (tiles fetched now; each waits at most 8 s).
     setPreparing(true);
     try {
@@ -112,6 +112,10 @@ export function Toolbar() {
       ]);
       const figures = await prepareReportFigures(s.project, layout, browserFigureDeps(s.language));
       target.show(buildReportHtml({ project: s.project, layout, model, image, language: s.language, date: new Date().toISOString().slice(0, 10), figures }));
+    } catch (e) {
+      // U47: no blank report tab left behind.
+      target.fail();
+      throw e;
     } finally {
       setPreparing(false);
     }

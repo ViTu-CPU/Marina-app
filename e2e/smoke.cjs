@@ -1139,6 +1139,22 @@ async function waitForServer() {
         await mobile.waitForTimeout(400);
       }
       assert.equal(await mobile.evaluate(() => window.__marina.getState().draft.length), 3, 'one point per tap');
+      // A real finger moves a little during a tap: 6 px still adds a point; a double-tap 8 px apart finishes the shape.
+      const touch = async (x, y, jitter) => {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        if (jitter) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + jitter, y }] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      };
+      await touch(b.x + b.width * 0.3, b.y + b.height * 0.8, 6);
+      await mobile.waitForTimeout(400);
+      assert.equal(await mobile.evaluate(() => window.__marina.getState().draft.length), 4, 'a tap with 6 px of finger movement adds a point');
+      await touch(b.x + b.width * 0.8, b.y + b.height * 0.8, 0);
+      await mobile.waitForTimeout(80);
+      await touch(b.x + b.width * 0.8 + 8, b.y + b.height * 0.8, 0);
+      await mobile.waitForFunction(() => window.__marina.getState().draft.length === 0 && window.__marina.getState().project.site.water.length >= 3);
+      // The hint is under the map, so the map attribution and scale bar are not covered.
+      const hint = await mobile.getByTestId('touch-hint').boundingBox();
+      assert.ok(hint.y >= b.y + b.height - 1, 'touch hint under the map');
       await mobile.screenshot({ path: path.join(outDir, 'phone.png') });
       await phone.close();
     });

@@ -76,7 +76,6 @@ function StartChoice() {
   );
 }
 
-/** The frame of the app. The canvas is passed in so the frame can be tested without one. */
 /** U47: true on a touch screen without a mouse (a phone or tablet). */
 export function useCoarsePointer(): boolean {
   const media = () => (typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(pointer: coarse)') : null);
@@ -91,17 +90,18 @@ export function useCoarsePointer(): boolean {
   return coarse;
 }
 
-/** U47: how to use the map by touch, over its bottom edge. */
+/** U47: how to use the map by touch, a line under the map. */
 function TouchHint() {
   const t = useT();
   if (!useCoarsePointer()) return null;
   return (
-    <p data-testid="touch-hint" className="pointer-events-none absolute inset-x-0 bottom-0 bg-white/85 px-2 py-0.5 text-center text-[11px] text-slate-600">
+    <p data-testid="touch-hint" className="shrink-0 border-t border-slate-200 bg-white px-2 py-0.5 text-center text-[11px] text-slate-600">
       {t('touch.hint')}
     </p>
   );
 }
 
+/** The frame of the app. The canvas is passed in so the frame can be tested without one. */
 export function AppShell({ canvas }: { canvas: ReactNode }) {
   const t = useT();
   const notice = useAppStore((s) => s.notice);
@@ -123,9 +123,12 @@ export function AppShell({ canvas }: { canvas: ReactNode }) {
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-visible">
         {/* UI_REVIEW 4: the wave panel takes the place of the layout panels, beside the map. */}
         {!waveOpen && <LeftSidebar />}
-        <main className="relative order-1 h-[55vh] min-w-0 flex-none md:order-none md:h-auto md:flex-1">
-          {canvas}
-          <StartChoice />
+        <main className="order-1 flex h-[55vh] min-w-0 flex-none flex-col md:order-none md:h-auto md:flex-1">
+          <div className="relative min-h-0 flex-1">
+            {canvas}
+            <StartChoice />
+          </div>
+          {/* U47: under the map, not over it: the map's attribution and scale bar stay visible. */}
           <TouchHint />
         </main>
         {waveOpen ? <WaveTool /> : <RightSidebar />}

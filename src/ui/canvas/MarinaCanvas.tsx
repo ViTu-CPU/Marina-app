@@ -43,6 +43,12 @@ import { LayerPresets } from '../panels/LayerPresets';
 const SNAP_PIXELS = 10;
 /** A press that moves less than this many pixels is a click, not a drag. */
 const CLICK_PIXELS = 4;
+/**
+ * U47: a finger moves during a tap (touch slop: Android about 8 dp, iOS about 10 pt), so a touch
+ * press stays a tap within 12 px, and two taps within 30 px are a double-tap. Assumption.
+ */
+const TAP_PIXELS = 12;
+const DOUBLE_TAP_PIXELS = 30;
 /** Two clicks at the same place within this time are a double-click, ms. */
 const DOUBLE_CLICK_MS = 350;
 /** Pier drags are rounded to this step, m. */
@@ -501,6 +507,9 @@ export function MarinaCanvas() {
   const lastClick = useRef<{ time: number; at: Vec2; tool: ToolId } | null>(null);
   /** U47: the two fingers of a pinch, screen pixels; null when not pinching. */
   const pinch = useRef<[Vec2, Vec2] | null>(null);
+  /** U47: the current press is a finger (wider tap tolerances). */
+  const touchInput = useRef(false);
+  const slop = () => (touchInput.current ? TAP_PIXELS : CLICK_PIXELS);
 
   const view = useAppStore((s) => s.view);
   const viewport = useAppStore((s) => s.viewport);
@@ -664,7 +673,7 @@ export function MarinaCanvas() {
 
     if (d.kind === 'pan' || d.kind === 'press') {
       const origin = d.kind === 'press' ? d.start : d.last;
-      if (d.kind === 'press' && !d.moved && distance(screen, origin) < CLICK_PIXELS) return;
+      if (d.kind === 'press' && !d.moved && distance(screen, origin) < slop()) return;
       d.moved = true;
       // A press with a drawing tool that turns into a drag pans the view.
       if (d.kind === 'press' && s.tool === 'select') return;
@@ -674,7 +683,7 @@ export function MarinaCanvas() {
     }
 
     if (d.kind === 'pier') {
-      if (!d.moved && distance(screen, d.start) < CLICK_PIXELS) return;
+      if (!d.moved && distance(screen, d.start) < slop()) return;
       d.moved = true;
       const total = sub(toWorld(screen), d.origin);
       const a = dot(total, d.along);
@@ -690,7 +699,7 @@ export function MarinaCanvas() {
     }
 
     if (d.kind === 'vertex') {
-      if (!d.moved && distance(screen, d.start) < CLICK_PIXELS) return;
+      if (!d.moved && distance(screen, d.start) < slop()) return;
       d.moved = true;
       const to = snapped(screen, { key: d.key, index: d.index });
       s.updateSite((site) => moveVertex(site, d.key, d.index, to), { coalesce: `vertex:${d.key}` });
@@ -710,7 +719,7 @@ export function MarinaCanvas() {
       previous !== null &&
       previous.tool === currentTool &&
       now - previous.time < DOUBLE_CLICK_MS &&
-      distance(previous.at, screen) < CLICK_PIXELS;
+      distance(previous.at, screen) < (touchInput.current ? DOUBLE_TAP_PIXELS : CLICK_PIXELS);
     lastClick.current = double ? null : { time: now, at: screen, tool: currentTool };
     return double;
   };
@@ -799,7 +808,10 @@ export function MarinaCanvas() {
       pinch.current = two;
       return;
     }
-    if (!pinch.current) onMouseDown(asMouse(e));
+    if (!pinch.current) {
+      touchInput.current = true;
+      onMouseDown(asMouse(e));
+    }
   };
   const onTouchMove = (e: KonvaEventObject<TouchEvent>) => {
     e.evt.preventDefault();
@@ -823,6 +835,11 @@ export function MarinaCanvas() {
     }
     onMouseUp(asMouse(e));
   };
+  // A cancelled touch (a system gesture, an alert) ends the pinch or the drag, so the next tap counts.
+  const onTouchCancel = () => {
+    pinch.current = null;
+    onMouseLeave();
+  };
 
   return (
     <div
@@ -836,13 +853,17 @@ export function MarinaCanvas() {
         width={viewport.width}
         height={viewport.height}
         onWheel={onWheel}
-        onMouseDown={onMouseDown}
+        onMouseDown={(e) => {
+          touchInput.current = false;
+          onMouseDown(e);
+        }}
         onMouseMove={onMouseMove}
         onMouseUp={onMouseUp}
         onMouseLeave={onMouseLeave}
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
+        onTouchCancel={onTouchCancel}
       >
         <Layer listening={false}>
           <Rect x={0} y={0} width={viewport.width} height={viewport.height} fill="#ffffff" />
