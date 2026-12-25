@@ -29,7 +29,7 @@ import { DEPTH_SOURCES, lookupFetchDepths } from '../../state/depth';
 import { fetchWindHistory } from '../../state/openMeteo';
 import { completeYears, fetchStationWind, findWindStations, FMI_WIND_SOURCE, MIN_YEAR_COVERAGE, type WindStation } from '../../state/fmiWind';
 import { appStore, useAppStore } from '../../state/store';
-import { printHtml } from '../export/download';
+import { reportTarget } from '../export/download';
 import { formatCount, formatLength, formatPercent } from '../format';
 import { useSitePosition } from '../sitePosition';
 import { useT } from '../useT';
@@ -786,6 +786,8 @@ export function WaveTool() {
 
   /** U29: the wave screening as a printable report of its own, with or without a layout. */
   const print = async () => {
+    // U47: on a touch device the report's tab opens now, while the tap still counts as the user's.
+    const target = reportTarget(t('report.printButton'));
     const s = state();
     const layout = s.project.layouts.find((l) => l.id === s.selectedLayoutId) ?? null;
     // U37: the fetch rays on the map, drawn after a map lookup of the fetches.
@@ -813,7 +815,7 @@ export function WaveTool() {
       }
     }
     const { buildWaveReportHtml } = await import('../export/waveReport');
-    printHtml(
+    target.show(
       buildWaveReportHtml({
         mapImage,
         mapCloseUp,

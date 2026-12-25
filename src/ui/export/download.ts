@@ -114,3 +114,28 @@ export const readFileAsBytes = (file: File): Promise<Uint8Array> =>
   });
 
 export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+const isCoarsePointer = (): boolean => typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+
+/**
+ * U47: where a report goes. Call it in the click handler, before any `await`: on a touch device
+ * (a coarse pointer) it opens a tab at once, while the browser still counts the tap as the user's
+ * (a tab opened later is blocked as a popup); `show` then writes the report there with a fixed
+ * "Print / Save as PDF" button, hidden in print. Elsewhere, or when the tab was blocked, `show`
+ * prints from the hidden frame (U24) as before.
+ */
+export function reportTarget(label: string): { show(html: string): void } {
+  const tab = isCoarsePointer() ? window.open('', '_blank') : null;
+  if (!tab) return { show: printHtml };
+  return {
+    show(html: string) {
+      const safe = label.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+      const button = `<style>@media print{.report-print{display:none!important}}</style><div class="report-print" style="position:fixed;top:8px;right:8px;z-index:10"><button type="button" data-testid="report-print" onclick="window.print()" style="font:16px system-ui,sans-serif;padding:10px 16px;border-radius:6px;border:1px solid #0369a1;background:#0369a1;color:#fff">${safe}</button></div>`;
+      const doc = tab.document;
+      doc.open();
+      doc.write(html.includes('</body>') ? html.replace('</body>', `${button}</body>`) : html + button);
+      doc.close();
+      tab.focus();
+    },
+  };
+}
