@@ -24,6 +24,7 @@ import type { PierEndSnap } from '../../engine/manual';
 import type { Language } from '../../i18n';
 import { jointPositions, pierModuleLengthsOf } from '../../engine/modules';
 import { pickWavePoint } from '../tools/wavePoint';
+import { pinchView } from './touch';
 import { gridStep, panBy, scaleBar, screenToWorld, visibleBounds, worldToScreen, zoomAt, type Size, type View } from '../../state/view';
 import { EXPORT_ONLY, loadImage, registerStage } from '../export/download';
 import { formatLength, modulesText } from '../format';
@@ -498,6 +499,8 @@ export function MarinaCanvas() {
   const fitted = useRef(false);
   /** Time and place of the previous click, to recognise a double-click. */
   const lastClick = useRef<{ time: number; at: Vec2; tool: ToolId } | null>(null);
+  /** U47: the two fingers of a pinch, screen pixels; null when not pinching. */
+  const pinch = useRef<[Vec2, Vec2] | null>(null);
 
   const view = useAppStore((s) => s.view);
   const viewport = useAppStore((s) => s.viewport);
@@ -777,12 +780,56 @@ export function MarinaCanvas() {
     for (const b of layout.berths) if (!b.removed && ids.has(b.id)) flaggedShapes.push(b.slot);
   }
 
+  // U47: touch runs the mouse logic (one finger: a press with the main button); two fingers pinch.
+  // preventDefault stops the browser's emulated mouse events, which would repeat each tap.
+  const asMouse = (e: KonvaEventObject<TouchEvent>) => ({ ...e, evt: { button: 0 } }) as unknown as KonvaEventObject<MouseEvent>;
+  const fingers = (e: TouchEvent): [Vec2, Vec2] | null => {
+    const box = containerRef.current?.getBoundingClientRect();
+    const a = e.touches[0];
+    const b = e.touches[1];
+    return box && a && b ? [{ x: a.clientX - box.left, y: a.clientY - box.top }, { x: b.clientX - box.left, y: b.clientY - box.top }] : null;
+  };
+  const onTouchStart = (e: KonvaEventObject<TouchEvent>) => {
+    e.evt.preventDefault();
+    const two = fingers(e.evt);
+    if (two) {
+      // A second finger ends what the first one started and begins a pinch.
+      if (drag.current) onMouseLeave();
+      drag.current = null;
+      pinch.current = two;
+      return;
+    }
+    if (!pinch.current) onMouseDown(asMouse(e));
+  };
+  const onTouchMove = (e: KonvaEventObject<TouchEvent>) => {
+    e.evt.preventDefault();
+    const two = fingers(e.evt);
+    if (pinch.current) {
+      if (two) {
+        const s = appStore.getState();
+        s.setView(pinchView(s.view, s.viewport, pinch.current, two));
+        pinch.current = two;
+      }
+      return;
+    }
+    onMouseMove();
+  };
+  const onTouchEnd = (e: KonvaEventObject<TouchEvent>) => {
+    e.evt.preventDefault();
+    if (pinch.current) {
+      // The pinch ends when the last finger lifts; one finger left does not pan or click.
+      if (e.evt.touches.length === 0) pinch.current = null;
+      return;
+    }
+    onMouseUp(asMouse(e));
+  };
+
   return (
     <div
       ref={containerRef}
       data-testid="canvas"
       className="relative h-full w-full overflow-hidden bg-white"
-      style={{ cursor: drawing || tool === 'plan' || tool === 'wavePoint' ? 'crosshair' : tool === 'edit' ? 'default' : 'grab' }}
+      style={{ touchAction: 'none', cursor: drawing || tool === 'plan' || tool === 'wavePoint' ? 'crosshair' : tool === 'edit' ? 'default' : 'grab' }}
     >
       <Stage
         ref={stageRef}
@@ -793,6 +840,9 @@ export function MarinaCanvas() {
         onMouseMove={onMouseMove}
         onMouseUp={onMouseUp}
         onMouseLeave={onMouseLeave}
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
       >
         <Layer listening={false}>
           <Rect x={0} y={0} width={viewport.width} height={viewport.height} fill="#ffffff" />
