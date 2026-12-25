@@ -14,7 +14,7 @@ import { esc } from './htmlDoc';
 import { screeningWaveLoad } from '../../engine/anchoring';
 import { parseProject, serializeProject } from '../../state/projectFile';
 import { createAppStore } from '../../state/store';
-import { anchoringPlanSvg, layoutPlanSvg, pierSpacings } from './planSvg';
+import { anchoringPlanSvg, equipmentPlanSvg, layoutPlanSvg, pierSpacings } from './planSvg';
 
 const parsed = parsePriceListFile(readFileSync('data/hinnasto.xlsx'), 'hinnasto.xlsx');
 if (!parsed.ok) throw new Error(parsed.errors.join());
@@ -306,5 +306,84 @@ describe('author of the study (U43)', () => {
     store.getState().replaceProject(withAuthor);
     store.getState().setProjectAuthor('  ');
     expect('author' in store.getState().project).toBe(false);
+  });
+});
+
+describe('equipment plan (U46)', () => {
+  it('draws every equipment item with its kind and counts in the legend', () => {
+    const items = model.estimate.equipment.items;
+    expect(items.length).toBeGreaterThan(0);
+    const svg = equipmentPlanSvg({ site: project.site, layout, items, language: 'en' });
+    expect(svg).toContain('data-testid="equipment-plan"');
+    const n = (cls: string) => svg.split(`class="${cls}"`).length - 1;
+    const of = (k: string) => items.filter((x) => x.kind === k).length;
+    expect(n('eq-ladder')).toBe(of('ladder'));
+    expect(n('eq-post')).toBe(of('safetyPost'));
+    expect(n('eq-pedestal')).toBe(of('pedestal'));
+    for (const [key, k] of [['legend.ladder', 'ladder'], ['legend.safetyPost', 'safetyPost'], ['legend.pedestal', 'pedestal']] as const) {
+      expect(svg).toContain(`${esc(translate('en', key))} (${of(k)})`);
+    }
+  });
+});
+
+describe('report in the new order (U46)', () => {
+  const figures = { location: { image: 'data:image/png;base64,L' }, plan: { missing: 'noPlanArea' as const }, waves: { missing: 'noFetches' as const } };
+  const html = buildReportHtml({ project, layout, model, image: null, language: 'en', date: '2026-12-23', figures });
+  const h2 = (doc: string) => [...doc.matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map((m) => m[1]);
+
+  it('sections in the new order: summary, reasons, figures, design basis, then the details and the appendix', () => {
+    const heads = h2(html);
+    expect(heads.slice(0, 4)).toEqual(['Summary', 'Solution and reasons', 'Figures', 'Design basis']);
+    expect(heads.indexOf(translate('en', 'results.comparison'))).toBeGreaterThan(3);
+    expect(heads.indexOf(translate('en', 'section.cost'))).toBeGreaterThan(heads.indexOf(translate('en', 'section.anchoringPlan')));
+    expect(heads[heads.length - 1]).toBe(translate('en', 'report.appendix'));
+  });
+
+  it('figures with images and one line for each figure that is missing', () => {
+    expect(html).toMatch(/data-testid="fig-location"[\s\S]*?<img[^>]*src="data:image\/png;base64,L"/);
+    expect(html).toContain('data-testid="fig-plan-missing"');
+    expect(html).toContain('No detailed plan in force at the site position (City of Helsinki open data, which covers Helsinki only).');
+    expect(html).toContain('data-testid="fig-waves-missing"');
+    expect(html).toContain('No wave screening: no fetches entered or looked up in Waves.');
+    for (const name of ['layout', 'anchoring', 'equipment']) expect(html).toContain(`data-testid="fig-${name}"`);
+    expect(html).toContain('data-testid="equipment-plan"');
+  });
+
+  it('every figure caption carries its basis', () => {
+    const captions = [...html.matchAll(/<figcaption>([\s\S]*?)<\/figcaption>/g)].map((m) => m[1]!);
+    expect(captions.length).toBe(4);
+    for (const c of captions) expect(c).toContain('Basis:');
+  });
+
+  it('without a price list: no anchoring or equipment figure, and still the disclaimer on every page', () => {
+    const bare = buildReportHtml({ project, layout, model: null, image: null, language: 'en', date: '2026-12-23', figures });
+    expect(bare).toContain('data-testid="fig-anchoring-missing"');
+    expect(bare).toContain('data-testid="fig-equipment-missing"');
+    expect(bare).toContain('No price list: no anchoring or equipment plan.');
+    expect(bare.split(translate('en', 'app.disclaimer')).length - 1).toBe(2);
+  });
+
+  it('figures not prepared: the map figures say they could not be loaded', () => {
+    const none = buildReportHtml({ project, layout, model, image: null, language: 'en', date: '2026-12-23' });
+    expect(none).toContain('data-testid="fig-location-missing"');
+    expect(none).toContain('The map could not be loaded when the report was printed.');
+  });
+
+  it('the design basis is one table per topic with its sources', () => {
+    const basis = html.slice(html.indexOf('<h2>Design basis</h2>'), html.indexOf(`<h2>${translate('en', 'results.comparison')}</h2>`));
+    expect(basis).toContain('<th>Source</th>');
+    for (const topic of ['Layout', 'Waves', 'Anchoring', 'Equipment', 'Cost']) expect(basis).toContain(`<h3>${topic}</h3>`);
+    expect(basis).toContain('D27');
+  });
+});
+
+describe('wave figure with fetches entered by hand (U46 review)', () => {
+  const p = structuredClone(project);
+  p.waves = { ...p.waves, autoFetch: null, wind1: 14, wind50: 20, sectors: p.waves.sectors.map((s) => ({ ...s, fetch: 800 })) };
+  it('shows the Hm0 chart as the figure and says why there is no fetch map', () => {
+    const html = buildReportHtml({ project: p, layout, model, image: null, language: 'en', date: '2026-12-25', figures: { location: { missing: 'noPosition' }, plan: { missing: 'noPosition' }, waves: { missing: 'noFetches' } } });
+    expect(html).toMatch(/data-testid="fig-waves"[\s\S]*?<svg/);
+    expect(html).not.toContain('data-testid="fig-waves-missing"');
+    expect(html).toContain(translate('en', 'fig.wavesNoMap'));
   });
 });

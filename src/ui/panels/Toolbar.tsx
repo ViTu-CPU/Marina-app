@@ -87,6 +87,8 @@ export function Toolbar() {
   const changes = stale ? regenerationChanges(project, generatedInputs) : null;
   const generating = useAppStore((s) => s.generating);
   const waveOpen = useAppStore((s) => s.waveToolOpen);
+  /** U46: true while the report's maps are drawn; the report item is disabled meanwhile. */
+  const [preparing, setPreparing] = useState(false);
   /** U24: report of the selected alternative, printed from a hidden frame ("Save as PDF"). */
   // Proposal D15: the exports are loaded when used, not with the app.
   const printReport = async () => {
@@ -97,8 +99,20 @@ export function Toolbar() {
       return;
     }
     const model = computeCostModel(s.project, layout, s.builtInPriceList);
-    const { buildReportHtml } = await import('../export/report');
-    printHtml(buildReportHtml({ project: s.project, layout, model, image: canvasImage(), language: s.language, date: new Date().toISOString().slice(0, 10) }));
+    const image = canvasImage();
+    // U46: the map figures are drawn first (tiles fetched now; each waits at most 8 s).
+    setPreparing(true);
+    try {
+      const [{ buildReportHtml }, { prepareReportFigures }, { browserFigureDeps }] = await Promise.all([
+        import('../export/report'),
+        import('../export/reportFigures'),
+        import('../export/reportFigureRenderers'),
+      ]);
+      const figures = await prepareReportFigures(s.project, layout, browserFigureDeps(s.language));
+      printHtml(buildReportHtml({ project: s.project, layout, model, image, language: s.language, date: new Date().toISOString().slice(0, 10), figures }));
+    } finally {
+      setPreparing(false);
+    }
   };
   const hasLayouts = useAppStore((s) => s.project.layouts.length > 0);
   /** U41: the berth list of the selected alternative as an Excel workbook. */
@@ -196,6 +210,11 @@ export function Toolbar() {
           <Button onClick={() => state().cancelGeneration()}>{t('toolbar.cancel')}</Button>
         </>
       )}
+      {preparing && (
+        <span role="status" className="animate-pulse rounded bg-sky-100 px-2 py-0.5 text-xs text-sky-900">
+          {t('report.preparing')}
+        </span>
+      )}
       {stale && !generating && (
         <span role="status" className="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-900">
           {changes && changes.length > 0
@@ -226,7 +245,7 @@ export function Toolbar() {
           },
           { label: t('toolbar.exportDxf'), title: t('toolbar.exportDxfHint'), disabled: !hasLayouts, onClick: exportDxf },
           { label: t('toolbar.exportBerths'), title: t('toolbar.exportBerthsHint'), disabled: !hasLayouts, onClick: exportBerths },
-          { label: t('report.button'), title: t('report.printHint'), disabled: !hasLayouts, onClick: printReport },
+          { label: t('report.button'), title: t('report.printHint'), disabled: !hasLayouts || preparing, onClick: printReport },
         ]}
       />
       <Button onClick={() => state().fitView()}>{t('toolbar.fit')}</Button>

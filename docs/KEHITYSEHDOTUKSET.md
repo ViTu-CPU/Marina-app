@@ -110,3 +110,5 @@ eivät mittauksia.
 Toteutettu: A1 (I134), A2 (I135), A6 (I138), B9 (U44), B11 (U45), C13 (I136), D15 (I137) ja C14:n
 ensimmäinen askel (I139). D16 jätettiin tekemättä: hitaissa testeissä ei ole jaettavaa työtä (I139).
 Odottavat: A3–A5 (aineisto), B7, B8, B10, C12, E17, E18 ja F.
+
+B8 (raportin uudistus) toteutettu 2026-12-25 (U46).

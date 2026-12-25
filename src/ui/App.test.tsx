@@ -367,6 +367,31 @@ describe('wave window print (U29)', () => {
   });
 });
 
+describe('layout report (U46)', () => {
+  it('while the maps are drawn the report says so and cannot be started a second time', async () => {
+    renderShell();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Load example' }), { target: { value: 'rectBasin' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    const original = HTMLIFrameElement.prototype;
+    const spy = Object.getOwnPropertyDescriptor(original, 'contentWindow');
+    Object.defineProperty(original, 'contentWindow', { configurable: true, get: () => ({ print: () => undefined }) });
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Export ▾' }));
+      fireEvent.click(within(screen.getByRole('menu', { name: 'Export' })).getByRole('menuitem', { name: 'Report (PDF)' }));
+      expect(screen.getByRole('status').textContent).toBe('Preparing the report: drawing the maps…');
+      if (!screen.queryByRole('menu')) fireEvent.click(screen.getByRole('button', { name: 'Export ▾' }));
+      expect((within(screen.getByRole('menu', { name: 'Export' })).getByRole('menuitem', { name: 'Report (PDF)' }) as HTMLButtonElement).disabled).toBe(true);
+      await waitFor(() => {
+        if (!document.querySelector('iframe[data-testid="report-frame"]')) throw new Error('no report frame yet');
+      });
+      await waitFor(() => expect(screen.queryByText('Preparing the report: drawing the maps…')).toBeNull());
+    } finally {
+      if (spy) Object.defineProperty(original, 'contentWindow', spy);
+      document.querySelector('iframe[data-testid="report-frame"]')?.remove();
+    }
+  });
+});
+
 describe('site checklist (UI_REVIEW 7)', () => {
   it('ticks the required steps as they are done and marks the next one', () => {
     renderShell();

@@ -3,6 +3,19 @@
 Notable changes to Marina Layout Planner. Decisions and assumptions behind each change are in
 [docs/DECISIONS.md](docs/DECISIONS.md); earlier changes are in the git history and in DECISIONS.
 
+## 2026-12-25 — Report renewal (U46)
+
+### Changed
+- The layout report opens with the summary, then **Solution and reasons**, **Figures** and **Design basis**;
+  the detailed sections and the appendix follow.
+- The layout and anchoring plans are among the figures, each with a caption and its basis.
+
+### Added
+- Figures: the site on an OpenStreetMap area map, over the City of Helsinki detailed plan (Helsinki only),
+  the fetch rays and wave heights, and a new equipment plan (ladders, safety posts, pedestals).
+- Design basis tables: value, reason and source per topic.
+- "Preparing the report…" while the maps are drawn.
+
 ## 2026-12-22 — Development proposals, first round (I134–I139, U44–U45)
 
 ### Changed

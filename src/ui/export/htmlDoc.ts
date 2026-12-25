@@ -62,6 +62,10 @@ h2.appendix { break-before: page; }
 .summary ul { margin-top: 1mm; }
 li.warn { color: #991b1b; }
 figcaption { font-size: 8pt; color: #475569; margin-top: 1mm; text-align: left; }
+figure.fig { margin: 2mm 0 4mm; break-inside: avoid; }
+figure.fig svg { max-width: 100%; height: auto; }
+figure.fig img.map { max-height: 120mm; }
+ul.reasons li { margin-bottom: 1mm; }
 `;
 
 /** Table and key–value helpers in the language of `t`. */
