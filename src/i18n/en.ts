@@ -188,6 +188,7 @@ export const en = {
   'pierSeries.project': 'Project series ({name})',
   'pierSeries.anyLength': 'any length',
   'report.reasons': 'Solution and reasons',
+  'touch.hint': 'Tap to select or add a point, double-tap to finish a shape; one finger moves the map, two fingers zoom.',
   'report.preparing': 'Preparing the report: drawing the maps…',
   'report.figures': 'Figures',
   'report.designBasis': 'Design basis',

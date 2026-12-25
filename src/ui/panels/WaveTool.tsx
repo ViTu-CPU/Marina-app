@@ -90,11 +90,11 @@ function PositionSection() {
   return (
     <div className="space-y-1">
       <div className="flex flex-wrap items-center gap-2 text-sm text-slate-700">
-        <label className="flex items-center gap-1">
+        <label className="flex w-full items-center gap-1 sm:w-auto">
           {t('wind.position')}
           <input
             aria-label={t('wind.position')}
-            className="w-52 rounded border border-slate-300 px-1.5 py-0.5 text-sm"
+            className="w-full min-w-0 rounded sm:w-52 border border-slate-300 px-1.5 py-0.5 text-sm"
             placeholder={position ? `${position.lat.toFixed(4)}, ${position.lon.toFixed(4)}` : t('wind.positionHint')}
             value={text}
             onChange={(e) => {
@@ -413,7 +413,7 @@ function WindSection() {
             </div>
           </div>
           <div className="min-w-0 flex-1">
-            <table className="w-full text-right text-xs tabular-nums" data-testid="wind-sectors">
+            <div className="overflow-x-auto"><table className="w-full text-right text-xs tabular-nums" data-testid="wind-sectors">
               <thead>
                 <tr className="text-slate-500">
                   <th className="text-left font-medium">{t('wind.direction')}</th>
@@ -432,7 +432,7 @@ function WindSection() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
             <p className="mt-2 text-xs text-slate-500">
               {t('wind.cell')} {climate.cell.lat.toFixed(2)}, {climate.cell.lon.toFixed(2)} · {climate.startYear}–{climate.endYear} ·{' '}
               {formatCount(climate.hours, language)} h · {climate.fetchedOn}
@@ -546,7 +546,7 @@ function StationWindSection() {
           <p className="text-xs text-slate-600">
             {station.source.split('; ').pop()} · {station.startYear}–{station.endYear} · {formatCount(station.hours, language)} h · {station.fetchedOn}
           </p>
-          <table className="w-full text-right text-xs tabular-nums" data-testid="station-compare">
+          <div className="overflow-x-auto"><table className="w-full text-right text-xs tabular-nums" data-testid="station-compare">
             <thead>
               <tr className="text-slate-500">
                 <th className="text-left font-medium">{t('wind.direction')}</th>
@@ -563,7 +563,7 @@ function StationWindSection() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
           <label className="flex items-center justify-between gap-2 text-sm text-slate-700">
             {t('station.choice')}
             <select
@@ -840,7 +840,7 @@ export function WaveTool() {
 
   return (
     // UI_REVIEW 4: a panel beside the map, so that the fetch rays on the map stay in view.
-    <aside role="complementary" aria-label={t('waves.title')} data-testid="wave-tool" ref={dialog} className="flex w-[52rem] min-w-0 max-w-[64%] shrink-0 flex-col border-l border-slate-200 bg-white">
+    <aside role="complementary" aria-label={t('waves.title')} data-testid="wave-tool" ref={dialog} className="order-first flex w-full min-w-0 shrink-0 flex-col border-b border-slate-200 bg-white md:order-none md:w-[52rem] md:max-w-[64%] md:border-b-0 md:border-l">
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2">
           <h2 className="text-sm font-semibold text-slate-800">{t('waves.title')}</h2>

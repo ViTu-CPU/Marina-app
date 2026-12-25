@@ -418,7 +418,7 @@ export function AnchoringSection() {
       <label className="flex items-center justify-between gap-2 text-sm text-slate-700" title={t('anchoring.anchorSystemHint')}>
         {t('anchoring.anchorSystem')}
         <select
-          className="rounded border border-slate-300 px-1 py-0.5 text-sm"
+          className="min-w-0 max-w-[60%] rounded border border-slate-300 px-1 py-0.5 text-sm"
           data-testid="anchor-system"
           value={anchorSystem}
           onChange={(e) => state().setAnchoring({ anchorSystem: e.target.value as AnchorSystem })}

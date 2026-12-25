@@ -77,6 +77,31 @@ function StartChoice() {
 }
 
 /** The frame of the app. The canvas is passed in so the frame can be tested without one. */
+/** U47: true on a touch screen without a mouse (a phone or tablet). */
+export function useCoarsePointer(): boolean {
+  const media = () => (typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(pointer: coarse)') : null);
+  const [coarse, setCoarse] = useState(() => media()?.matches ?? false);
+  useEffect(() => {
+    const query = media();
+    if (!query) return;
+    const change = () => setCoarse(query.matches);
+    query.addEventListener('change', change);
+    return () => query.removeEventListener('change', change);
+  }, []);
+  return coarse;
+}
+
+/** U47: how to use the map by touch, over its bottom edge. */
+function TouchHint() {
+  const t = useT();
+  if (!useCoarsePointer()) return null;
+  return (
+    <p data-testid="touch-hint" className="pointer-events-none absolute inset-x-0 bottom-0 bg-white/85 px-2 py-0.5 text-center text-[11px] text-slate-600">
+      {t('touch.hint')}
+    </p>
+  );
+}
+
 export function AppShell({ canvas }: { canvas: ReactNode }) {
   const t = useT();
   const notice = useAppStore((s) => s.notice);
@@ -94,12 +119,14 @@ export function AppShell({ canvas }: { canvas: ReactNode }) {
           </button>
         </div>
       )}
-      <div className="flex min-h-0 flex-1">
+      {/* U47: below md the panels are stacked in one scrolling column: the wave panel (or the map) first. */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-visible">
         {/* UI_REVIEW 4: the wave panel takes the place of the layout panels, beside the map. */}
         {!waveOpen && <LeftSidebar />}
-        <main className="relative min-w-0 flex-1">
+        <main className="relative order-1 h-[55vh] min-w-0 flex-none md:order-none md:h-auto md:flex-1">
           {canvas}
           <StartChoice />
+          <TouchHint />
         </main>
         {waveOpen ? <WaveTool /> : <RightSidebar />}
       </div>
